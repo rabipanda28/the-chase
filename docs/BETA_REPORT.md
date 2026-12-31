@@ -462,3 +462,68 @@ The last two were not replayed on the reported ball after the fix.
 ## Not checked
 - A whole match to its last ball, celebrations and landscape.
 - Real phones. Everything here ran in a desktop browser at phone size.
+
+---
+
+# Round 2 after the new bowling action
+
+Played at 375x708 on Low (iPhone portrait), and at 844x390. Balls were also measured frame by frame. All changes are to the drawing. No result, chance or saved match was touched.
+
+To replay a ball here, use the difficulty, seed and ball given with the choices made by `pick()` in the round's test script. They are not the owner's choices.
+
+## Fixed, all in `src/render/director.ts` unless named
+
+### 1. The bowler stopped dead before fielding their own bowling (serious)
+- **Ball:** straight drive, caught and bowled. Medium, seed 91004, ball 2. Also Easy, seed 92003, ball 2, forward defence.
+- **Looked wrong:** at the end of the follow-through the hips went from 2 m/s to nothing in one frame. The bowler stood, then sprinted. Every ball the bowler fielded did this.
+- **Fix:** the bowler carries on out of the action at the pace it gave them, slows as they would, and turns that into the run at the ball. The same goes for breaking off to appeal for lbw.
+- **Checked:** the biggest change of speed in one frame was 1.3 m/s over the last 179 balls, for the bowler and for whoever fielded it. It was 2.1 m/s before.
+
+### 2. The bowler burst after a ball hit back past them (serious)
+- **Ball:** straight drive. Medium, seed 21100, ball 10, chosen by the automatic player. 10.9 m/s at 0.77 s.
+- **Fix:** they set off sooner and let the ball come a little closer.
+- **Checked:** the test that showed it 5 times now shows none in 491 balls over three runs, including the seed that did.
+
+### 3. The keeper sprinted at over 10 m/s
+- **Ball:** Hard, seed 93009, ball 6 (10.5 m/s). Medium, seed 91006, ball 7 (9.2 m/s).
+- **Fix:** the keeper sets off for the stumps a tenth of a second sooner, so there is less left to run when the throw comes.
+- **Checked:** 8.5 m/s at most over the same 172 balls, 7.8 over the last 179.
+
+### 4. The toe of the bat went into the pitch before a forward defence
+- **Ball:** Easy, seed 92003, ball 2: 4.5 cm down.
+- **Fix:** bringing the hands round in front of the chest could lower them. The toe is now held above the turf after that. `src/render/rig.ts`, one line. It applies to every stroke at a ball.
+- **Checked:** never below 1 cm on any ball since. Not in the pictures.
+
+### 5. A catch on the rope snapped down 1.9 m into the hands (serious)
+- **Ball:** cover drive, caught at deep cover. Hard, seed 98003, ball 2. This was the "steep catch" left over from last time.
+- **Cause:** the fielder waited for the ball to drop to head height, but it was over the rope by then and they may not cross it.
+- **Fix:** near the rope it is taken overhead, with a jump if needed.
+- **Checked:** same ball replayed and looked at. No fault from the self-check, and none in 179 more balls.
+
+### 6. Throws went through a runner or the umpire
+- **Ball:** Hard, seed 93009, ball 6, 2 cm into the umpire. Medium, seed 91010, ball 6, 10 cm from the striker.
+- **Fix:** a throw bends past anyone in its way, on one side, allowing for where a runner will be.
+- **Part fixed:** see below.
+
+### 7. Smaller
+- A bowler or keeper spun round at 15 radians a second to run to the stumps. It is 9 now: a half turn takes half a second.
+- The bowler twitched back 1.4 cm, feet and all, as the game slowed for the run call. Easy, seed 92003, ball 3.
+
+## Looked at and fine
+- Sable, Fenn, Hollowmere and Quickthorn, from run-up to follow-through, from the normal camera and from the side. Two of them bowled a no-ball. The ball is in the hand up to release and the action reads as bowling.
+- Return catch, bowled celebration, and the replay of a bowled.
+- Safe and Bold, tiles, run call, changing the call, end of match and result card, portrait and landscape. Four matches by real taps: no text cut off, nothing off the screen, no error.
+- Two matches to the last of the 30 balls by the automatic script, forward defence and leave only. Result card shown, no disagreement.
+- Fourth run: 8 balls, all as the card said.
+
+## Not fixed
+- A throw can still go through a batter who stands within 2 metres of whoever is taking it. Once in the last 179 balls: Easy, seed 96005, ball 5, cover drive, sent back.
+- The bowler reaches 10 m/s for a tenth of a second running to one very high return catch, to miss the non-striker. Medium, seed 91004, ball 2.
+- On a caught-behind reverse sweep or sweep the batter's hips still jolt by up to 12 cm in a frame. Medium, seed 91006, ball 8. Measured before Update 32, which changed the reverse sweep. Not looked at since.
+- When a fielder goes from a run to a sprint, a planted foot can slide up to 45 cm.
+- The bat and ball trace can still be on screen over the winners at the end. I only saw it with the clock sped up; it may be gone in real time.
+
+## Not checked
+- Fielders moving on the map, and the review unfolding, were not looked at this round. Reviews were played through without a fault.
+- The bowler close up with the phone on its side.
+- A real phone, frame rate and sound.

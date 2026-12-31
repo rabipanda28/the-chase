@@ -241,7 +241,7 @@ export class Rig {
         if (went) { went.grip.copy(grip); v4.copy(dir); }
         aim(grip, dir, weight); if (went) { went.grip.sub(grip).negate(); went.turn.setFromUnitVectors(v4, dir); }
       }
-      went?.by.copy(hip); lean(grip, dir); front(grip, dir, batTarget ? weight : 0); lean(grip, dir); if (went) { went.by.sub(hip).negate(); went.grip.sub(went.by); }
+      went?.by.copy(hip); lean(grip, dir); front(grip, dir, batTarget ? weight : 0); if (across) grip.y = Math.max(grip.y, 0.02 - dir.y * BAT_TOE); /* Bringing the hands round in front can lower them. */ lean(grip, dir); if (went) { went.by.sub(hip).negate(); went.grip.sub(went.by); }
     }
     const stride = THREE.MathUtils.smoothstep(p.lf[2] - p.rf[2], 0.3, 0.5);
     // A back foot already up on its toe trails after the hips. Left where it was, it would drag them down onto the front knee.
