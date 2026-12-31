@@ -178,7 +178,7 @@ export class Game {
       h.openShots(m, true); h.openShots(m, false); this.dir.lift = Math.min(0.3, h.panelShare * 0.55);
       h.settled(); await this.dir.bowl(delivery, field, m.bowlerId); if (dead()) return;
 
-      this.faced = true; h.delivery(delivery, m); h.openShots(m, true);
+      this.faced = true; h.unsnick(); h.delivery(delivery, m); h.openShots(m, true);
       const shot = await this.pickShot(m); if (dead()) return; const advised = this.store.data.settings.advice === 'after' && !this.dbg.auto ? recommend(m) : null;
       const lofted = h.loftOf(shot); h.closeShots(); this.audio.hush(false);
       const choice: Choice = { shot, lofted }; this.swing = choice; this.log.push(choice); this.keep();
@@ -194,6 +194,8 @@ export class Game {
       }
       if (dead()) return;
       if (rec!.appeal?.by) { await this.thirdUmpire(rec!); if (dead()) return; }
+      // Nobody asked, and the decision stands: now the trace can be shown.
+      else if (rec!.appeal?.how === 'caught behind') h.snick(rec!.appeal.edge ? 0.45 : 0);
       const r = rec!, checks = this.dir.audit(m, r); this.checked = { n: r.n, checks }; this.audits.push(...checks); this.shown = r.n; this.keep(); this.reports.complete(this.matchId, r.n, (x) => { x.record = r; x.choices = this.log.slice(0, r.n); x.title = this.titleOf(r.n, r); x.seen = { ...x.seen, checks }; });
       h.score(m); h.clearDelivery(); this.board(); const line = this.talk.ball(m, r), big = !!r.wicket || (r.batRuns >= 4 && r.hit?.kind !== 'fielded'), better = advised && (advised.shot !== r.shot || (SHOTS[advised.shot].loft === 'toggle' && advised.lofted !== r.lofted)) ? `${brief(r, line) ? '. ' : ''}Best shot: ${SHOTS[advised.shot].name.toLowerCase()}${advised.lofted ? ', lofted' : SHOTS[advised.shot].loft === 'toggle' && advised.shot === r.shot ? ', along the ground' : ''}` : ''; h.talk(line, brief(r, line) + better); this.voice.say(line, this.store.data.settings, big);
       this.flash(m, r);
@@ -263,8 +265,9 @@ export class Game {
     const a = r.appeal!, me = this.token, h = this.hud, gone = () => me !== this.token; this.inReplay = true; h.clearDelivery(); h.flash('Review', a.by === 'batting' ? 'Halcyon Lights ask' : 'Umbral Reach ask'); await this.pauseFor(1.2); if (gone()) return;
     h.replay(true, 'Third umpire'); this.skippable = () => this.dir.skip(); await this.dir.review(a.out); if (gone()) return; this.skippable = null; this.dir.track(true);
     // Each part of the path arrives with its own line, and stops at the finding that settles it.
-    const n = h.third(a, 0); for (let i = 1; i <= n + 1; i++) { const secs = i === 1 ? 0.7 : 1.1; if (a.how === 'lbw' && i > 1 && i <= n) this.dir.unroll((['pitch', 'pad', 'stumps'] as const)[i - 2], secs); await this.pauseFor(secs); if (gone()) return; this.dir.unrolled(); h.third(a, i); }
-    this.audio[a.out ? 'sigh' : 'roar'](0.7); await this.pauseFor(1.9); if (gone()) return; h.third(null); h.replay(false); this.dir.track(false); this.skippable = () => this.dir.skip(); await this.dir.finish(); if (gone()) return; this.skippable = null; this.inReplay = false;
+    const n = h.third(a, 0); for (let i = 1; i <= n + 1; i++) { const secs = i === 1 ? 0.7 : a.how === 'lbw' ? 1.1 : 2.6; // The trace is drawn, then held long enough to be read.
+      if (a.how === 'lbw' && i > 1 && i <= n) this.dir.unroll((['pitch', 'pad', 'stumps'] as const)[i - 2], secs); await this.pauseFor(secs); if (gone()) return; this.dir.unrolled(); h.third(a, i); }
+    this.audio[a.out ? 'sigh' : 'roar'](0.7); await this.pauseFor(a.how === 'lbw' ? 1.9 : 2.6); if (gone()) return; h.third(null); h.replay(false); this.dir.track(false); this.skippable = () => this.dir.skip(); await this.dir.finish(); if (gone()) return; this.skippable = null; this.inReplay = false;
   }
 
   private async pickRun(m: Match): Promise<number> {

@@ -1,187 +1,148 @@
 # The Chase: what to build next
 
-Reviewed 31 December 2026, after the Snicko update. Round 1 of 2. From two full matches and five set-up balls on an emulated phone (375 x 708), plus counts from the match engine.
+Reviewed 31 December 2026, after updates 30 and 31. Round 2. From two full matches and three reviews on an emulated iPhone (375 x 708, upright, Low), and several thousand matches played by the computer on Medium.
 
 ## The list
 
-First, a fix: **the picture after a review** (see Bugs).
+1. Show the price of the bold shot (small)
+2. Stop telling me off for the shot you picked (small)
+3. Today's chase first, and a result you can send (small)
+4. The captain speaks only when it is about you (small)
+5. A tail that looks like a tail (medium)
+6. Recorded movement and sound (large, parked)
 
-1. A safe shot or a bold one (medium)
-2. A review that unfolds (small)
-3. See what the captain changed (small)
-4. Fewer words after each ball (small)
-5. Your week on the title screen (small)
-6. Batters who look different (large)
-7. Recorded movement and sound (large, parked)
+**Build order.** 1 and 2 together: both are about trusting the advice. Then 3. Then 4. Then 5 on its own.
 
-**Waiting for the owner, not for building:** do the bat and ball sounds come through, and does Done close Settings, on the real iPhone? Nothing here can answer that. If either fails, it goes to the top.
+**Waiting for the owner:** on the real iPhone, do the bat and ball sounds come through, and does Done close Settings? If either fails, it goes to the top.
 
-**Build order.** The fix with 2, as they share code. Then 4 and 3, which clear the space 1 needs. Then 1 on its own, with a full balance run. Then 5.
+## Did the last build do its job?
 
-## What works today
+| What | Verdict |
+|---|---|
+| Reviews that unfold | **Yes.** The best thing in the update. The path grows with each line and stops when a finding settles it. For a catch, ball and bat are both large and clear. |
+| The bowling action | **Yes.** The run carries through, the arm comes over high, and the ball sits in the fingers. Off spin and leg spin still look much alike from behind. |
+| Your week on the title | **Yes.** It fits without scrolling. But the gold button is still Play. |
+| Smaller tiles | **Yes.** The whole ball path and the bowler's hand stay in view. |
+| Fewer words | **Mostly.** "Good match" is gone, and about two balls in three have one short message. The yellow line that remains is sometimes wrong. See 2. |
+| Safe or bold | **Half.** Clear and quick to tap, but always tapping green still wins as often as choosing. See 1. |
+| Moved fielders shown | **Half.** Good to look at, but it happens on 17 balls out of 25. See 4. |
+| A fourth run | **Works, rarely matters.** Offered about once a match, nearly always as a big gamble. |
 
-- Three taps from the title to the first ball. The four tips came when they were useful.
-- The delivery is clear, the ball waits for you, and shots are easy to tap both ways up.
-- The run question gives nothing away. "Stop at 1", "Get back" and "Going for 2, 33% risk" were easy to follow.
-- A reload brought back the score and the next ball.
-- Today's chase went from 49 needed to 8 off 3, last pair in, and was lost by 7. That is the game at its best.
-- No page errors.
-
-## The main gaps
-
-**Seen while playing**
-
-- I tapped the green button all the way through both matches. It asked nothing of me.
-- After most balls the first line began "Good match", often above a dot ball.
-- The field changed, but the phone never said so or why.
-- The review showed the whole path of the ball before it read out the first finding.
-- Next day, the title said nothing about yesterday.
-
-**Counted from the engine, on Medium**
-
-- Always following the green shot wins about 56% of matches, as good as our best automated player.
-- On about half of balls (153 of 320) a bolder shot exists: a boundary 33% of the time instead of about 20%, but out 18% instead of 5%. The game never points it out.
-- 78% of balls are explained with "Good match".
-- The captain changes the type of field about 7 times a match.
-- About 6 dot balls a match are hit well, straight to someone.
-- About half of matches reach the last over.
-
-**Assumed:** that these changes bring someone back. There are no usage figures.
-
-## 1. A safe shot or a bold one
-
-**Medium. After 3 and 4.**
-
-**Problem.** One green answer turns the game into tapping green. The brief says the skill is choosing the shot and judging risk.
-
-**You see.** Two marked shots where there is a real choice: "Safe: flick" in green and "Bold: pull, lofted" in gold. Each plays with one tap. All fifteen shots stay.
-
-**Done when**
-
-- The bold shot appears only if its boundary chance is at least 12 points above the safe one. Otherwise there is one button, as now.
-- It is never a certain wicket.
-- Over 10,000 matches a level, always safe and always bold both win less often than choosing by the runs needed. If not, change when bold is offered, not the odds.
-- The "Best shot" setting still works: Before shows both, After and Never show neither.
-- Nothing covers the ball. No clock.
-- Gold dots for strong shots cannot be mistaken for the bold shot.
-
-**Depends on.** The odds the advice already uses.
-
-**Risk.** Two answers may be tapped as blindly as one. Try it on the owner before adding percentages.
-
-## 2. A review that unfolds
-
-**Small. With the review fix.**
-
-**Problem.** The best moment of drama spoils itself. For an lbw the full path is on screen first. For a catch, the picture stops with the ball already past the bat, small and hard to find.
-
-**You see.** Lbw: the path grows to where it pitched, then the pad, then the stumps, each with its line. Catch: a close picture held as the ball passes the bat.
-
-**Done when**
-
-- No part of the path shows before its line does.
-- When a finding settles it, the path stops there.
-- For a catch, ball and bat are both in the held picture.
-- It lasts no longer than now, and a tap still skips.
-- Same decisions, same odds.
-
-**Risk.** Little. A review is asked for in about four matches in ten, so it will not be seen every day.
-
-## 3. See what the captain changed
+## 1. Show the price of the bold shot
 
 **Small.**
 
-**Problem.** The captain reacts to you, but on a phone the reason is hidden and the map only shows new dots. You cannot outwit someone you cannot see thinking.
+**Why.** The choice comes about five times a match, but nothing says what bold costs, so you cannot learn when to take it.
 
-**You see.** Between balls, fielders who moved slide to their new place on the map and glow for a moment. A few words on the bowler's card, such as "Saving the single".
+- Always safe won 56.6% of 949 matches. Always bold won 47.1%.
+- Going bold when more than 9 an over was needed won 53.7%. Above 12 an over, 56.9%. Neither beats tapping green.
+- Bold helps a little with the tail (about 1 point a ball) and hurts with the set batter (about 3 points).
 
-**Done when**
+The builder's test did find a gain of about 3 points, but its player could see the hidden odds. You cannot.
 
-- It happens only when the field really changed, never on the first ball.
-- Five words at most, and gone before the ball is bowled.
-- The dots end where the fielders stand.
-- "Bowl" still starts the run-up in one tap.
+**You see.** The orange button reads "Bold: hook ↑" with "19% risk" under it, in the style of the run buttons. The arrow replaces the word "lofted", so there is no more to read. The green button stays as it is.
 
-**Depends on.** Nothing. The reasons are already written and shown on a computer.
+**Right when**
 
-**Risk.** More to read. If it feels busy, keep the glow and drop the words.
+- The number is the chance of getting out, within 3 points of what happens over many tries.
+- Both buttons stay the size they are now, and no name is cut off.
+- Over 10,000 matches, "safe with the set batter, bold with the tail" beats always safe by at least 2 points. Today it is 0.9 ahead, too close to call.
+- If it does not, change when bold is offered, never the odds.
 
-## 4. Fewer words after each ball
+**Risk.** The number may put people off going bold at all. Ask the owner after a few matches.
 
-**Small.**
-
-**Problem.** "Good match: straight drive to a full ball, out of the middle" repeats what you just saw. Up to six lines sit over the picture, and the useful ones get lost.
-
-**You see.** One short line of commentary. A second line only when there is something to learn: a wicket, a poor choice, luck, a review, or a well-hit ball straight to a fielder.
-
-**Done when**
-
-- "Good match" no longer appears on screen.
-- A ball that went as expected has one line.
-- Every wicket and every poor choice still says why.
-- A well-hit dot names the fielder it went to.
-- With "Best shot: After", the better shot is still named.
-
-**Risk.** Ball reports use the full explanation. Keep it there.
-
-## 5. Your week on the title screen
+## 2. Stop telling me off for the shot you picked
 
 **Small.**
 
-**Problem.** The reason to come back is hidden until you have played. On the second day the title looks the same as on the first.
+**Why.** I played the green shot, hit it out of the middle, and was told "Hard to get under a yorker". Follow green all match and this happens nearly 4 times. After the bold button it is about one ball in five: "Too full to reverse sweep" over a six. It makes the advice look broken.
 
-**You see.** The seven small boxes from the result card, above "Today's chase". Career gains daily chases won, and your longest run of wins.
+**You see.** After a shot the game marked, no criticism of the choice. If it goes wrong, the line gives the luck or the price: "Edged. That was the risk."
 
-**Done when**
+**Right when**
 
-- The boxes show once one daily chase has been played, and match the result card.
-- Tapping them opens Today's chase.
-- A missed day is blank, with no telling off.
-- The title still fits 375 x 708 without scrolling, with Resume showing.
-- Old records still load.
+- No Best, Safe or Bold shot is ever called too full, too short, too wide or hard to play.
+- A poor shot the player chose alone still says why.
+- Every wicket still has a reason.
+- With "Best shot" set to After or Never, nothing changes.
+- Ball reports keep the full explanation.
 
-**Depends on.** Today's chase, which already keeps each day.
+**Risk.** Little. Words only.
 
-**Risk.** Lost if the phone clears the page's storage.
+## 3. Today's chase first, and a result you can send
 
-## 6. Batters who look different
+**Small.**
 
-**Large.**
+**Why.** Today's chase is the reason to come back tomorrow, yet the title makes Play the gold button. And everyone gets the same chase on the same day, but there is no way to compare with a friend.
 
-**Problem.** Every batter shares one stance and one set of strokes, though their figures differ. Number 11 looks as good as the set batter.
+**You see.** Until you have played it, "Today's chase: 49 from 30" is the gold button. Its result card has a Share button, which sends something like:
 
-**You see.** The set batter still and upright; the tail with a wider stance and a rougher swing.
+> The Chase, 31 Dec. 49 from 30. Won with 2 balls left.
+> Then every ball, as on the scorecard: • 1 4 W 6
 
-**Done when**
+**Right when**
 
-- Two or three stances, and one rougher version of the most-used strokes.
-- Bat still meets ball, and arms and feet pass the checks they pass now.
+- An unfinished match still comes first. Once today's is played, Play is gold again.
+- Share opens the phone's own share sheet. If that is blocked, it copies the text and says "Copied".
+- The balls in the message match the scorecard.
+- Nothing is sent unless you tap. Practice goes are never shared as the real one.
+
+**Risk.** The page may not be allowed to open the share sheet, and a friend can play only if the owner has shared the game. Test on the iPhone first. That people will want to share is a guess.
+
+## 4. The captain speaks only when it is about you
+
+**Small.**
+
+**Why.** The field changes on 17 balls out of 25, so the glow and the words are nearly always there and stop meaning anything. Often it is just the other batter on strike.
+
+**You see.** Fielders still slide to their places. The glow and the words come only when the captain blocks the shot you have just scored from: "Guarding the pull". That is about 4 times a match.
+
+**Right when**
+
+- It shows on 3 to 6 balls in a normal match.
+- The shot named is the one you just scored from.
+- The fielder that glows is the one sent to stop it.
+- The field itself is unchanged, and so are the odds.
+
+**Risk.** Some useful changes go unannounced. The map still shows them.
+
+## 5. A tail that looks like a tail
+
+**Medium.** Cut down from the old "Batters who look different".
+
+**Why.** Number 11 stands just like the set batter. Who is on strike is the biggest thing in the chase, and only the name tells you.
+
+**You see.** The set batter still and upright. Numbers 9 to 11 crouched, feet wide, bat tapping. The strokes stay as they are.
+
+**Right when**
+
+- With the names hidden, a tester can tell the two apart at normal size.
+- Every stroke starts smoothly from the new stance, and bat still meets ball.
 - No result changes.
 
-**Risk.** Strokes have drawn more owner reports than anything else. Start with stances only.
+**Risk.** Batting poses have drawn the most owner reports. If any stroke starts with a jerk, leave it out.
 
-## 7. Recorded movement and sound
+## 6. Recorded movement and sound
 
 **Parked by the owner,** until the recordings are chosen.
 
-## Already built
-
-Everything on the earlier list except recordings: resume a match, better shot buttons, the winners' celebration, Today's chase, shorter replays and Watch again, advice before, after or never, the risk of running on, the last-over build-up, tips in the first over, near misses, and diving fielders. Since then: bowler confidence, umpire errors and reviews, running on a free-hit catch, "Go for 2", new commentary, the loading page, new Settings and Snicko.
-
 ## What I chose not to do
 
-- **Shot timing, a shot clock, a super over.** The owner's decision.
-- **The nine other scenarios.** Parked until the gameplay is right. See [SCENARIOS.md](SCENARIOS.md).
-- **Harder run calls.** About 5 of 21 a match already carry a real risk of 10 to 60%. Enough for now.
-- **Not now:** left-handers, a series, overthrows, leaderboards, live opponents, bowling, team picking.
+- **Shot timing, a shot clock, a super over, a clock on reviews.** The owner's decisions.
+- **The nine other scenarios.** Parked. See [SCENARIOS.md](SCENARIOS.md).
+- **More work on the bowling.** It does its job. Making the two spinners easier to tell apart can wait until the owner asks.
+- **Rougher strokes for the tail.** Too much risk for something seen for a second.
+- **Harder run calls.** About 5 of 20 a match already carry a real risk.
+- **Not now:** leaderboards, live opponents, a series, left-handers, overthrows, bowling, picking a team.
+
+## What is measured, and what is a guess
+
+Win rates and counts come from the computer playing Medium. A gap of under 3 points in the win rates could be chance. How it looks comes from pictures of the running game.
+
+It is a guess that any of this brings someone back. There are no usage figures.
+
+**Not tested:** a real phone, speed, sound, Safari, the game on its side, Easy, Hard, and the Share idea on the page where the game lives.
 
 ## Bugs, for the beta tester
 
-**After an overturned review the ball hangs in the air.** The batter stays stuck in the shot, or finishes it in slow motion, until the next ball. Medium:
-
-- Seed 90, ball 1, reverse sweep, Review (caught behind).
-- Seed 39, ball 1, square cut, Review (lbw).
-
-## Not tested
-
-A real phone, speed, sound, Safari, sending a ball report, Easy, and a win on screen. Hard was only two balls. The next day was tried by moving the clock on.
+- **Field names overlap** between balls. Seed 21, after ball 5: "Deep midwicket" sits on top of "Fine leg". Low.

@@ -170,15 +170,15 @@ export class Hud {
   third(a: Appeal | null, lines = 0) {
     const e = $('drs'); e.classList.toggle('on', !!a); if (!a) { e.innerHTML = ''; return 0; }
     const bad = (z: Zone) => (z === 'umpire’s call' ? 'call' : z === 'in line' || z === 'hitting' || z === 'outside off' || z === 'full' ? 'out' : 'not'), up = (z: string) => z[0].toUpperCase() + z.slice(1);
-    const rows: [string, string, string][] = a.how === 'lbw' ? [['Bat', 'No edge', 'out'], ['Pitched', a.pitch === 'full' ? 'Did not pitch' : up(a.pitch), bad(a.pitch)], ['Hit the pad', up(a.impact), a.impact === 'outside off' ? 'not' : bad(a.impact)], ['Stumps', up(a.wickets), bad(a.wickets)]] : [['Bat', a.edge ? 'There is a spike' : 'Nothing there', a.edge ? 'out' : 'not']];
+    const rows: [string, string, string][] = a.how === 'lbw' ? [['Bat', 'No edge', 'out'], ['Pitched', a.pitch === 'full' ? 'Did not pitch' : up(a.pitch), bad(a.pitch)], ['Hit the pad', up(a.impact), a.impact === 'outside off' ? 'not' : bad(a.impact)], ['Stumps', up(a.wickets), bad(a.wickets)]] : [['Snicko', a.edge ? 'There is a spike' : 'Nothing there', a.edge ? 'out' : 'not']];
     // Once one of them saves the batter the rest do not matter.
     const stop = rows.findIndex((r) => r[2] === 'not'), all = stop < 0 ? rows : rows.slice(0, stop + 1), done = lines > all.length;
-    e.innerHTML = `${a.how === 'lbw' ? '' : `<svg viewBox="0 0 240 44" aria-hidden="true"><polyline points="${Array.from({ length: 81 }, (_, i) => `${i * 3},${(22 + Math.sin(i * 12.9898) * 1.6 + (lines && a.edge && Math.abs(i - 42) < 6 ? (i % 2 ? 1 : -1) * (19 - Math.abs(i - 42) * 3) : 0)).toFixed(1)}`).join(' ')}"/></svg>`}${all.slice(0, lines).map(([k, v, c]) => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`).join('')}${done ? `<strong class="${a.out ? 'out' : 'not'}">${a.out ? 'Out' : 'Not out'}</strong>` : ''}`;
+    e.innerHTML = `${a.how === 'lbw' ? '' : `<svg class="${lines === 1 ? 'run' : ''}" viewBox="0 0 240 44" aria-hidden="true"><polyline points="${trace(lines && a.edge ? 1 : 0)}"/></svg>`}${all.slice(0, lines).map(([k, v, c]) => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`).join('')}${done ? `<strong class="${a.out ? 'out' : 'not'}">${a.out ? 'Out' : 'Not out'}</strong>` : ''}`;
     return all.length;
   }
-  /** The sound of bat on ball, drawn as it happens and gone again within two seconds. */
+  /** The sound of bat on ball, drawn as it happens and gone again after four seconds, or when the next ball is bowled. */
   private snickOff = 0; snick(k: number) {
-    const e = $('snick'); clearTimeout(this.snickOff); e.innerHTML = `<svg viewBox="0 0 240 44"><polyline points="${trace(k)}"/></svg>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); e.dataset.k = k.toFixed(2); this.snickOff = window.setTimeout(() => this.unsnick(), 1900);
+    const e = $('snick'); clearTimeout(this.snickOff); e.innerHTML = `<svg viewBox="0 0 240 44"><polyline points="${trace(k)}"/></svg>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); e.dataset.k = k.toFixed(2); this.snickOff = window.setTimeout(() => this.unsnick(), 4000);
   }
   unsnick() { clearTimeout(this.snickOff); $('snick').classList.remove('on'); }
   private runOn = false; running(on: boolean) { if (on === this.runOn) return; this.runOn = on; document.body.classList.toggle('pip', on); }

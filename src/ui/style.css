@@ -200,7 +200,7 @@ body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5
 #review,#drs { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--board,66px) + 16px); display:none; } #review.on,#drs.on { display:block; }
 #review { width:min(480px,calc(100vw - 16px)); padding:11px 12px 12px; } #review p { margin:0 0 9px; font:500 18px/1.25 var(--cond); } #review .opts { grid-template-columns:1fr 1fr; } #review .opt { --c:var(--dim); min-height:52px; } #review .yes { --c:var(--gold); }
 #drs { width:min(330px,calc(100vw - 24px)); padding:9px 14px 11px; font:500 18px/1.2 var(--cond); pointer-events:none; } #drs div { display:flex; justify-content:space-between; padding:4px 0; } #drs span { color:var(--dim); } #drs .out b { color:#ff7a85; } #drs .not b { color:var(--green); } #drs .call b { color:var(--gold); }
-#drs strong { display:block; margin-top:5px; padding:6px; border-radius:6px; text-align:center; font:700 26px/1 var(--cond); color:#0b1626; } #drs strong.out { background:#ff7a85; } #drs strong.not { background:var(--green); } #drs svg { display:block; width:100%; height:44px; } #drs polyline { fill:none; stroke:var(--cream); stroke-width:1.6; }
+#drs strong { display:block; margin-top:5px; padding:6px; border-radius:6px; text-align:center; font:700 26px/1 var(--cond); color:#0b1626; } #drs strong.out { background:#ff7a85; } #drs strong.not { background:var(--green); } #drs svg { display:block; width:100%; height:44px; } #drs polyline { fill:none; stroke:var(--gold); stroke-width:2.4; stroke-linejoin:round; } #drs svg { height:64px; } #drs svg.run { animation:snick 1.1s linear both; }
 @media (orientation:landscape) and (max-height:520px) { #drs { left:auto; right:10px; transform:none; width:240px; font-size:16px; } #review p { font-size:16px; margin-bottom:6px; } }
 
 /* settings */
@@ -215,7 +215,7 @@ body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5
 #snick.on { visibility:visible; opacity:1; } #snick svg { display:block; width:100%; height:44px; } #snick polyline { fill:none; stroke:var(--gold); stroke-width:2.2; stroke-linejoin:round; } #snick.on svg { animation:snick .5s linear both; }
 @keyframes snick { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
 @media (max-width:760px) { #snick { left:8px; width:150px; padding:4px 8px; } #snick svg { height:32px; } }
-@media (prefers-reduced-motion:reduce) { #snick.on svg { animation:none; } }
+@media (prefers-reduced-motion:reduce) { #snick.on svg,#drs svg.run { animation:none; } }
 @media (orientation:landscape) and (max-height:520px) { #snick { left:8px; bottom:auto; top:104px; width:150px; padding:4px 8px; } #snick svg { height:32px; } }
 /* A safe shot or a bold one */
 .best[hidden] { display:none; } .best.bold,#shots .best.bold { background:#ff9a3d; } .best.bold kbd { color:#ff9a3d; } .shot.dare { box-shadow:inset 0 0 0 2px #ff9a3d; } .shot.dare strong { color:#ffb673; }

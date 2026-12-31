@@ -40,7 +40,7 @@ A new player is three taps from the first ball, with no page of rules. Four shor
 
 ## A safe shot or a bold one
 
-On about one ball in five there is a real choice, and two shots are marked: **Safe** in green and **Bold** in orange. The bold one finds the rope at least 12 times more in 100, and gets you out more often too. `dilemma()` in `bots.ts` plays each shot 160 times against this ball and field to find out, on its own luck, so the match is not touched. Choosing by what is needed wins more than always playing safe or always going bold. With no real choice there is one **Best** button, as before.
+On about one ball in five there is a real choice, and two shots are marked: **Safe** in green and **Bold** in orange. The bold one finds the rope at least 12 times more in 100, and gets you out more often too. `dilemma()` in `bots.ts` plays each shot 160 times against this ball and field to find out, on its own luck, so the match is not touched. Always going bold wins about 7 fewer matches in 100 than always playing safe. Saving it for when the chase is slipping away wins about as many as safe. With no real choice there is one **Best** button, as before.
 
 ## Between balls
 
@@ -151,6 +151,7 @@ People load through one layer, `src/render/assets.ts`. Replace these files in `p
 ## Decisions made
 
 - Halcyon Lights always bat and Umbral Reach always bowl.
+- Snicko stays up for four seconds. When there is an appeal for a catch behind it waits for the third umpire, or until you walk off, so it never gives the answer away.
 - Bowlers run in at a speed that suits them, not the ball, so a slower ball does not show early. Off spin is bowled squarer and higher, leg spin more side-on with a lower arm.
 - All batters are right-handed and all bowlers bowl right-arm, so the picture and the text always agree.
 - A ball over head high (1.75 m at the batter) is a wide, however straight. A bouncer below that is fair.
