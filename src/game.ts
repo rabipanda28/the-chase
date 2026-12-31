@@ -1,4 +1,4 @@
-import { Buzz, jolt } from './audio/buzz';
+import { spike } from './ui/snick';
 import { GameAudio, Voice } from './audio/audio';
 import { Commentary } from './commentary/commentary';
 import { recommend, SensibleBot, type Bot } from './engine/bots';
@@ -35,7 +35,8 @@ export class Game {
     document.addEventListener('click', (e) => { if (e.isTrusted && !(e.target as Element).closest('button') && (this.inReplay || this.ending)) this.skip(); });
     document.addEventListener('visibilitychange', () => { this.audio.leave(document.hidden); if (document.hidden && !dbg.auto) this.pause(); else if (!document.hidden && this.screens.current === 'title') this.toTitle(); });
     dir.onSfx = (s, k = 1) => {
-      if (!this.inReplay && this.swing && (s === 'bat' || s === 'edge')) this.buzz.play(jolt(this.swing.shot, this.swing.lofted, k, s === 'edge'));
+      // With an appeal on the ball the trace is the third umpire's to show.
+      if (!this.inReplay && this.swing && !this.match?.appeal && (s === 'bat' || s === 'edge')) this.hud.snick(spike(this.swing.shot, this.swing.lofted, k, s === 'edge'));
       const a = this.audio, q = this.inReplay ? 0.4 : 1;
       if (s === 'bat') a.bat(k * q); else if (s === 'edge') a.edge(); else if (s === 'pad') a.pad(); else if (s === 'bounce') a.bounce(); else if (s === 'rope') a.pad(); else if (s === 'boards') a.boards(k * q); else if (s === 'stand') a.pad(); else if (s === 'stumps') a.stumps(); else if (s === 'catch') a.catch(); else if (s === 'throw') a.throw();
       if (this.inReplay) return;
@@ -66,16 +67,16 @@ export class Game {
     if (a !== 'set') try { this.audio.click(); } catch { /* a button works without its sound */ }
     const s = this.screens;
     switch (a) {
-      case 'title': this.toTitle(); break; case 'difficulty': case 'fresh': this.stopMatch(); if (a === 'difficulty' && this.unfinished()) s.askNew(this.kept as Resumed); else if (v === 'today') this.startToday(); else s.difficulty(); break; case 'today': this.today(); break; case 'practise': this.startToday(true); break; case 'same': { const m = this.match!; this.start(m.difficulty, { seed: m.seed, balls: randomInt() }); break; } case 'card': s.scorecard(this.match!); break; case 'lastball': void this.lastBall(); break; case 'carryon': this.carryOn(); break; case 'howto': s.howto('title'); break; case 'tipsagain': { this.store.set({ tips: [] }); this.told = {}; const b = document.querySelector('[data-go=tipsagain]'); if (b) b.textContent = 'Tips are on'; break; } case 'teams': s.teams(); break; case 'career': s.career(); break; case 'settings': s.settings('title', this.buzz.possible); break;
+      case 'title': this.toTitle(); break; case 'difficulty': case 'fresh': this.stopMatch(); if (a === 'difficulty' && this.unfinished()) s.askNew(this.kept as Resumed); else if (v === 'today') this.startToday(); else s.difficulty(); break; case 'today': this.today(); break; case 'practise': this.startToday(true); break; case 'same': { const m = this.match!; this.start(m.difficulty, { seed: m.seed, balls: randomInt() }); break; } case 'card': s.scorecard(this.match!); break; case 'lastball': void this.lastBall(); break; case 'carryon': this.carryOn(); break; case 'howto': s.howto('title'); break; case 'tipsagain': { this.store.set({ tips: [] }); this.told = {}; const b = document.querySelector('[data-go=tipsagain]'); if (b) b.textContent = 'Tips are on'; break; } case 'teams': s.teams(); break; case 'career': s.career(); break; case 'settings': s.settings('title'); break;
       case 'reset': s.career(true); break; case 'resetyes': this.store.resetCareer(dateKey()); s.career(); break;
       case 'start': this.start(v as Difficulty); break; case 'again': this.start(this.lastDifficulty); break;
       case 'begin': s.hide(); void this.playMatch(); break;
-      case 'resume': this.resume(); break; case 'psettings': s.settings('pback', this.buzz.possible); break; case 'phowto': s.howto('pback'); break; case 'pback': s.pause(!!this.daily); break; case 'quit': this.saved.drop(); this.store.leaveDays(); this.toTitle(); break;
+      case 'resume': this.resume(); break; case 'psettings': s.settings('pback'); break; case 'phowto': s.howto('pback'); break; case 'pback': s.pause(!!this.daily); break; case 'quit': this.saved.drop(); this.store.leaveDays(); this.toTitle(); break;
       case 'preport': this.report('pback'); break; case 'rreport': this.report('card'); break; case 'rback': this.card(); break;
       case 'rcancel': this.resume(); break; case 'rsave': this.saveReport(); break; case 'reports': s.reported(v!); break; case 'rdel': this.reports.remove(v!); break;
       case 'rcopy': { const b = document.querySelector('[data-go=rcopy]'), say = (t: string) => { if (b) b.textContent = t; }; (navigator.clipboard?.writeText(this.reports.text()) ?? Promise.reject(new Error('none'))).then(() => say('Copied'), () => say('Copying is blocked here')); break; }
-      case 'toggle': this.toggle(v as 'muted'); if (v === 'buzz') this.buzz.play(1); s.settings(s.settingsBack, this.buzz.possible); break;
-      case 'pick': { const [k, to] = v!.split(':') as ['quality' | 'advice', string], now = this.store.data.settings; if (k === 'advice') { this.store.set({ advice: to as Advice }); this.applySettings(); } else if (now.quality !== to) this.toggle('quality'); s.settings(s.settingsBack, this.buzz.possible); break; }
+      case 'toggle': this.toggle(v as 'muted'); s.settings(s.settingsBack); break;
+      case 'pick': { const [k, to] = v!.split(':') as ['quality' | 'advice', string], now = this.store.data.settings; if (k === 'advice') { this.store.set({ advice: to as Advice }); this.applySettings(); } else if (now.quality !== to) this.toggle('quality'); s.settings(s.settingsBack); break; }
       case 'set': { const [k, n] = v!.split(':'); this.store.set({ [k]: Number(n) } as Partial<Settings>); this.applySettings(); if (k === 'effects' || k === 'master') { clearTimeout(this.sample); this.sample = setTimeout(() => this.audio.bat(), 180); } break; }
     }
   }
@@ -83,12 +84,12 @@ export class Game {
   /** How often the tip about changing the call has been up. The others are given once. */
   /** Moving a volume plays the bat once, to set it by ear. */
   private sample: ReturnType<typeof setTimeout> | undefined;
-  readonly buzz = new Buzz(); private swing: Choice | null = null;
+  private swing: Choice | null = null;
   private told: Partial<Record<Tip, number>> = {};
   private wants(t: Tip) { return !this.dbg.auto && !this.store.data.settings.tips.includes(t); }
   private learnt(t: Tip) { if (this.wants(t)) this.store.set({ tips: [...this.store.data.settings.tips, t] }); }
-  private toggle(k: 'muted' | 'speech' | 'replays' | 'quality' | 'buzz') { const s = this.store.data.settings; if (k === 'quality') { this.store.set({ quality: s.quality === 'high' ? 'low' : 'high' }); this.stage.setQuality(s.quality); this.dir.setQuality(s.quality === 'high'); } else this.store.set({ [k]: !s[k] }); this.applySettings(); if (k === 'muted' && !this.screens.current) this.hud.flash(s.muted ? 'Muted' : 'Sound on'); }
-  private applySettings() { const s = this.store.data.settings; this.hud.advise(s.advice === 'before'); if (this.shotDone && this.match) this.hud.suggest(s.advice === 'before' ? recommend(this.match) : null); this.audio.apply(s); this.buzz.on = s.buzz; if (s.muted || !s.speech) this.voice.stop(); }
+  private toggle(k: 'muted' | 'speech' | 'replays' | 'quality') { const s = this.store.data.settings; if (k === 'quality') { this.store.set({ quality: s.quality === 'high' ? 'low' : 'high' }); this.stage.setQuality(s.quality); this.dir.setQuality(s.quality === 'high'); } else this.store.set({ [k]: !s[k] }); this.applySettings(); if (k === 'muted' && !this.screens.current) this.hud.flash(s.muted ? 'Muted' : 'Sound on'); }
+  private applySettings() { const s = this.store.data.settings; this.hud.advise(s.advice === 'before'); if (this.shotDone && this.match) this.hud.suggest(s.advice === 'before' ? recommend(this.match) : null); this.audio.apply(s); if (s.muted || !s.speech) this.voice.stop(); }
   toTitle() { this.stopMatch(); this.dir.setCam('orbit'); this.audio.setTension(0.2); this.unfinished(); this.screens.title(this.kept, this.todayText()); }
   /* ---------- Today's chase ---------- */
   /** The date whose one attempt this match is, if it is one. */
@@ -113,7 +114,7 @@ export class Game {
     this.reports.complete(k.id, m.history.length, (x) => { x.record = m.history[m.history.length - 1]; x.choices = this.log.slice(); }); this.dir.newMatch(); this.board(); this.screens.hide();
     if (m.result) { void this.finish(m); return; } this.keep(); void this.playMatch(unseen);
   }
-  private stopMatch() { this.token++; this.calling = false; this.hud.recall(null); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); this.dir.clearGuide(); this.dir.setCam('orbit'); this.voice.stop(); }
+  private stopMatch() { this.token++; this.calling = false; this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); this.dir.clearGuide(); this.dir.setCam('orbit'); this.voice.stop(); }
   pause() { if (!this.match || this.match.result || this.screens.current || this.paused) return; this.paused = true; this.voice.stop(); this.screens.pause(!!this.daily); }
   private resume() { this.paused = false; this.screens.hide(); }
 

@@ -1,3 +1,4 @@
+import { trace } from './snick';
 import { LENGTH_NAMES, LINE_NAMES } from '../engine/bowling';
 import { MOODS } from '../engine/confidence';
 import { CONFIG } from '../engine/config';
@@ -31,7 +32,7 @@ export class Hud {
         <div class="groups">${DIRS.map((d) => `<section class="group" data-dir="${d.dir}"><h3><kbd>${d.arrow}</kbd>${d.title}</h3><div class="set" style="--n:${SHOTS_BY_DIR(d.dir).length}">${SHOTS_BY_DIR(d.dir).map((s, i) => `<button class="shot" data-shot="${s}"><span class="k"><kbd>${SHOTS[s].key}</kbd><em>${d.arrow} ${i + 1}</em></span><strong>${SHOTS[s].name}</strong><small>${SHOTS[s].hint}</small></button>`).join('')}</div></section>`).join('')}</div></div>
       <div id="run" class="p"><p></p><div class="timer"><i></i></div><div class="opts"></div></div>
       <div id="review" class="p"><p></p><div class="opts"><button class="opt yes" data-act="review"><strong>Review<kbd>Y</kbd></strong><span></span></button><button class="opt" data-act="walk"><strong>Walk off<kbd>N</kbd></strong><span>Accept it</span></button></div></div>
-      <div id="drs" class="p" aria-live="polite"></div>
+      <div id="drs" class="p" aria-live="polite"></div><div id="snick" class="p" aria-hidden="true"></div>
       <div id="recall"></div><div id="tip" role="status" aria-live="polite"></div>
       <div id="flash"></div><div id="replay" class="p"><i></i>Replay<button data-act="skip"><kbd>Enter</kbd> Skip</button></div><div id="skip"><button class="p" data-act="again"><kbd>R</kbd> Watch again</button><button class="p" data-act="skip"><kbd>Enter</kbd> Bowl</button></div>
       <div id="board" class="p"></div>`;
@@ -166,6 +167,11 @@ export class Hud {
     e.innerHTML = `${a.how === 'lbw' ? '' : `<svg viewBox="0 0 240 44" aria-hidden="true"><polyline points="${Array.from({ length: 81 }, (_, i) => `${i * 3},${(22 + Math.sin(i * 12.9898) * 1.6 + (a.edge && Math.abs(i - 42) < 6 ? (i % 2 ? 1 : -1) * (19 - Math.abs(i - 42) * 3) : 0)).toFixed(1)}`).join(' ')}"/></svg>`}${all.slice(0, lines).map(([k, v, c]) => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`).join('')}${done ? `<strong class="${a.out ? 'out' : 'not'}">${a.out ? 'Out' : 'Not out'}</strong>` : ''}`;
     return all.length;
   }
+  /** The sound of bat on ball, drawn as it happens and gone again within two seconds. */
+  private snickOff = 0; snick(k: number) {
+    const e = $('snick'); clearTimeout(this.snickOff); e.innerHTML = `<svg viewBox="0 0 240 44"><polyline points="${trace(k)}"/></svg>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); e.dataset.k = k.toFixed(2); this.snickOff = window.setTimeout(() => this.unsnick(), 1900);
+  }
+  unsnick() { clearTimeout(this.snickOff); $('snick').classList.remove('on'); }
   private runOn = false; running(on: boolean) { if (on === this.runOn) return; this.runOn = on; document.body.classList.toggle('pip', on); }
   runBox() { const r = $('pip').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
   /** A word of help, put just above whatever it is about. Nothing given takes it down. */

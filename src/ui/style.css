@@ -210,3 +210,10 @@ body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5
 .pick > div { display:flex; flex:none; background:var(--panel2); border-radius:8px; padding:3px; } .pick button { min-height:40px; padding:0 12px; border-radius:6px; font:600 17px/1 var(--cond); } .pick button[aria-pressed=true] { background:var(--gold); color:var(--ink); }
 .prefs .row-b { position:sticky; bottom:0; margin:10px calc(var(--side)*-1) 0; padding:12px var(--side) 16px; background:#09121f; border-radius:0 0 12px 12px; flex-wrap:nowrap; } .prefs .row-b .btn { flex:1; text-align:center; min-height:48px; }
 @media (orientation:landscape) and (max-height:520px) { .prefs .row-b { padding:8px var(--side) 10px; } .prefs .row-b .btn { min-height:44px; } }
+/* Snicko: bat on ball as a sound trace, on the left, clear of the delivery card above and the run buttons below. */
+#snick { position:absolute; left:14px; bottom:calc(var(--board,66px) + 210px); width:200px; padding:5px 10px; visibility:hidden; opacity:0; transition:opacity .25s,visibility .25s; pointer-events:none; }
+#snick.on { visibility:visible; opacity:1; } #snick svg { display:block; width:100%; height:44px; } #snick polyline { fill:none; stroke:var(--gold); stroke-width:2.2; stroke-linejoin:round; } #snick.on svg { animation:snick .5s linear both; }
+@keyframes snick { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+@media (max-width:760px) { #snick { left:8px; width:150px; padding:4px 8px; } #snick svg { height:32px; } }
+@media (prefers-reduced-motion:reduce) { #snick.on svg { animation:none; } }
+@media (orientation:landscape) and (max-height:520px) { #snick { left:8px; bottom:auto; top:104px; width:150px; padding:4px 8px; } #snick svg { height:32px; } }

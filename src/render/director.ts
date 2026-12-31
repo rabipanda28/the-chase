@@ -531,7 +531,11 @@ export class Director {
   private gatherPoint(h: HitResult): number {
     // A diving catch is taken just off the turf.
     if (this.stretch === 'dive' && inAir(h)) { let u = h.t; while (u < h.path.hang - 0.02 && ballAt(h.path, u).y > 0.38) u += 0.01; const a = ballAt(h.path, h.t), b = ballAt(h.path, u); if (Math.hypot(a.x - b.x, a.z - b.z) < 3) return u; }
-    return inAir(h) ? this.reachable(h, h.t) : this.toBowler(h, h.t);
+    if (inAir(h) || h.fielder === 0) return inAir(h) ? this.reachable(h, h.t) : this.toBowler(h, h.t);
+    // Close to the rope they go to meet it, so there is no doubt that they stopped it inside. Never faster than they can run.
+    const p = this.s!.field.spots[h.fielder], out = (u: number) => { const b = ballAt(h.path, u); return Math.hypot(b.x, b.z); }; let u = h.t;
+    while (h.fielder > 1 && u > h.t - 0.6 && out(u) > CONFIG.fielding.boundary - 2.2) { const b = ballAt(h.path, u - 0.02); if (Math.hypot(b.x - p.x, b.z - p.z) / Math.max(0.3, u - 0.02 - CONFIG.fielding.reaction) > 6.6) break; u -= 0.02; }
+    return u;
   }
   /** A ball hit hard straight back is on the bowler before they can go and meet it. It is let through the last metre or two to them. */
   private toBowler(h: HitResult, t: number): number {
