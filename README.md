@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints (normally http://localhost:5173). For a production copy, run `npm run build` and then `npm run preview`, or put the `dist` folder on any static host. Opening `index.html` straight from disk will not work, because browsers block the character files.
+Open the address it prints (normally http://localhost:5173). For a production copy, run `npm run build` and then `npm run preview`, or put the `dist` folder on any static host. Opening `index.html` straight from disk will not work, because browsers block the character files. If those files do not arrive, the game tries again, then uses a copy packed as a script by `vite.config.ts`.
 
 | Command | What it does |
 |---|---|

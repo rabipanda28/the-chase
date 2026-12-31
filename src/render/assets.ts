@@ -19,17 +19,33 @@ export interface CharacterAssets extends ClipBank {
 
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 
+/** A picture that is asked for twice more if it does not arrive. */
+export function picture(url: string, manager?: THREE.LoadingManager): THREE.Texture {
+  const again = (n: number) => () => { if (n < 3) setTimeout(() => new THREE.ImageLoader().load(url, (i) => { t.image = i; t.needsUpdate = true; }, undefined, again(n + 1)), 800 * n); };
+  const t = new THREE.TextureLoader(manager).load(url, undefined, undefined, again(1)); return t;
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Fetches a file, trying again if the connection drops. If it never comes, the copy packed as a script is used: some shared pages and in-app browsers let a page's scripts through but not its other files. */
+async function get(name: 'characters.glb' | 'characters.json' | 'clips.bin'): Promise<ArrayBuffer> {
+  let why = '';
+  for (let i = 0; i < 3; i++) {
+    if (i) await wait(700 * i);
+    try { const r = await fetch(BASE + name); if (r.ok) return await r.arrayBuffer(); why = String(r.status); if (r.status < 500) break; } catch (e) { why = (e as Error).message; }
+  }
+  try { const s = atob((await import('virtual:people')).default[name]), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; }
+  catch { throw new Error(`${name}: ${why}`); }
+}
+
 export async function loadCharacters(onProgress: (p: number) => void): Promise<CharacterAssets> {
   const manager = new THREE.LoadingManager(); manager.onProgress = (_u, a, b) => onProgress(a / Math.max(b, 45));
-  const [gltf, meta, bin] = await Promise.all([
-    new GLTFLoader(manager).loadAsync(`${BASE}characters.glb`),
-    fetch(`${BASE}characters.json`).then((r) => { if (!r.ok) throw new Error('characters.json'); return r.json(); }) as Promise<{ bones: string[]; clips: Record<string, ClipInfo>; heads: CharacterAssets['heads']; bodies: CharacterAssets['bodies'] }>,
-    fetch(`${BASE}clips.bin`).then((r) => { if (!r.ok) throw new Error('clips.bin'); return r.arrayBuffer(); }),
-  ]);
-  const loader = new THREE.TextureLoader(manager), cache = new Map<string, THREE.Texture>();
+  const [glb, json, bin] = await Promise.all([get('characters.glb'), get('characters.json'), get('clips.bin')]);
+  const gltf = await new GLTFLoader(manager).parseAsync(glb, BASE), meta = JSON.parse(new TextDecoder().decode(json)) as { bones: string[]; clips: Record<string, ClipInfo>; heads: CharacterAssets['heads']; bodies: CharacterAssets['bodies'] };
+  const cache = new Map<string, THREE.Texture>();
   const tex = (name: string, srgb = false) => {
     let t = cache.get(name);
-    if (!t) { t = loader.load(`${BASE}tex/${name}.webp`); t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; cache.set(name, t); }
+    if (!t) { t = picture(`${BASE}tex/${name}.webp`, manager); t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; cache.set(name, t); }
     return t;
   };
   const names: [string, boolean][] = [];

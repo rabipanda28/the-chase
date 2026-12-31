@@ -26,7 +26,7 @@ async function boot() {
   if (q.get('quality')) store.data.settings.quality = q.get('quality') === 'low' ? 'low' : 'high';
   let stage: Stage;
   try { stage = new Stage(el('view') as HTMLCanvasElement, store.data.settings.quality); } catch { screens.failed('This browser could not start WebGL 2. Turn on hardware acceleration, or try a current version of Chrome, Edge, Firefox or Safari.'); return; }
-  let assets; try { assets = await loadCharacters((p) => screens.loading(p * 0.8)); } catch (e) { console.error(e); screens.failed('The character files did not load. Run the game through its dev server or a web host rather than opening the file directly, then reload.'); return; }
+  let assets; while (!assets) try { assets = await loadCharacters((p) => screens.loading(p * 0.8)); } catch (e) { console.error(e); await screens.failed('Part of the game did not arrive. Check your connection and try again.', (e as Error).message); screens.loading(0); }
   await document.fonts.ready; await Promise.all(['500', '600', '700'].map((w) => document.fonts.load(`${w} 20px "Barlow Condensed"`)));
   screens.loading(0.85); await new Promise((r) => setTimeout(r, 30));
   let game!: Game; const dir = new Director(stage, assets, () => game.match);

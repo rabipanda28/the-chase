@@ -1,3 +1,4 @@
+import { picture } from './assets';
 import * as THREE from 'three';
 import { CONFIG } from '../engine/config';
 import { CREASE_Z, STUMPS_Z } from '../engine/trajectory';
@@ -167,7 +168,7 @@ export function buildStadium(a: CharacterAssets, scene: THREE.Scene, high: boole
   for (let i = 0; i < maxN; i++) { off.set(seats[i], i * 3); const [sx, sy, sz] = seats[i], sr = Math.hypot(sx, sz), at = Math.floor((Math.atan2(sz, sx) * sr) / 0.62) * 11 + Math.floor(sy / 0.44) * 5 + Math.floor(Math.random() * 3); rnd.set([((at % 32) + 32) % 32, Math.random(), Math.random(), Math.random()], i * 4); }
   cg.setAttribute('off', new THREE.InstancedBufferAttribute(off, 3)); cg.setAttribute('rnd', new THREE.InstancedBufferAttribute(rnd, 4));
   void a; const cu = { uMap: { value: null as THREE.Texture | null }, uT: { value: 0 }, uE: { value: 0.1 } }; let sheet = '';
-  const sheetFor = (h: boolean) => { const f = h ? 'people' : 'people_s'; if (f === sheet) return; sheet = f; const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/tex/${f}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cu.uMap.value?.dispose(); cu.uMap.value = t; };
+  const sheetFor = (h: boolean) => { const f = h ? 'people' : 'people_s'; if (f === sheet) return; sheet = f; const t = picture(`${import.meta.env.BASE_URL}assets/tex/${f}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cu.uMap.value?.dispose(); cu.uMap.value = t; };
   // Each person sits in one of two ways, shifting now and then. Roused, they stand and clap or cheer, moving between two recorded moments.
   const crowd = new THREE.Mesh(cg, new THREE.ShaderMaterial({ uniforms: cu, side: THREE.DoubleSide, alphaToCoverage: true,
     vertexShader: `attribute vec3 off; attribute vec4 rnd; uniform float uT, uE; varying vec2 vA, vB; varying vec3 vL; varying float vM, vY;
