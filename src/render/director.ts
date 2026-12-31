@@ -237,7 +237,7 @@ export class Director {
   review(out: boolean): Promise<void> { const s = this.s!; s.out = out; s.wait = false; this.judged = true; const p = this.replay(); this.judged = false; this.endAt = s.appeal!.how === 'lbw' ? this.flight!.timeAt(0.18) + 0.02 : this.tc + 0.012; if (s.appeal!.how !== 'lbw') this.ev(this.tc - 0.12, () => this.setCam('nick')); return p.then(() => { this.speed = 0; }); }
   /** The appeal has been dealt with, so nobody appeals again. */ private judged = false;
   /** The verdict is in: the ball goes on to the gloves or drops, and the batter finishes the stroke, from where the third umpire stopped the picture. */
-  finish(): Promise<void> { this.setCam('side'); this.silent = true; this.running = true; this.speed = 1; this.endAt = this.t + (this.s!.out ? 2.6 : 1.5); return new Promise((res) => { this.onEnd = () => { this.silent = false; res(); }; }); }
+  finish(): Promise<void> { this.setCam('side'); this.ballMode(this.t); /* Tracking has had the ball: it goes back to where it was. */ this.silent = true; this.running = true; this.speed = 1; this.endAt = this.t + (this.s!.out ? 2.6 : 1.5); return new Promise((res) => { this.onEnd = () => { this.silent = false; res(); }; }); }
   /** Ball tracking, seen from down the pitch with nobody in the way. The path itself comes a part at a time, from `unroll`. */
   track(on: boolean) {
     const s = this.s!, a = s.appeal; if (a?.how !== 'lbw') return; for (const p of [this.batter(s.striker), this.batter(s.nonStriker), this.fielders[s.field.spots[1].playerId], this.fielders[s.bowler]]) p.group.visible = !on;
