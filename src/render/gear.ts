@@ -96,21 +96,45 @@ export function makeHelmet(color: string, trim: string): THREE.Object3D {
   g.children[0].castShadow = true; return g;
 }
 
-/** Pad for one leg, in bind space. side: +1 left, -1 right. */
-export function makePad(side: 1 | -1, color: string, keeper = false): THREE.Object3D {
-  const g = new THREE.Group(), white = std(color, 0.75), strap = std('#c9c6bd', 0.9), cx = 0.113 * side, h0 = 0.06, h1 = keeper ? 0.55 : 0.64, parts: THREE.BufferGeometry[] = [];
-  const rolls = keeper ? 5 : 7;
-  for (let i = 0; i < rolls; i++) {
-    const a = ((i / (rolls - 1)) - 0.5) * Math.PI * 0.98, r = 0.088, H = h1 - h0 - Math.abs(Math.sin(a)) * 0.08;
-    const b = new THREE.CapsuleGeometry(0.0195, H - 0.03, 4, 8).scale(1.05, 1, 1.05); b.translate(cx + Math.sin(a) * r, h0 + H / 2 + (Math.abs(Math.sin(a)) * 0.03), -0.012 + Math.cos(a) * r * 1.05); parts.push(b);
+/** How far round the leg a pad goes, and how far it stands off it, at one height. */
+interface Ring { y: number; /** Half width and depth of the outside. */ x: number; z: number; /** How far round to each side, in radians. */ round: number }
+/** A curved plate around the front of the leg with a rounded edge, ribbed down its face. */
+function plate(cx: number, cz: number, rings: Ring[], ribs: number, thick: number): THREE.BufferGeometry {
+  const n = ribs ? ribs * 6 : 24, rows = 18, pos: number[] = [], idx: number[] = [], loop = (n + 1) * 2;
+  const at = (v: number): Ring => { const y = rings[0].y + (rings[rings.length - 1].y - rings[0].y) * v, i = Math.max(1, rings.findIndex((r) => r.y >= y - 1e-6)), p = rings[i - 1], q = rings[i], k = (y - p.y) / (q.y - p.y), f = (a: number, b: number) => a + (b - a) * k; return { y, x: f(p.x, q.x), z: f(p.z, q.z), round: f(p.round, q.round) }; };
+  for (let r = 0; r <= rows; r++) {
+    // The last rows at each end close up into the edge.
+    const e = Math.min(r, rows - r), v = e === 0 ? (r ? 1 : 0) : 0.012 + (r - 1) * (0.976 / (rows - 2)), g = at(v), full = e === 0 ? 0.35 : 1;
+    for (let j = 0; j < loop; j++) {
+      const out = j <= n, u = out ? j / n : (loop - 1 - j) / n, a = (u * 2 - 1) * g.round, edge = Math.sqrt(Math.max(0, 1 - Math.abs(u * 2 - 1) ** 10)), w = ribs ? ((u * ribs) % 1) * 2 - 1 : 0, rib = ribs ? 0.009 * (Math.sqrt(Math.max(0, 1 - w * w * 0.96)) - 1) : 0;
+      const d = out ? rib * full - (1 - full) * thick * 0.5 - (1 - edge) * thick * 0.5 : -thick * (full < 1 ? 0.68 : 1) + (1 - edge) * thick * 0.4;
+      pos.push(cx + Math.sin(a) * (g.x + d), g.y, cz + Math.cos(a) * (g.z + d));
+    }
   }
-  const shell = new THREE.CylinderGeometry(0.09, 0.086, h1 - h0 - 0.05, 20, 6, true, -Math.PI * 0.5, Math.PI).translate(cx, (h0 + h1) / 2, -0.012); parts.push(shell);
-  const knee = new THREE.CapsuleGeometry(0.026, 0.085, 4, 10).rotateZ(Math.PI / 2);
-  for (const y of [0.45, 0.497, 0.544]) parts.push(knee.clone().scale(1, 0.95, 0.75).translate(cx, y, 0.09));
-  parts.push(new THREE.SphereGeometry(0.055, 14, 10).scale(0.95, 0.5, 1.1).translate(cx, 0.082, 0.062));
-  white.side = THREE.DoubleSide; const m = new THREE.Mesh(merge(parts), white); m.castShadow = true; g.add(m);
-  const st: THREE.BufferGeometry[] = []; for (const y of [0.17, 0.3, 0.43]) st.push(new THREE.CylinderGeometry(0.088, 0.087, 0.026, 18, 1, true, Math.PI * 0.45, Math.PI * 1.1).translate(cx, y, -0.014)); strap.side = THREE.DoubleSide;
-  g.add(new THREE.Mesh(merge(st), strap)); return g;
+  for (let r = 0; r < rows; r++) for (let j = 0; j < loop; j++) { const k = (j + 1) % loop, A = r * loop + j, B = r * loop + k; idx.push(A, B, A + loop, B, B + loop, A + loop); }
+  for (const [r, f] of [[0, true], [rows, false]] as const) for (let j = 0; j < n; j++) { const o = r * loop, A = o + j, B = o + j + 1, C = o + loop - 1 - j, D = o + loop - 2 - j; if (f) idx.push(A, D, B, A, C, D); else idx.push(A, B, D, A, D, C); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); return g;
+}
+/** A padded roll across the front of the knee. */
+function roll(cx: number, cz: number, y: number, x: number, z: number, r: number, round: number): THREE.BufferGeometry {
+  class Arc extends THREE.Curve<THREE.Vector3> { getPoint(t: number, o = new THREE.Vector3()) { const a = (t * 2 - 1) * round; return o.set(cx + Math.sin(a) * x, y, cz + Math.cos(a) * z); } }
+  const c = new Arc(), ends = [0, 1].map((t) => { const e = c.getPoint(t); return new THREE.SphereGeometry(r, 10, 8).translate(e.x, e.y, e.z); }); return merge([new THREE.TubeGeometry(c, 18, r, 9), ...ends]);
+}
+export interface Pad { group: THREE.Object3D; /** What gives at the knee: turns about the joint, and by how much of the flap's turn. */ bends: { node: THREE.Object3D; share: number }[] }
+/**
+ * Pad for one leg, in bind space, side: +1 left, -1 right. The shin and the flap over the knee are separate plates.
+ * Both stand outside the leg, so a straight thigh lies behind the flap and a bent one falls away from it.
+ */
+export function makePad(side: 1 | -1, color: string, joint: THREE.Vector3, keeper = false): Pad {
+  const g = new THREE.Group(), white = std(color, 0.75), strap = std('#c9c6bd', 0.9), cx = 0.113 * side, cz = 0.008, top = keeper ? 0.6 : 0.67, bends: Pad['bends'] = [];
+  const mesh = (geo: THREE.BufferGeometry[], mat: THREE.Material, to: THREE.Object3D) => { const m = new THREE.Mesh(merge(geo), mat); m.castShadow = true; to.add(m); };
+  const hinge = (share: number) => { const node = new THREE.Group(), inner = new THREE.Group(); node.position.copy(joint); inner.position.copy(joint).negate(); node.add(inner); g.add(node); bends.push({ node, share }); return inner; };
+  mesh([plate(cx, cz, [{ y: 0.062, x: 0.088, z: 0.098, round: 0.9 }, { y: 0.12, x: 0.096, z: 0.102, round: 1.45 }, { y: 0.36, x: 0.102, z: 0.112, round: 1.5 }, { y: 0.475, x: 0.106, z: 0.124, round: 1.4 }], keeper ? 5 : 7, 0.016),
+    new THREE.SphereGeometry(0.055, 14, 10).scale(1, 0.5, 1.1).translate(cx, 0.09, 0.07), roll(cx, cz, 0.452, 0.106, 0.124, 0.022, 0.95)], white, g);
+  mesh([roll(cx, cz, 0.494, 0.108, 0.127, 0.023, 0.98)], white, hinge(0.5));
+  mesh([plate(cx, cz, [{ y: 0.44, x: 0.099, z: 0.117, round: 1.2 }, { y: 0.53, x: 0.106, z: 0.126, round: 1.3 }, { y: top - 0.07, x: 0.109, z: 0.132, round: 1.24 }, { y: top - 0.04, x: 0.11, z: 0.135, round: 1.08 }, { y: top - 0.018, x: 0.111, z: 0.137, round: 0.86 }, { y: top - 0.006, x: 0.112, z: 0.138, round: 0.6 }, { y: top, x: 0.112, z: 0.139, round: 0.36 }], keeper ? 5 : 7, 0.013), roll(cx, cz, 0.537, 0.107, 0.127, 0.022, 0.95)], white, hinge(1));
+  const st = [[0.17, 0.102], [0.29, 0.098], [0.41, 0.09]].map(([y, z]) => new THREE.CylinderGeometry(1, 1, 0.026, 18, 1, true, Math.PI * 0.44, Math.PI * 1.12).scale(0.091, 1, z).translate(cx, y, 0)); strap.side = THREE.DoubleSide; g.add(new THREE.Mesh(merge(st), strap));
+  return { group: g, bends };
 }
 
 /** Rounded padding around one bone segment, from a to b in bind space. */

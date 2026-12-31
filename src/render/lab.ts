@@ -27,6 +27,9 @@ else if (set === 'field') { const f = fld(4), k = new Actor(a, UMBRAL.players[3]
   for (const act of [P.UMP_READY, P.UMP_OUT, P.UMP_SIX, P.UMP_FOUR, P.UMP_WIDE]) cells.push({ actor: u, act, t: 1.2, label: '' }); }
 else if (set === 'grips') { const { plan } = await import('./plan'); (window as unknown as { grips: unknown }).grips = plan(a, q.get('only')?.split(',')); cells.push({ actor: bat(), act: P.GUARD, t: 0, label: '' }); }
 else if (set === 'stretch') { const f = fld(4); for (const [act, ts] of [[P.DIVE_STOP(), [0, 0.15, 0.3, 0.5]], [P.SLIDE_STOP, [0, 0.12, 0.24, 0.45]], [P.GET_UP, [0, 0.12, 0.24, 0.6]]] as const) for (const t of ts) cells.push({ actor: f, act, t, label: '', cam: [4.2, 1.3, 1.6, 0.5] }); }
+else if (set === 'pads') { const b = bat(), k = new Actor(a, UMBRAL.players[3], UMBRAL.colours, 'keeper', 'KORVA'); for (const c of [[1.5, 1.0, 1.7, 0.5], [2.3, 0.75, 0.15, 0.5], [-1.5, 1.0, 1.7, 0.5]]) {
+  cells.push({ actor: b, act: P.GUARD, t: 0, label: '', cam: c }, { actor: b, clip: 'idle1', t: 0.2, label: '', cam: c }, { actor: b, clip: 'sprint', t: 0.2, label: '', cam: c }, { actor: b, act: P.DIVE, t: 0.7, label: '', cam: c });
+  for (const n of ['coverDrive', 'sweep', 'slogSweep', 'reverseSweep'] as const) cells.push({ actor: b, act: SHOT_ANIMS[n].act, t: CONTACT_T, label: '', cam: c }); cells.push({ actor: k, act: P.KEEPER_READY, t: 0, label: '', cam: c }); } }
 else if (set === 'crowd') {
   scene.background = null; grid.visible = false; r.setClearColor(0, 0); sun.position.set(1, 6, 4);
   const cols2 = ['#23406e', '#8c2230', '#e8e4da', '#2c2f36', '#c79a3a', '#4c6b52', '#8892a0', '#b4573a', '#dcdcdc', '#1c2430', '#6b3f5c', '#3f7f8c', '#d8c9a8', '#123a6b', '#7c1424', '#555b52'];
@@ -43,7 +46,7 @@ await new Promise((x) => setTimeout(x, 300));
 cells.forEach((c, i) => {
   scene.add(c.actor.group);
   c.actor.contact = c.ball ? { at: c.ball, t: CONTACT_T, width: 0.09 } : null; ball.visible = !!c.ball; if (c.ball) ball.position.copy(c.ball);
-  if (c.act) c.actor.act(c.act, 0, c.t); else c.actor.play({ clip: c.clip!, speed: 1, loop: true }, 0, c.t); c.actor.update(0);
+  if (c.act) c.actor.act(c.act, 0, c.t); else c.actor.play({ clip: c.clip!, speed: 1, loop: true }, 0, c.t); c.actor.update(0); if (set === 'pads') { const lows: number[] = [], v = new THREE.Vector3(); c.actor.group.updateMatrixWorld(true); for (const n of ['L Calf', 'R Calf']) { let low = 9; (c.actor as unknown as { rig: { bone(n: string): THREE.Object3D } }).rig.bone(n).children.filter((o) => !(o as THREE.Bone).isBone).forEach((o) => o.traverse((m) => { const g = (m as THREE.Mesh).geometry; if (g) for (let j = 0; j < g.attributes.position.count; j++) low = Math.min(low, v.fromBufferAttribute(g.attributes.position, j).applyMatrix4(m.matrixWorld).y); })); lows.push(low); } console.log(`lowest point of each pad, cell ${i}: ${lows.map((x) => x.toFixed(3)).join(' ')}`); }
   const k = c.cam ?? [2.6, 1.6, 3.6]; cam.position.set(k[0], k[1], k[2]); cam.lookAt(0, k[3] ?? 0.95, k[3] ? 0 : 0.2); cam.aspect = cw / ch; cam.updateProjectionMatrix();
   const x = (i % cols) * cw, y = H - (Math.floor(i / cols) + 1) * ch; r.setViewport(x, y, cw, ch); r.setScissor(x, y, set === 'crowd' ? cw : cw - 1, set === 'crowd' ? ch : ch - 1); r.render(scene, cam); scene.remove(c.actor.group);
 });

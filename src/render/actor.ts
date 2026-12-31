@@ -3,7 +3,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Player, Squad } from '../engine/types';
 import type { CharacterAssets } from './assets';
-import { gloveMaterial, makeBat, makeCap, makeHat, makeHelmet, makeNeck, makePad, segmentPad } from './gear';
+import { gloveMaterial, makeBat, makeCap, makeHat, makeHelmet, makeNeck, makePad, segmentPad, type Pad } from './gear';
 import { batQuat, clonePose, PoseBuf, Rig, sampleAction, sampleArms, type Action, type Pose } from './rig';
 
 export type Role = 'batter' | 'fielder' | 'keeper' | 'umpire' | 'crowd';
@@ -135,7 +135,7 @@ export class Actor {
     else if (this.role === 'umpire') head.add(makeHat('#ece7da'));
     else head.add(makeCap(c.shirt, c.trim));
     if (this.role === 'batter' || this.role === 'keeper') {
-      for (const s of ['L', 'R'] as const) R.mount(`${s} Calf`).add(makePad(s === 'L' ? 1 : -1, this.role === 'batter' ? '#e9e6dd' : '#ded9cc', this.role === 'keeper'));
+      for (const s of ['L', 'R'] as const) { const pad = makePad(s === 'L' ? 1 : -1, this.role === 'batter' ? '#e9e6dd' : '#ded9cc', P(`${s} Calf`), this.role === 'keeper'); R.mount(`${s} Calf`).add(pad.group); this.pads.push({ s, bends: pad.bends }); }
       // Gloves: a pad on the back of the hand and rolls along each finger.
       const keeper = this.role === 'keeper', mat = gloveMaterial(keeper ? '#d6d0c0' : '#ece9e0'), acc = gloveMaterial(c.trim);
       for (const s of ['L', 'R'] as const) {
@@ -157,6 +157,12 @@ export class Actor {
     if (this.role === 'batter') { (this as { bat: THREE.Object3D }).bat = makeBat(c.trim); this.group.add(this.bat!); }
   }
 
+  private pads: { s: 'L' | 'R'; bends: Pad['bends'] }[] = [];
+  /** The flap over each knee gives a little towards the thigh as the leg bends. */
+  private flaps() {
+    for (const { s, bends } of this.pads) { this.rig.rotation(this.cur, `${s} Calf`, Q1).invert().multiply(this.rig.rotation(this.cur, `${s} Thigh`, Q2)); for (const b of bends) b.node.quaternion.identity().slerp(Q1, 0.25 * b.share); }
+  }
+
   /** Switch animation, blending from whatever is showing now. */
   play(s: Source, fade = 0.22, at = 0) {
     if ('clip' in s && 'clip' in this.src && this.src.clip === s.clip && this.fadeT >= this.fade) { this.src = s; return; }
@@ -173,7 +179,7 @@ export class Actor {
     if (this.fadeT < this.fade) { const s = this.fadeT / this.fade; Rig.mix(this.from, this.next, s * s * (3 - 2 * s), this.cur); } else this.cur.copy(this.next);
     if (this.look) this.turnHead();
     this.plant(dt);
-    this.rig.apply(this.cur);
+    this.rig.apply(this.cur); this.flaps();
     if (this.bat) { this.bat.position.copy(this.cur.bat); this.bat.quaternion.copy(this.cur.batQ); }
   }
 
