@@ -105,7 +105,7 @@ export class Actor {
   /** World position the bat should meet, with the action time of contact. */
   contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number } } | null = null;
   /** Worked out once for each ball. */
-  private across = { of: null as Actor['contact'], by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, hands: undefined as Action['hands'] };
+  private across = { of: null as Actor['contact'], by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, reach: 0, hands: undefined as Action['hands'] };
   /** Keep the head turned to a world point. */
   look: THREE.Vector3 | null = null;
   phase = Math.random() * 10;
@@ -246,7 +246,7 @@ export class Actor {
     }
     if (move && this.across.of !== this.contact) {
       const at = clonePose(), c = this.contact!; sampleAction(s.act, c.t, at); this.across.of = this.contact; this.across.hands = s.act.hands;
-      const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across);
+      const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.reach = s.act.stride ? THREE.MathUtils.clamp(at.hip[2] + this.across.by.z + 0.34 - at.lf[2], 0, 0.42) : 0;
     }
     if (move && this.across.of === this.contact) this.bend(p, this.across.fold * move);
     if (s.act.usesBat) { sampleArms(s.act, this.srcT, 'L', this.arms.L); sampleArms(s.act, this.srcT, 'R', this.arms.R); }

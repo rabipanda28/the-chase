@@ -35,7 +35,7 @@ export interface Pose {
   sw: number[];       // the right arm swung round the shoulder instead of sent to rh: how much, degrees round (0 up, 90 forward, 180 down, 270 back), out to the right, how straight
 }
 export interface Key { t: number; p: Partial<Pose>; ease?: 'linear' }
-export interface Action { /** Moves through the keys without easing to a stop at each, and never past one: a foot that is down stays put. */ flow?: boolean; /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; /** How much of the way the back foot goes across with the body to a wide ball, 0 to 1. */ drag?: number; /** Degrees the chest bends over a ball at the feet, so the batter does not have to squat for it. */ fold?: number; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
+export interface Action { /** Moves through the keys without easing to a stop at each, and never past one: a foot that is down stays put. */ flow?: boolean; /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; /** How much of the way the back foot goes across with the body to a wide ball, 0 to 1. */ drag?: number; /** Degrees the chest bends over a ball at the feet, so the batter does not have to squat for it. */ fold?: number; /** The front foot strides out to the pitch of the ball with the body. */ stride?: boolean; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
 export const GRIP_STEP = 0.05;
 /** Elbow turn, hand round the handle and hand along it at time t, in radians. */
 export function sampleArms(a: Action, t: number, s: 'L' | 'R', out: number[]) {
@@ -109,7 +109,7 @@ function basis(dir: THREE.Vector3, side: THREE.Vector3, m: THREE.Matrix4) {
 }
 
 /** What the body must do to reach a ball: how far the hips go from the stroke as authored, and which way the blade tilts. */
-export interface Across { /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; by: THREE.Vector3; /** How far the back knee has gone across, 0 to 1. */ slide?: number; hands?: Action['hands']; /** What the ball changed about the stroke at contact: where the hands are and which way the blade points. */ grip: THREE.Vector3; turn: THREE.Quaternion }
+export interface Across { /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; /** How much longer the stride is than drawn. */ reach?: number; by: THREE.Vector3; /** How far the back knee has gone across, 0 to 1. */ slide?: number; hands?: Action['hands']; /** What the ball changed about the stroke at contact: where the hands are and which way the blade points. */ grip: THREE.Vector3; turn: THREE.Quaternion }
 export const BAT_SWEET = 0.66;
 /** Handle top to toe. */
 const BAT_TOE = 0.86;
@@ -251,6 +251,8 @@ export class Rig {
     }
     // To a wide ball off the front foot, that foot strides across with the body. Left behind, it had the batter toppling sideways over it.
     if (grip && across?.tread && stride) { const by = Math.min(0, across.by.x + 0.06) * across.tread * stride; if (by) p = { ...p, lf: [p.lf[0] + by, p.lf[1], p.lf[2], p.lf[3], p.lf[4]] }; }
+    // And as far down the pitch as the body goes, so the head and the front knee are over the foot. With the foot left at the crease the batter hung out over it from the waist.
+    if (grip && across?.reach) p = { ...p, lf: [p.lf[0], p.lf[1], p.lf[2] + across.reach * across.tread!, p.lf[3], p.lf[4]] };
     if (grip && across?.slide) { const by = Math.min(0, across.by.x + 0.06) * across.slide * 0.8; if (by) p = { ...p, rf: [p.rf[0] + by, p.rf[1], p.rf[2], p.rf[3], p.rf[4]] }; }
     // Keep the hips within reach of the feet.
     for (const [s, f] of [['L', p.lf], ['R', p.rf]] as const) {

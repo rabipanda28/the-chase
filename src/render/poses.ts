@@ -26,7 +26,7 @@ const drive = (o: { yaw: number; b: number[]; f1: number[]; f2: number[]; foot?:
   { t: 0.82, p: { hip: up(o, 0.83, 0.12), rf: [0.2, 0, -0.04, -70, 50], hr: [-44 + o.yaw * 0.5, 12, -3], ch: [-28 + o.yaw * 0.5, 12, -4], hd: [o.yaw * 0.6, 10], bat: o.f1, le: [0.5, -0.2, 0.7], re: [-0.6, -0.4, 0.2] } },
   { t: 1.05, p: { hr: [-34 + o.yaw * 0.6, 6, 0], ch: [-18 + o.yaw * 0.8, 6, 0], hd: [o.yaw * 0.8, o.lofted ? -12 : 4], hip: up(o, 0.86, 0.16), bat: o.f2, le: [0.9, 0.2, 0.3], re: [-0.8, 0.0, 0.3] } },
   { t: 1.3, p: {} }, { t: 1.7, p: { hip: up(o, 0.86, 0.14), bat: [0.1, 1.2, 0.86, 0.15, 0.8, 0.2, 0, 0.3, 0.9], hr: [-28 + o.yaw * 0.6, 4, 0] } },
-], { fold: 22 });
+], { drag: 0.5, fold: 14, stride: true });
 /** The same drives hit in the air, or to a ball at the waist: standing tall on a shorter stride, hands high, then right through the ball and up over the shoulder. */
 const lift = (o: { yaw: number; x: number; hip: number; foot: number[]; face: number[] }): Action => { const y = o.yaw, X = o.x, tall = (h: number, z: number) => [o.hip, h, z]; return shot(1.7, [
   { t: 0.5, p: { hip: tall(0.86, 0.12), lf: o.foot, rf: [0.2, 0, -0.26, -85, 8], hr: [-66 + y * 0.2, 6, -2], ch: [-62 + y * 0.12, 14, -4], hd: [-6 + y * 0.15, 20], bat: [0.02, 1.12, 0.24, -0.05, -0.6, -0.8, 0, 0.3, 1], le: [-0.2, 0.5, 0.9], re: [0.1, -0.8, -0.3] } },
@@ -35,7 +35,7 @@ const lift = (o: { yaw: number; x: number; hip: number; foot: number[]; face: nu
   { t: 0.84, p: { hip: tall(0.91, 0.26), rf: [0.2, 0, -0.14, -66, 44], hr: [-34 + y * 0.5, 0, -2], ch: [-14 + y * 0.6, -4, -3], hd: [y * 0.6, -8], bat: [X * 0.8 + 0.04, 1.62, 0.7, X * 0.4 + 0.08, 0.92, 0.3, -0.1, 0.35, -0.9], le: [0.8, 0, 0.5], re: [-0.7, -0.2, 0.3] } },
   { t: 1.06, p: { hr: [-24 + y * 0.6, 0, 0], ch: [0 + y * 0.8, -6, 0], hd: [y * 0.8, -16], bat: [X * 0.5 + 0.18, 1.66, 0.46, 0.4, 0.3, -0.86, 0.2, 0.85, 0.35], le: [0.9, 0.3, 0.2], re: [-0.7, 0.2, 0.4] } },
   { t: 1.35, p: {} }, { t: 1.7, p: { hip: tall(0.9, 0.24), hr: [-24 + y * 0.6, 2, 0] } },
-], { hands: { top: 1.46 }, drag: 0.6, fold: 40 }); };
+], { hands: { top: 1.46 }, drag: 0.6, fold: 26, stride: true }); };
 const HIGH = [0.06, 1.22, 0.92, 0.1, 0.4, 0.9, -0.1, 0.86, -0.5], OVER = [0.12, 1.5, 0.82, 0.3, 0.78, -0.55, 0.1, 0.55, 0.83];
 
 type Stroke = Exclude<ShotId, 'leave'> | 'squareCutUp' | 'straightDriveUp' | 'coverDriveUp' | 'onDriveUp';
@@ -51,7 +51,7 @@ export const SHOT_ANIMS: Record<Stroke, ShotAnim> = {
   forwardDefence: { z: 0.66, act: shot(1.5, [
     { t: 0.5, p: { ...FRONT, hr: [-66, 18, -4], ch: [-64, 40, -8], hd: [-6, 44], bat: [-0.02, 0.98, 0.42, 0, -0.95, -0.3, 0, 0, 1], le: [-0.4, 0.7, 0.6], re: [0.2, -0.8, -0.2] } },
     { t: CONTACT_T, p: { ch: [-62, 44, -8], hd: [-6, 48], bat: [0, 0.9, 0.62, 0, -0.93, -0.36, 0, -0.2, 1], le: [-0.4, 0.8, 0.5], re: [0.2, -0.8, -0.1] } },
-    { t: 1.05, p: { bat: [0, 0.88, 0.64, 0, -0.92, -0.38, 0, -0.2, 1] } }, { t: 1.5, p: {} }]) },
+    { t: 1.05, p: { bat: [0, 0.88, 0.64, 0, -0.92, -0.38, 0, -0.2, 1] } }, { t: 1.5, p: {} }], { drag: 0.5, stride: true }) },
   backFootDefence: { z: 0.1, act: shot(1.5, [
     { t: 0.4, p: { hip: [0.22, 0.83, -0.24], ch: [-64, 26, 1], bat: [0.0, 1.0, -0.1, -0.08, -0.45, -0.88, -0.3, 0.3, 1] } },
     { t: 0.5, p: { hip: [0.22, 0.87, -0.4], lf: [0.17, 0, -0.18, -70, 0], rf: [0.2, 0, -0.55, -92, 0], hr: [-76, 4, 0], ch: [-60, 24, -4], hd: [-6, 22], bat: [0, 1.08, 0.02, 0, -0.95, -0.28, 0, 0, 1], le: [-0.5, 0.8, 0.4], re: [0.1, -0.8, -0.3] } },
