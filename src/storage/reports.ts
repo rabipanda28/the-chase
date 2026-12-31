@@ -1,0 +1,60 @@
+import type { Choice } from '../engine/rerun';
+import type { BallRecord, Delivery, Difficulty, FieldSetting } from '../engine/types';
+
+export const ISSUES = ['Shot looked wrong', 'Ball went wrong way', 'Running or run-out', 'Fielder or throw', 'Unfair result', 'Camera view', 'Text or buttons', 'Stuck or slow', 'Sound', 'Something else'] as const;
+
+export interface Report {
+  id: string; at: string; status: 'open' | 'fixed'; issues: string[]; note: string; title: string;
+  match: string; difficulty: Difficulty; seed: number; /** Set when the balls have their own seed. */ balls?: number; /** For `rerun`. Missing means 1. */ rules?: number; ball: number; choices: Choice[];
+  score: { runs: number; wickets: number; need: number; left: number };
+  delivery: Delivery; field: FieldSetting; record: BallRecord | null;
+  /** What was on screen when the button was pressed, and what the game's own checks said about this ball. */
+  seen: { view: string; replay: boolean; checks: string[] };
+  device: { w: number; h: number; dpr: number; touch: boolean; quality: string; /** Size of the picture drawn, in real pixels. */ drawn?: [number, number]; /** Whether the sound was working. */ sound?: string; build: string };
+}
+interface Snap { id: string; exists: boolean; data(): Record<string, unknown> | undefined }
+export interface Db { collection(p: string): { get(): Promise<{ docs: Snap[] }> }; doc(p: string): { set(d: Record<string, unknown>): Promise<void>; delete(): Promise<void> } }
+interface Claude { use(name: 'db'): Promise<Db | null> }
+
+const KEY = 'the-chase/reports/v1', MAX = 200;
+const valid = (r: unknown): r is Report => { const x = r as Report; return !!x && typeof x === 'object' && typeof x.id === 'string' && /^[\w-]{1,60}$/.test(x.id) && typeof x.title === 'string' && typeof x.note === 'string' && typeof x.at === 'string' && Array.isArray(x.issues); };
+
+/** Balls the player has flagged. Kept in this browser at once, then copied to the page's own database when there is one. */
+export class Reports {
+  items: Report[] = []; private dirty = new Set<string>(); private gone = new Set<string>(); private db: Db | null = null; private busy = false; private again = false;
+  /** 'local' means kept in this browser only. */
+  state: 'local' | 'sending' | 'sent' = 'local'; onChange: () => void = () => {};
+  constructor(private backend: Pick<Storage, 'getItem' | 'setItem'> | null) {
+    try { const s = JSON.parse(backend?.getItem(KEY) ?? 'null') as { items?: unknown[]; dirty?: string[]; gone?: string[] } | null; if (s) { this.items = (s.items ?? []).filter(valid); this.dirty = new Set(s.dirty ?? []); this.gone = new Set(s.gone ?? []); } } catch { /* start empty */ }
+  }
+  static open(): Reports {
+    let b: Storage | null = null; try { b = window.localStorage; } catch { b = null; } const r = new Reports(b), c = (window as unknown as { claude?: Claude }).claude;
+    if (c?.use) void c.use('db').then((db) => { if (db) void r.connect(db); }).catch(() => {}); return r;
+  }
+  get open() { return this.items.filter((r) => r.status === 'open').length; }
+  unsent(id: string) { return this.dirty.has(id) || !this.db; }
+
+  async connect(db: Db) {
+    this.db = db;
+    try {
+      const { docs } = await db.collection('reports').get();
+      for (const d of docs) { const r = d.data(); if (!valid(r) || this.dirty.has(r.id) || this.gone.has(r.id)) continue; const i = this.items.findIndex((x) => x.id === r.id); if (i < 0) this.items.push({ ...r }); else this.items[i] = { ...r }; }
+      this.items.sort((a, b) => a.at.localeCompare(b.at));
+    } catch { /* the copies here still stand, and sending is tried anyway */ }
+    this.keep(); await this.sync();
+  }
+  put(r: Report) { const i = this.items.findIndex((x) => x.id === r.id), clean = JSON.parse(JSON.stringify(r)) as Report; if (i < 0) this.items.push(clean); else this.items[i] = clean; if (this.items.length > MAX) this.items.shift(); this.dirty.add(r.id); this.keep(); void this.sync(); }
+  remove(id: string) { this.items = this.items.filter((x) => x.id !== id); this.dirty.delete(id); this.gone.add(id); this.keep(); void this.sync(); }
+  /** A ball flagged while still in play gets its result once it is over. */
+  complete(match: string, ball: number, f: (r: Report) => void) { for (const r of this.items) if (r.match === match && r.ball === ball && !r.record) { const c = { ...r }; f(c); this.put(c); } }
+  text() { return this.items.filter((r) => r.status === 'open').map((r) => `${r.title}\n  ${[...r.issues, r.note].filter(Boolean).join('. ')}\n  ${r.difficulty}, seed ${r.seed}${r.balls === undefined ? '' : `, balls seed ${r.balls}`}, ball ${r.ball}, choices ${JSON.stringify(r.choices)}`).join('\n\n'); }
+
+  private keep() { try { this.backend?.setItem(KEY, JSON.stringify({ items: this.items, dirty: [...this.dirty], gone: [...this.gone] })); } catch { /* full or blocked: the copy in memory still works */ } this.onChange(); }
+  /** Sends what is waiting, one at a time. Anything that fails stays queued for next time. */
+  async sync(): Promise<void> {
+    if (!this.db) return; if (this.busy) { this.again = true; return; } this.busy = true; this.state = 'sending'; let ok = true;
+    for (const id of [...this.gone]) { try { await this.db.doc(`reports/${id}`).delete(); this.gone.delete(id); } catch { ok = false; } }
+    for (const id of [...this.dirty]) { const r = this.items.find((x) => x.id === id); if (!r) { this.dirty.delete(id); continue; } try { await this.db.doc(`reports/${id}`).set(r as unknown as Record<string, unknown>); if (this.items.find((x) => x.id === id) === r) this.dirty.delete(id); } catch { ok = false; } }
+    this.busy = false; this.state = ok && !this.dirty.size ? 'sent' : 'local'; this.keep(); if (this.again) { this.again = false; await this.sync(); }
+  }
+}

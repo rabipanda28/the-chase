@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Chase board</title>
+<meta name="claude:search" content="A Kanban board and release log for The Chase, a browser cricket game. Three columns show features, reported balls and known faults in the backlog, being built and done. A second view lists every update with its time and what it added or fixed. Blue header, white cards, filters by type and a search box. Also: roadmap, changelog, issue tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1222);--ink:light-dark(#141a2e,#eceff8);--soft:light-dark(#56607a,#a9b3cc);--lane:light-dark(#e9edf8,#151d33);--card:light-dark(#fff,#202a45);--line:light-dark(#cfd6e8,#33405f);--blue:light-dark(#1b3fa0,#16307a);--red:light-dark(#a3142b,#ff8b98);--link:light-dark(#1b3fa0,#a8bdff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;margin:0;line-height:1.1}
+header,main{padding-inline:max(4vw,16px)}
+header{background:var(--blue);color:#fff;padding-block:24px 0}
+header>div,main>*{max-width:1240px;margin-inline:auto}
+h1{font-size:clamp(34px,6vw,48px)}
+header p{margin:6px 0 18px;max-width:62ch;color:#dde5ff}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #ff9db0;outline-offset:2px}
+nav{display:flex;gap:4px}
+nav button{color:#fff;font-weight:600;padding:0 20px;border-radius:8px 8px 0 0}
+nav [aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding-block:20px 56px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tools button{border:1px solid var(--line);border-radius:22px;padding:0 16px;font-weight:500}
+.tools [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools input{flex:1 1 200px;height:44px;border:1px solid var(--line);border-radius:22px;padding:0 16px;background:var(--bg)}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.lane{background:var(--lane);border-radius:12px;padding:14px}
+.lane h2{font-size:26px;display:flex;justify-content:space-between;margin-bottom:12px}
+.jump{display:none}
+article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:10px}
+article h3{font:600 16px/1.35 Barlow,sans-serif}
+article p{margin:4px 0 0;font-size:15px;color:var(--soft)}
+.meta{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px;margin-bottom:4px;color:var(--soft)}
+.meta b{font-weight:600;color:var(--ink)}.meta .Report{color:var(--red)}
+.meta button{min-height:0;padding:0;color:var(--link);text-decoration:underline;text-underline-offset:3px;position:relative}
+.meta button::after{content:"";position:absolute;inset:-12px -6px}
+.none{color:var(--soft);margin:6px 0}
+ol{list-style:none;padding:0;margin:0}
+li.rel{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 24px;padding:20px 0;border-top:1px solid var(--line);scroll-margin-top:12px}
+li.rel:first-child{border-top:0;padding-top:4px}
+li.rel time,li.rel small{display:block;color:var(--soft);font-size:14px}
+li.rel h2{font-size:26px}
+li.rel strong{font-size:16px}
+ul{margin:8px 0 0;padding-left:20px;max-width:72ch}li li,ul li{margin-top:4px}
+ul b{font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:760px){
+ .jump{display:flex;gap:8px;margin-bottom:12px}.jump button{flex:1;border-bottom:3px solid var(--line);font-weight:600;padding:0 4px}.jump [aria-pressed=true]{border-color:var(--red)}
+ .lanes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}
+ .lane{flex:0 0 88%;scroll-snap-align:start}
+ li.rel{grid-template-columns:minmax(0,1fr)}li.rel>div:first-child{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}
+}
+</style></head><body>
+<header><div><h1>The Chase board</h1><p id="sum"></p>
+<nav role="tablist"><button role="tab" id="t-board">Board</button><button role="tab" id="t-releases">Releases</button></nav></div></header>
+<main>
+<section id="v-board"><div class="tools" id="tools"><button data-k="">All</button><button data-k="Feature">Features</button><button data-k="Report">Your reports</button><button data-k="Fault">Known faults</button><input id="find" type="search" placeholder="Search" aria-label="Search the cards"></div>
+<div class="jump" id="jump"></div><div class="lanes" id="lanes"></div></section>
+<section id="v-releases"><ol id="log"></ol></section>
+</main>
+<script>
+{
+// Updates, oldest first: [time UTC, name, [[F feature / X fix / R your report, text, extra]]]. Cards for finished work are made from these.
+const REL=[
+["2026-12-30T13:53","First playable game",[["F","The last five overs of a 50-over chase in 3D","15 shots, fielders, running, replays and commentary."]]],
+["2026-12-30T14:42","Overlapping text fixed",[["X","Text no longer overlaps on a phone"]]],
+["2026-12-30T18:38","No shot timer, best shot highlighted",[["F","Best shot highlighted"],["X","Shot timing and the shot clock removed"]]],
+["2026-12-30T19:13","Call off a run",[["F","Get back: cancel a run part-way"],["F","Slimmer display, more of the game showing"],["X","Hands and shots reworked to look more human"]]],
+["2026-12-30T20:17","Report a ball",[["F","Report a ball from inside the game"]]],
+["2026-12-30T20:39","Solid boundary, new crowd, running view",[["F","More realistic crowd"],["F","Camera follows the ball, with a small picture of the runners"],["R","Ball went through the boundary rope","45.1, late cut"],["R","Batter ran through the bowler","46.1, late cut"],["R","Run out given wrongly","47.2, flick"]]],
+["2026-12-30T20:53","Bat slide and dive",[["R","Batters did not slide the bat in and were run out","45.1, straight drive"],["R","Hands looked broken in the ramp","45.2, ramp"],["R","Ball hung in the air in a catch celebration","45.5, pull"],["R","Same celebration fault on a flick","45.6, flick"],["X","Bat slides only for the last metre or so"]]],
+["2026-12-30T21:02","Fielders run on their feet",[["R","Fielder glided along the ground","45.6, cover drive"]]],
+["2026-12-30T21:58","Review round 1: general play",[["X","11 faults from the beta tester","Among them: a dangerous single shown as safe, the ball leaving the picture on a phone, and players snapping round."]]],
+["2026-12-30T22:38","Review round 2: running and run outs",[["X","7 running faults","Among them: the batter missing from the run-out picture, and Get back throwing them sideways."]]],
+["2026-12-30T23:11","Review round 3: wickets and replays",[["X","11 wicket, catch and replay faults","Among them: nicks with no ball in the replay, and bails flying off on their own."]]],
+["2026-12-30T23:51","Review round 4: fielders, feet, camera",[["X","9 faults with feet, fielders and cameras","Among them: skating feet, and a run-up you could not see with the phone sideways."]]],
+["2026-12-31T00:24","Review round 5: whole matches",[["X","11 faults over full matches","Among them: Lofted carrying over to other shots, and wrong words on the result card."]]],
+["2026-12-31T03:22","Release 1",[["F","Pick up where you left off"],["F","Bigger shot buttons, on the side the ball goes"],["F","Short How to play page"],["X","Keeper and Get back faults"],["R","Batter's body looked odd in the square cut","46.6, square cut"],["R","Batter looked weird in the square cut","45.5, square cut"]]],
+["2026-12-31T03:57","Release 2",[["F","Shorter replays, Watch again and one-tap Bowl"],["F","Winners celebrate, then a short result card"],["F","Today's chase and Same chase again"],["R","Dive for the line came too late","45.3, flick"]]],
+["2026-12-31T04:07","Release 3",[["F","Shot advice before, afterwards or off"],["F","See the risk of running on"],["F","Near misses: throws that just miss or are fumbled"],["F","A last over that builds"]]],
+["2026-12-31T04:58","Release 4",[["F","Three taps to the first ball, with tips as you play"],["F","Fielders who dive, slide and just miss"],["X","Batters' arms and wrists no longer come apart"]]],
+["2026-12-31T05:04","Bowler confidence",[["F","Bowlers gain and lose confidence"]]],
+["2026-12-31T05:28","Sharper picture on phones",[["R","Screen was very blurry","45.1, pull"]]],
+["2026-12-31T05:50","Umpire errors and reviews",[["F","Umpires make mistakes, and you can review"]]],
+["2026-12-31T06:11","Free-hit running and one more run",[["F","Go for one more run while running"],["X","The run question no longer gives the result away"],["R","Could not run when caught on a free hit","46.4, straight drive"],["R","Commentary was robotic and repetitive","48.4, hook"],["R","Pull looked like a penknife, not a bat","48.5, pull"],["R","Pull looked wrong","46.6, pull"]]],
+["2026-12-31T06:42","Stance, drives and varied throws",[["R","Stance looked odd, one leg hiding the other","46.1, flick"],["R","Every throw was inch perfect","45.2, flick. Throws now bounce in or drift wide, and 30% of run-outs are direct hits."],["R","Flick looked wrong","46.4, flick"],["R","Lofted cover drive looked wrong","47.3, cover drive"],["R","Lofted cover drive looked wrong again","45.5, cover drive"],["R","Fielder or throw looked wrong","45.6, hook. No note was left. The fielder froze on crossed legs after throwing, so that was fixed."],["R","Body looked detached in the straight drive","49.2, straight drive"]]],
+["2026-12-31T06:44","Bat and ball sounds",[["R","No bat and ball sounds","46.5, late cut. Louder and sharper, and no longer muted by an iPhone's silent switch. Not yet heard on a real phone."]]],
+["2026-12-31T07:28","Five faults and a wide cover drive",[["X","Set off after choosing Stay","Until the ball is in a fielder's hands. Leaving late costs more risk."],["X","Run when bowled on a free hit","They count as byes. After a thin nick the keeper has the ball, so a run is offered only off the last ball."],["X","Quicker throws on twos and threes","About a second sooner. The batters must cross first, or the wrong one would be out."],["X","Batters no longer run through the bowler"],["X","Feet stay put when they land","Slips are about a third of what they were."],["R","Cover drive looked wrong","45.1, a very wide ball. The front foot now goes to the ball."]]],
+["2026-12-31T07:40","Bat and ball sounds, second try",[["X","Sound recovers when the phone switches it off"],["F","Sound in ball reports","A Sound button, and each report says whether the sound was working."]]],
+["2026-12-31T08:28","New loading page",[["F","A proper loading page","A picture from the game, and a ball that runs to the rope as it loads."]]],
+["2026-12-31T08:32","Settings page",[["X","Menu buttons act as the finger lifts","And the sound can no longer hold a button up."],["X","A second tap no longer presses the page underneath"],["F","Settings redrawn","Switches and clear choices, Done always in view, and Back to the match when you are playing."]]],
+["2026-12-31T10:39","Vibration on contact",[["F","The phone shakes when bat meets ball","Harder for a clean, big hit. Lighter for a block, a mistimed shot or an edge. Newer iPhones may not allow it."]]]];
+const TODO=[
+["Report","Settings does not close with Done","A fix is in the game, but it never failed on a computer. This stays open until it works on your phone."],
+["Report","Bat and ball sounds not coming through","A second fix is in the game. This stays open until you have heard it on your phone."],
+["Feature","Recorded movement and sound","Real cricket movement and recordings in place of what is made by code. Waiting for you to choose the recordings."],
+["Fault","Not checked on a real phone","Speed, sound and Safari have only been tested on a computer."],
+["Feature","Last pair","Scenario, parked. One wicket left, about 20 to get, no hurry."],
+["Feature","T20 finish","Scenario, parked. 45 needed from the last 3 overs."],
+["Feature","Save the Test","Scenario, parked. Three wickets left, bat out the last session."],
+["Feature","Fourth-innings chase","Scenario, parked. 60 to win on a worn pitch, three wickets left."],
+["Feature","Save the follow-on","Scenario, parked. 25 short with two wickets left."],
+["Feature","Nightwatch","Scenario, parked. Five overs against a new ball without losing a wicket."],
+["Feature","Beat the rain","Scenario, parked. Be ahead when the rain comes."],
+["Feature","Set a target","Scenario, parked. Batting first, last five overs."],
+["Feature","Rescue act","Scenario, parked. 20 for 4, ten overs to rebuild."]];
+const NOW=[];
+const KIND={F:"Feature",X:"Fix",R:"Report"},esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),$=i=>document.getElementById(i);
+const card=(k,t,p,n)=>({k,t,p,n}),done=REL.flatMap((r,i)=>r[2].map(x=>card(KIND[x[0]],x[1],x[2]||"",i+1))).reverse();
+const LANES=[["Backlog",TODO.map(x=>card(...x))],["Being built",NOW.map(x=>card(...x))],["Done",done]];
+const count=k=>done.filter(c=>c.k===k).length;
+$("sum").textContent=`${REL.length} updates so far: ${count("Feature")} features built and ${count("Report")} of your reports closed, with two waiting for you to try. ${NOW.length?NOW.length+" being built.":"Nothing is being built right now."}`;
+const when=(s,o)=>new Date(s+":00Z").toLocaleString([],o);
+let kind="",find="";
+const show=c=>(!kind||c.k===kind||(kind==="Fault"&&c.k==="Fix"))&&(!find||(c.t+" "+c.p).toLowerCase().includes(find));
+const draw=()=>{
+ $("lanes").innerHTML=LANES.map(([n,cs],i)=>{const v=cs.filter(show);return `<section class="lane" id="lane${i}"><h2><span>${n}</span><span>${v.length}</span></h2>${v.map(c=>`<article><div class="meta"><b class="${c.k}">${c.k==="Fault"?"Known fault":c.k==="Report"?"Your report":c.k}</b>${c.n?`<button data-r="${c.n}">Update ${c.n}</button>`:""}</div><h3>${esc(c.t)}</h3>${c.p?`<p>${esc(c.p)}</p>`:""}</article>`).join("")||`<p class="none">${cs.length?"No matches.":"Nothing in progress."}</p>`}</section>`}).join("");
+ $("jump").innerHTML=LANES.map(([n,cs],i)=>`<button data-l="${i}" aria-pressed="${i===at}">${n} ${cs.filter(show).length}</button>`).join("");
+ document.querySelectorAll("#tools button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===kind));
+};
+let at=0;
+$("log").innerHTML=REL.map((r,i)=>`<li class="rel" id="u${i+1}"><div><strong>Update ${i+1}</strong><time>${when(r[0],{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</time>${i===REL.length-1?"<small>Live now</small>":""}</div><div><h2>${esc(r[1])}</h2><ul>${r[2].map(x=>`<li><b>${x[0]==="F"?"New":x[0]==="X"?"Fixed":"Your report"}:</b> ${esc(x[1])}${x[2]?`. ${esc(x[2])}`:""}</li>`).join("")}</ul></div></li>`).reverse().join("");
+const view=()=>{const h=location.hash.slice(1),m=/^update-(\d+)$/.exec(h),rel=h==="releases"||!!m;for(const v of["board","releases"]){const on=(v==="releases")===rel;$("v-"+v).hidden=!on;$("t-"+v).setAttribute("aria-selected",on)}if(m&&$("u"+m[1]))$("u"+m[1]).scrollIntoView();};
+const go=h=>{if(location.hash==="#"+h)view();else location.hash=h};
+$("t-board").onclick=()=>go("board");$("t-releases").onclick=()=>go("releases");
+$("tools").onclick=e=>{const b=e.target.closest("button");if(b){kind=b.dataset.k;draw()}};
+$("find").oninput=e=>{find=e.target.value.trim().toLowerCase();draw()};
+$("lanes").onclick=e=>{const b=e.target.closest("[data-r]");if(b)go("update-"+b.dataset.r)};
+$("jump").onclick=e=>{const b=e.target.closest("button");if(b)$("lane"+b.dataset.l).scrollIntoView({inline:"start",block:"nearest"})};
+$("lanes").onscroll=e=>{const w=e.target,n=Math.min(2,Math.round(w.scrollLeft/(w.firstElementChild.offsetWidth+12)));if(n!==at){at=n;document.querySelectorAll("#jump button").forEach((b,i)=>b.setAttribute("aria-pressed",i===n))}};
+addEventListener("hashchange",view);draw();view();
+}
+</script></body></html>

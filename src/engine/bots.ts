@@ -1,0 +1,96 @@
+import type { Match } from './match';
+import { contactScore, coverage, skillAgainst } from './outcome';
+import { ALL_PLAYERS } from './players';
+import { Rng, sigmoid } from './rng';
+import { classify, isLofted, SHOT_IDS, SHOTS } from './shots';
+import type { ShotId } from './types';
+
+export interface Bot {
+  shot(m: Match): { shot: ShotId; lofted: boolean };
+  runs(m: Match): number;
+  /** Given out: ask for a review? */
+  review?(m: Match): boolean;
+}
+
+/** Rough value of a shot: chance of clean contact, how open the area is, and what a wicket costs. */
+function value(m: Match, id: ShotId, loft: boolean, outCost: number, swap: number): number {
+  const d = m.delivery, cls = classify(id, d), safe = m.freeHit || d.noBall;
+  if (cls.tier === 'wrong') return safe ? 0 : -99;
+  if (id === 'leave') return d.wide ? 1.6 : 0;
+  const lofted = isLofted(id, loft), s = SHOTS[id], st = m.player(m.striker);
+  const p = sigmoid(contactScore({ striker: st, strikerBalls: m.batters[m.striker].balls, isSetBatter: m.striker === m.setup.setBatter, bowler: m.bowler.bowl!, field: m.field, players: (x) => ALL_PLAYERS[x], delivery: d, shot: id, lofted, difficulty: m.difficulty, repeats: m.repeatsOf(id), recentLofts: m.recentLofts, requiredRate: m.requiredRate, freeHit: m.freeHit }, cls, lofted));
+  const angle = s.angle + d.x * 12, inner = coverage(m.field, angle, false), deep = coverage(m.field, angle, true);
+  let runs: number, out: number;
+  if (s.bat === 'defence') { runs = 0.08; out = (1 - p) * 0.12; }
+  else if (lofted) { const pw = s.power * (0.68 + 0.42 * st.bat.power); runs = p * (4.0 * pw - 1.6 * deep) + 0.25; out = (1 - p) * 0.42 + p * 0.22 * deep; }
+  else { runs = p * (2.5 - 1.7 * inner - 0.7 * deep) * s.power + 0.15; out = (1 - p) * 0.2; }
+  // How much we want an odd number of runs, times the rough chance of getting it.
+  runs += swap * p * (lofted ? 0.12 : s.bat === 'defence' ? 0.15 : 0.6 * (1 - 0.8 * inner));
+  return runs - (safe ? 0 : out * outCost);
+}
+
+/** Worth, in runs, of who will be facing next. Bigger when they will face several balls. */
+function strikeValue(m: Match, runs: number): number {
+  const sk = (i: number) => m.player(i).bat.pace + m.player(i).bat.spin + (i === m.setup.setBatter ? 0.3 : 0);
+  const facing = m.facesNext(runs), other = facing === m.striker ? m.nonStriker : m.striker;
+  const k = m.ballsLeftInOver === 1 ? 6 : m.ballsLeftInOver - 1;
+  return (sk(facing) - sk(other)) * 0.3 * Math.min(k, 2.4);
+}
+
+/** Plays the right shot for the ball, looks for gaps, takes risks when the rate demands it and farms the strike. */
+export class SensibleBot implements Bot {
+  constructor(private o: { farm?: boolean; only?: ShotId; alwaysLoft?: boolean; noise?: number } = {}, private rng = new Rng(1)) {}
+  shot(m: Match) {
+    const perBall = m.runsNeeded / m.ballsLeft, weak = skillAgainst(m.player(m.striker), m.delivery.kind) < 0.7;
+    // A wicket costs more when few are left, and less when the rate is climbing.
+    let cost = 9 / Math.max(0.7, perBall) / Math.sqrt(Math.max(1, m.wicketsInHand - 1)) * 0.95;
+    if (!weak) cost *= 10;
+    if (this.o.only) {
+      const cls = classify(this.o.only, m.delivery);
+      if (m.delivery.wide) return { shot: 'leave' as ShotId, lofted: false };
+      return cls.tier === 'wrong' ? { shot: m.delivery.hitsStumps ? 'forwardDefence' as ShotId : 'leave' as ShotId, lofted: false } : { shot: this.o.only, lofted: !!this.o.alwaysLoft };
+    }
+    const swap = this.o.farm ?? true ? strikeValue(m, 1) - strikeValue(m, 0) : 0;
+    let best: { shot: ShotId; lofted: boolean } = { shot: 'forwardDefence', lofted: false }, bv = -1e9;
+    for (const id of SHOT_IDS) for (const loft of SHOTS[id].loft === 'toggle' ? (this.o.alwaysLoft ? [true] : [false, true]) : [false]) {
+      const v = value(m, id, loft, cost, swap) + this.rng.gauss(this.o.noise ?? 0.35);
+      if (v > bv) { bv = v; best = { shot: id, lofted: loft }; }
+    }
+    return best;
+  }
+  /** Believes what they are told, and has nothing to lose with the last pair in or the last balls coming. */
+  review(m: Match) { return m.appeal!.says === 'not out' || m.wicketsInHand === 1 || m.ballsLeft <= 2; }
+  runs(m: Match) {
+    const opts = m.options, farm = this.o.farm ?? true, need = m.runsNeeded, perBall = need / m.ballsLeft;
+    let best = 0, bv = -1e9;
+    for (let n = 0; n <= opts.length; n++) {
+      const risk = n ? opts[n - 1].risk : 0;
+      let v = n * (1 - risk) - risk * (4.5 / Math.max(0.8, perBall) + 2);
+      if (farm) {
+        v += strikeValue(m, n);
+      }
+      if (n >= need && risk < 0.5) v += 20;
+      if (v > bv) { bv = v; best = n; }
+    }
+    return best;
+  }
+}
+
+const adviser = new SensibleBot({ noise: 0 });
+/** The best choice for this ball, from the same odds the engine uses: contact, field, wickets left, rate needed and strike. */
+export const recommend = (m: Match) => adviser.shot(m);
+
+export class RandomBot implements Bot {
+  constructor(private rng: Rng) {}
+  shot() { return { shot: this.rng.pick(SHOT_IDS), lofted: this.rng.chance(0.5) }; }
+  runs(m: Match) { return this.rng.int(0, m.options.length); }
+}
+
+export function playOut(m: Match, bot: Bot): Match {
+  while (m.phase !== 'over') {
+    m.prepare();
+    const c = bot.shot(m);
+    if (m.play(c.shot, c.lofted)) continue; if (m.phase === 'review') m.review(bot.review?.(m) ?? false); else m.run(bot.runs(m));
+  }
+  return m;
+}

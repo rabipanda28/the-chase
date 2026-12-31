@@ -1,0 +1,283 @@
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Player, Squad } from '../engine/types';
+import type { CharacterAssets } from './assets';
+import { gloveMaterial, makeBat, makeCap, makeHat, makeHelmet, makeNeck, makePad, segmentPad } from './gear';
+import { batQuat, clonePose, PoseBuf, Rig, sampleAction, sampleArms, type Action, type Pose } from './rig';
+
+export type Role = 'batter' | 'fielder' | 'keeper' | 'umpire' | 'crowd';
+export interface KitColours { shirt: string; trim: string; trousers: string; accent: string }
+
+/** Kit graphics are projected onto the shirt in bind space, so they follow the cloth without needing custom UVs. */
+function kitDecal(name: string, num: number, sponsor: string, ink: string): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d')!;
+  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+  // Left half: back. Right half: front.
+  g.font = '700 62px "Arial Narrow", Arial, sans-serif'; g.fillText(name.toUpperCase(), 256, 88, 430);
+  g.font = '800 250px "Arial Narrow", Arial, sans-serif'; g.fillText(String(num), 256, 285);
+  g.font = '800 66px "Arial Narrow", Arial, sans-serif'; g.fillText(sponsor, 768, 262, 400);
+  g.beginPath(); g.arc(884, 132, 24, 0, 7); g.lineWidth = 7; g.strokeStyle = ink; g.stroke(); g.beginPath(); g.moveTo(884, 114); g.lineTo(898, 144); g.lineTo(870, 144); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+function bodyMaterial(a: CharacterAssets, body: string, head: string, k: KitColours, decal: THREE.Texture | null): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map: a.tex(`body_${body}`, true), normalMap: a.tex(`body_${body}_n`), roughness: 0.8 });
+  m.normalScale.set(0.9, 0.9);
+  const hs = a.heads[head].skin, bs = a.bodies[body].skin;
+  const u = {
+    uMask: { value: a.tex(`body_${body}_mask`) }, uShirt: { value: new THREE.Color(k.shirt) }, uTrim: { value: new THREE.Color(k.trim) }, uTrousers: { value: new THREE.Color(k.trousers) },
+    uAccent: { value: new THREE.Color(k.accent) }, uSkin: { value: new THREE.Vector3(hs[0] / bs[0], hs[1] / bs[1], hs[2] / bs[2]) }, uDecal: { value: decal }, uHasDecal: { value: decal ? 1 : 0 },
+  };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind; varying vec3 vBindN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vBind = (bindMatrix * vec4(position, 1.0)).xyz; vBindN = normal;
+      // Athletic arms: a little more forearm, upper arm and shoulder than the everyday bodies these came from.
+      { float ax = abs(vBind.x), arm = smoothstep(0.15, 0.22, ax) * step(1.05, vBind.y);
+        float grow = 0.0055 + 0.0065 * exp(-pow((ax - 0.27) / 0.07, 2.0)) + 0.0065 * exp(-pow((ax - 0.5) / 0.07, 2.0));
+        transformed += normalize(normal) * arm * grow * (1.0 - smoothstep(0.62, 0.68, ax)) / length(bindMatrix[0].xyz); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vBind; varying vec3 vBindN;
+      uniform sampler2D uMask, uDecal; uniform vec3 uShirt, uTrim, uTrousers, uAccent, uSkin; uniform float uHasDecal;
+      vec3 gMask;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      gMask = texture2D(uMask, vMapUv).rgb;
+      float shade = clamp(diffuseColor.r / 0.305, 0.0, 1.6);
+      vec3 p = vBind;
+      vec3 shirt = uShirt;
+      // Panels: darker flanks, a chevron across the chest and a contrast shoulder yoke.
+      float flank = smoothstep(0.105, 0.125, abs(p.x)) * (1.0 - smoothstep(1.32, 1.36, p.y)) * step(abs(p.x), 0.24);
+      shirt = mix(shirt, shirt * 0.55, flank);
+      float yoke = smoothstep(1.415, 1.42, p.y + abs(p.x) * 0.24);
+      shirt = mix(shirt, shirt * 0.62, yoke);
+      float pipe = smoothstep(1.405, 1.408, p.y + abs(p.x) * 0.24) - smoothstep(1.417, 1.42, p.y + abs(p.x) * 0.24);
+      // The piping stops at the shoulder: a stripe running into the elbow reads as a joint in the arm.
+      shirt = mix(shirt, uTrim, clamp(pipe, 0.0, 1.0) * (1.0 - smoothstep(0.175, 0.18, abs(p.x))));
+      if (uHasDecal > 0.5 && abs(p.x) < 0.2 && p.y > 0.96 && p.y < 1.40) {
+        float back = step(vBindN.z, 0.0);
+        vec2 duv = vec2(0.25 + (back > 0.5 ? -p.x : p.x) / 0.4 * 0.5, (p.y - 0.96) / 0.44);
+        duv.x += back > 0.5 ? 0.0 : 0.5;
+        vec4 dc = texture2D(uDecal, duv);
+        shirt = mix(shirt, dc.rgb, dc.a);
+      }
+      vec3 legs = uTrousers;
+      float seam = 1.0 - smoothstep(0.006, 0.012, abs(p.z + 0.012)); 
+      legs = mix(legs, uTrim, seam * step(0.10, abs(p.x)) * step(0.12, p.y) * step(p.y, 0.86) * 0.9);
+      vec3 shoe = mix(vec3(0.82), uShirt, smoothstep(0.03, 0.032, p.y) * (1.0 - smoothstep(0.045, 0.047, p.y)));
+      vec3 cloth = shirt * gMask.r + legs * gMask.g + shoe * gMask.b;
+      float cm = clamp(gMask.r + gMask.g + gMask.b, 0.0, 1.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb * uSkin, cloth * shade, cm);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(0.55, 0.86, clamp(gMask.r + gMask.g, 0.0, 1.0));`);
+  };
+  m.customProgramCacheKey = () => 'kit';
+  return m;
+}
+
+/** Trims hair that would poke through a cap or helmet. */
+function underHat(m: THREE.MeshStandardMaterial, on: boolean) {
+  if (!on) return m;
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = (bindMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <map_fragment>', `
+      vec3 hq = (vBind - vec3(0.0, 1.72, 0.024)) / vec3(0.104, 0.1, 0.124);
+      if (vBind.y > 1.748 || (vBind.y > 1.725 && dot(hq, hq) > 1.02)) discard;
+      #include <map_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'underHat'; return m;
+}
+
+type Source = { clip: string; speed: number; loop: boolean } | { act: Action };
+
+export class Actor {
+  readonly group = new THREE.Group();
+  readonly rig: Rig;
+  readonly bat: THREE.Object3D | null = null;
+  readonly scale: number;
+  private src: Source = { clip: 'idle1', speed: 1, loop: true };
+  private srcT = 0;
+  /** Speed of the action being played, 1 as authored. */
+  rate = 1;
+  time = 0;
+  private from: PoseBuf; private cur: PoseBuf; private next: PoseBuf;
+  private fade = 0; private fadeT = 1;
+  private pose: Pose = clonePose(); private arms = { L: [0, 0, 0], R: [0, 0, 0] };
+  /** World position the bat should meet, with the action time of contact. */
+  contact: { at: THREE.Vector3; t: number; width: number } | null = null;
+  /** Worked out once for each ball. */
+  private across = { of: null as Actor['contact'], by: new THREE.Vector3(), tilt: new THREE.Vector3(0, 0, 1), tread: 0 };
+  /** Keep the head turned to a world point. */
+  look: THREE.Vector3 | null = null;
+  phase = Math.random() * 10;
+  userX?: number; userZ?: number;
+
+  constructor(private a: CharacterAssets, readonly player: { name: string; number: number; look: Player['look'] }, colours: KitColours, readonly role: Role, sponsor: string) {
+    const root = SkeletonUtils.clone(a.scene); const L = player.look, body = `body_${L.sleeves}`, keep = new Set([body, `head_${L.head}`, `hair_${L.head}`]);
+    const drop: THREE.Object3D[] = [];
+    root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isMesh) { const n = m.name; if (!keep.has(n)) { drop.push(m); return; } m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
+      if (n === body) m.material = bodyMaterial(a, L.sleeves, L.head, colours, role === 'umpire' || role === 'crowd' ? null : kitDecal(player.name.split(' ').slice(-1)[0], player.number, sponsor, colours.accent));
+      else if (n.startsWith('head_')) m.material = underHat(new THREE.MeshStandardMaterial({ map: a.tex(n, true), normalMap: a.tex(`${n}_n`), roughness: 0.56 }), role !== 'crowd');
+      else { m.material = underHat(new THREE.MeshStandardMaterial({ map: a.tex(n, true), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.75 }), role !== 'crowd'); if (role !== 'umpire') m.visible = role === 'fielder' || role === 'crowd'; m.castShadow = false; } } });
+    drop.forEach((d) => d.parent!.remove(d));
+    this.group.add(root);
+    this.rig = new Rig(this.group, a.bones);
+    const n = a.bones.length; this.from = new PoseBuf(n); this.cur = new PoseBuf(n); this.next = new PoseBuf(n);
+    this.scale = L.height; this.gear(colours);
+    this.group.scale.setScalar(this.scale); root.scale.x = root.scale.z = 0.6 + 0.4 * L.build;
+  }
+
+  private gear(c: KitColours) {
+    const R = this.rig, P = (n: string) => R.restP[R.i(n)];
+    const head = R.mount('Head');
+    for (const [bone, part] of [['Spine2', 'chest'], ['Neck', 'neck']] as const) R.mount(bone).add(makeNeck(this.a.heads[this.player.look.head].skin, part));
+    if (this.role === 'crowd') return;
+    if (this.role === 'batter') head.add(makeHelmet(c.shirt, c.trim));
+    else if (this.role === 'umpire') head.add(makeHat('#ece7da'));
+    else head.add(makeCap(c.shirt, c.trim));
+    if (this.role === 'batter' || this.role === 'keeper') {
+      for (const s of ['L', 'R'] as const) R.mount(`${s} Calf`).add(makePad(s === 'L' ? 1 : -1, this.role === 'batter' ? '#e9e6dd' : '#ded9cc', this.role === 'keeper'));
+      // Gloves: a pad on the back of the hand and rolls along each finger.
+      const keeper = this.role === 'keeper', mat = gloveMaterial(keeper ? '#d6d0c0' : '#ece9e0'), acc = gloveMaterial(c.trim);
+      for (const s of ['L', 'R'] as const) {
+        const hand = P(`${s} Hand`), f2 = P(`${s} Finger2`), f1 = P(`${s} Finger1`), f4 = P(`${s} Finger4`), dir = f2.clone().sub(hand).normalize(), ac = f1.clone().sub(f4).normalize();
+        const palm = new THREE.Vector3().crossVectors(dir, ac).normalize(); if (P(`${s} Finger22`).clone().sub(f2).dot(palm) < 0) palm.negate();
+        const out = palm.clone().multiplyScalar(-0.011), back: THREE.BufferGeometry[] = [];
+        for (let i = 0; i < 4; i++) back.push(segmentPad(hand.clone().lerp(f1.clone().lerp(f4, i / 3), 0.1), f1.clone().lerp(f4, i / 3), keeper ? 0.024 : 0.0225, out));
+        // The back of the hand, a rounded heel over the joint and a close cuff that belongs to the forearm: when the wrist bends the glove bends with it.
+        const fore = P(`${s} Forearm`), arm = hand.clone().sub(fore).normalize(), turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), arm);
+        const heel = new THREE.SphereGeometry(0.041, 14, 10).scale(1, 1.05, 0.92).applyQuaternion(turn).translate(hand.x, hand.y, hand.z);
+        const m = new THREE.Mesh(mergeGeometries([...back, heel].map((g) => g.toNonIndexed())), mat); m.castShadow = true; R.mount(`${s} Hand`).add(m);
+        const tube = (r0: number, r1: number, len: number, off: number) => new THREE.CylinderGeometry(r0, r1, len, 18, 1, false).applyQuaternion(turn).translate(hand.x - arm.x * off, hand.y - arm.y * off, hand.z - arm.z * off);
+        const wrap = new THREE.Mesh(tube(0.0405, 0.045, 0.075, 0.034), mat), band = new THREE.Mesh(tube(0.0452, 0.0462, 0.02, 0.046), acc); wrap.castShadow = true; R.mount(`${s} Forearm`).add(wrap, band);
+        for (let f = 0; f <= 4; f++) for (let k = 0; k < 2; k++) {
+          const x = `${s} Finger${f}${k || ''}`, y = `${s} Finger${f}${k + 1}`; R.mount(x).add(new THREE.Mesh(segmentPad(P(x), P(y), keeper ? 0.021 : 0.0195, out.clone().multiplyScalar(0.45)), k === 1 && !keeper ? acc : mat));
+        }
+      }
+    }
+    if (this.role === 'batter') { (this as { bat: THREE.Object3D }).bat = makeBat(c.trim); this.group.add(this.bat!); }
+  }
+
+  /** Switch animation, blending from whatever is showing now. */
+  play(s: Source, fade = 0.22, at = 0) {
+    if ('clip' in s && 'clip' in this.src && this.src.clip === s.clip && this.fadeT >= this.fade) { this.src = s; return; }
+    this.from.copy(this.cur); this.src = s; this.rate = 1; this.srcT = at; this.fade = fade; this.fadeT = 0;
+  }
+  clip(name: string, speed = 1, fade = 0.25, loop = true) { this.play({ clip: name, speed, loop }, fade, loop && !name.startsWith('cheer') ? this.phase : 0); }
+  act(action: Action, fade = 0.18, at = 0) { this.play({ act: action }, fade, at); }
+  get playing() { return this.src; }
+  get actTime() { return this.srcT; }
+
+  update(dt: number) {
+    this.time += dt; this.srcT += dt * ('clip' in this.src ? this.src.speed : this.rate); this.fadeT += dt;
+    this.evaluate(this.next);
+    if (this.fadeT < this.fade) { const s = this.fadeT / this.fade; Rig.mix(this.from, this.next, s * s * (3 - 2 * s), this.cur); } else this.cur.copy(this.next);
+    if (this.look) this.turnHead();
+    this.plant(dt);
+    this.rig.apply(this.cur);
+    if (this.bat) { this.bat.position.copy(this.cur.bat); this.bat.quaternion.copy(this.cur.batQ); }
+  }
+
+  private feet = (['L', 'R'] as const).map((s) => ({ s, on: false, /** Where the animation alone would have the toe. */ was: new THREE.Vector3(), /** How far the drawn foot is from there. */ off: new THREE.Vector3(), step: 1, from: new THREE.Vector3(), lift: 0 }));
+  private body = new THREE.Vector3(NaN, 0, 0);
+  /**
+   * A foot on the ground stays where it was put down while the body goes over it. If the body is carried further than the leg can follow,
+   * the player takes a step, one foot at a time, rather than sliding.
+   */
+  private plant(dt: number) {
+    const body = this.group.localToWorld(P1.copy(this.cur.hip)), vx = (body.x - this.body.x) / dt, vz = (body.z - this.body.z) / dt, v = Math.hypot(vx, vz), s = this.src, prone = 'act' in s && s.act.prone;
+    if (dt <= 0 || !(v < 14) || prone) {
+      const still = dt <= 0 && body.distanceToSquared(this.body) < 0.01; this.body.copy(body);
+      for (const f of this.feet) { if (!still) { f.on = false; f.off.set(0, 0, 0); f.step = 1; f.lift = 0; } this.jointWorld(`${f.s} Toe0`, f.was); if (still) this.shift(f.s, f.off, f.lift); }
+      return;
+    }
+    // While one movement hands over to the next, a foot that is down stays down, then steps to its new place.
+    this.body.copy(body); const [l, r] = this.feet, fading = this.fadeT < this.fade, stand = v < 1.2, far = stand ? 0.13 : 0.3;
+    for (const f of this.feet) {
+      const toe = this.jointWorld(`${f.s} Toe0`, P2), mx = toe.x - f.was.x, mz = toe.z - f.was.z, low = toe.y < (f.on ? 0.045 : 0.03) * this.scale, other = f === l ? r : l;
+      // A foot swinging through close to the ground is moving faster than the body. One that is down is not.
+      const u = v > 0.2 ? (mx * vx + mz * vz) / dt / v - v : Math.hypot(mx, mz) / dt, down = low && (u < (f.on ? 1.2 : 0.5) || (fading && stand)); f.was.copy(toe);
+      if (f.step < 1) {
+        // Part of a step: up, and down again a little ahead of the body.
+        f.step = Math.min(1, f.step + dt / STEP); const e = f.step * f.step * (3 - 2 * f.step), lead = 'act' in s ? 0 : Math.min(0.24, v * 0.11) / Math.max(v, 0.01);
+        f.off.set(vx * lead, 0, vz * lead).multiplyScalar(e).addScaledVector(f.from, 1 - e); f.lift = Math.sin(Math.PI * f.step) * Math.min(0.12, 0.07 + v * 0.03); f.on = f.step >= 1 && down;
+      } else if (down) {
+        if (f.on) { f.off.x -= mx; f.off.z -= mz; } f.on = true; f.lift *= Math.exp(-dt * 20);
+        if (f.off.length() > far && other.step >= 1) { f.step = 0; f.from.copy(f.off); }
+        f.off.clampLength(0, 0.55);
+      } else {
+        // Changing stance, or stepping into a stroke: the foot is picked up to move, not pushed along the turf.
+        const up = low && (v < 2.5 || fading) ? Math.min(0.055, 0.015 + u * 0.04) : 0; f.on = false; f.off.multiplyScalar(Math.exp(-dt * 11)); f.lift += (up - f.lift) * (1 - Math.exp(-dt * (up > f.lift ? 25 : 11)));
+      }
+      // Never through the turf, whatever two half-mixed poses add up to.
+      const got = this.shift(f.s, f.off, Math.max(f.lift, -toe.y));
+      // The body has gone on further than this leg can stay behind: step, from where the foot really is, rather than drag it.
+      if (got < 1 && f.on && f.step >= 1 && other.step >= 1 && v < 2.5) { f.off.multiplyScalar(got); f.step = 0; f.from.copy(f.off); }
+    }
+  }
+  /** The point in a running action where the legs are nearest to how they are now, so one stride flows into the next. */
+  inStep(act: Action): number {
+    const p = clonePose(), near = (t: number) => { sampleAction(act, t, p); let e = 0; for (const f of this.feet) { const q = f.s === 'L' ? p.lf : p.rf, toe = this.rig.joint(this.cur, `${f.s} Foot`, P2); e += (toe.z - q[2]) ** 2 + (toe.y - 0.1 - q[1]) ** 2 + (f.on && q[1] > 0.03 ? 0.3 : 0); } return e; };
+    let best = 0, least = Infinity; for (let i = 0; i < 16; i++) { const t = (act.dur * i) / 16, e = near(t); if (e < least) { least = e; best = t; } } return best;
+  }
+  private shift(s: 'L' | 'R', off: THREE.Vector3, lift: number): number {
+    if (off.lengthSq() < 1e-7 && lift < 1e-3) return 1;
+    return this.rig.reachFoot(this.cur, s, P2.copy(off).setY(lift).applyAxisAngle(UP, -this.group.rotation.y).divideScalar(this.scale));
+  }
+
+  private evaluate(o: PoseBuf) {
+    const s = this.src;
+    if ('clip' in s) {
+      this.rig.clip(this.a, s.clip, this.srcT, s.loop, o);
+      // The captured runner surges and lags 9 cm within every stride. Added to a steady run it looked like a lurch.
+      if (s.clip === 'sprint' || s.clip === 'run') o.hip.z *= 0.35;
+      if (this.bat) {
+        // Carry the bat in the right hand.
+        const h = this.rig.joint(o, 'R Hand', T1), q = this.rig.rotation(o, 'R Forearm', Q1), f = T2.copy(this.rig.restP[this.rig.i('R Hand')]).sub(this.rig.restP[this.rig.i('R Forearm')]).normalize().applyQuaternion(q);
+        const d = T3.set(f.x * 0.5, f.y * 0.5 - 0.35, f.z * 0.5 + 0.55).normalize(); o.bat.copy(h).addScaledVector(f, 0.07).addScaledVector(d, -0.12); batQuat(d, T2.set(-1, 0, 0.2), o.batQ);
+      }
+      return;
+    }
+    const p = sampleAction(s.act, this.srcT, this.pose);
+    let w = 0, move = 0;
+    if (this.contact && s.act.usesBat) {
+      // The bat meets the ball in an instant, but the body gets across to it in good time and comes back slowly.
+      const u = this.srcT - this.contact.t; w = Math.exp(-((u / this.contact.width) ** 2)); move = THREE.MathUtils.smoothstep(u, -0.34, -0.03) * (1 - THREE.MathUtils.smoothstep(u, 0.08, 0.5)); T4.copy(this.contact.at); this.group.worldToLocal(T4);
+      this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7));
+    }
+    if (move && this.across.of !== this.contact) {
+      const at = clonePose(); sampleAction(s.act, this.contact!.t, at); this.across.of = this.contact; this.rig.solve(at, true, o, null, T4, 1, undefined, 0, this.across);
+    }
+    if (s.act.usesBat) { sampleArms(s.act, this.srcT, 'L', this.arms.L); sampleArms(s.act, this.srcT, 'R', this.arms.R); }
+    this.rig.solve(p, !!s.act.usesBat, o, this.arms, w > 0.01 ? T4 : undefined, w, this.across.of === this.contact ? this.across : undefined, move);
+    if (s.act.carry && this.bat) { T3.set(p.bat[3], p.bat[4], p.bat[5]).normalize(); this.rig.joint(o, 'R Hand', T1); this.rig.joint(o, 'R Finger2', o.bat).lerp(T1, 0.2).addScaledVector(T3, -0.13); batQuat(T3, T2.set(p.bat[6], p.bat[7], p.bat[8]), o.batQ); }
+    else if (!s.act.usesBat && this.bat) { this.rig.joint(o, 'R Hand', o.bat); batQuat(T3.set(-0.2, -0.8, 0.4), T2.set(-1, 0, 0), o.batQ); }
+  }
+
+  private turnHead() {
+    const h = this.rig.joint(this.cur, 'Head', T1); T2.copy(this.look!); this.group.worldToLocal(T2).sub(h);
+    const i = this.rig.i('Head') * 4, cq = Q1.fromArray(this.cur.q, this.rig.i('Spine2') * 4), f = T3.set(0, 0, 1).applyQuaternion(cq), cy = Math.atan2(f.x, f.z);
+    let yaw = Math.atan2(T2.x, T2.z) - cy; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw = THREE.MathUtils.clamp(yaw, -1.25, 1.25) + cy;
+    const pitch = THREE.MathUtils.clamp(-Math.atan2(T2.y, Math.hypot(T2.x, T2.z)), -0.5, 0.6);
+    Q2.setFromEuler(E.set(pitch, yaw, 0, 'YXZ')); Q3.fromArray(this.cur.q, i).slerp(Q2, 0.8).toArray(this.cur.q, i);
+    const nk = this.rig.i('Neck') * 4; Q2.copy(cq).slerp(Q3, 0.5).toArray(this.cur.q, nk);
+  }
+
+  /** Moves the actor's origin forward without moving the body, so an action that travels can hand over to a clip. */
+  shiftRoot(z: number) {
+    const yaw = this.group.rotation.y, w = z * this.scale; this.group.position.x += Math.sin(yaw) * w; this.group.position.z += Math.cos(yaw) * w;
+    for (const b of [this.from, this.cur, this.next]) { b.hip.z -= z; b.bat.z -= z; }
+  }
+  /** Puts the origin back under the hips, wherever a travelling action has carried them. */
+  settle() { this.shiftRoot(this.cur.hip.z); }
+  /** World position of a joint in the pose now showing. */
+  jointWorld(name: string, out = new THREE.Vector3()) { return this.group.localToWorld(this.rig.joint(this.cur, name, out)); }
+  batPoint(along: number, out = new THREE.Vector3()) { return this.group.localToWorld(out.set(0, -along, 0.02).applyQuaternion(this.cur.batQ).add(this.cur.bat)); }
+  place(x: number, z: number, yaw?: number) { this.group.position.set(x, 0, z); if (yaw !== undefined) this.group.rotation.y = yaw; }
+  face(x: number, z: number) { this.group.rotation.y = Math.atan2(x - this.group.position.x, z - this.group.position.z); }
+}
+/** Seconds one shuffling step takes. */
+const STEP = 0.2;
+const UP = new THREE.Vector3(0, 1, 0), P1 = new THREE.Vector3(), P2 = new THREE.Vector3();
+const T1 = new THREE.Vector3(), T2 = new THREE.Vector3(), T3 = new THREE.Vector3(), T4 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E = new THREE.Euler();
+
+export const kitOf = (s: Squad): KitColours => s.colours;
