@@ -63,7 +63,7 @@ export class Director {
   private broken: { w: Stadium['wickets']['striker']; t: number; v: THREE.Vector3[] } | null = null;
   private cam: Cam = 'orbit'; private camT = 0; private camPos = V(); private camLook = V(); private camFov = 30; private cut = true; private camSide = 1; private follow = V();
   private promptAt = Infinity; private onPrompt: (() => void) | null = null;
-  private runup: { t: number; from: number; bowler: Actor; onRelease: () => void } | null = null;
+  private runup: { t: number; from: number; /** Where the run gives way to the action, and how long it takes. */ to: number; secs: number; bowler: Actor; onRelease: () => void } | null = null;
   private star: Actor | null = null; private fired = 0;
   onSfx: (s: Sfx, strength?: number) => void = () => {};
   silent = false;
@@ -173,25 +173,30 @@ export class Director {
   /** Runs the bowler in. Resolves at the moment of release with time held. */
   bowl(d: Delivery, field: FieldSetting, bowlerId: string): Promise<void> {
     this.finishWalks(); this.setCam('bowl');
-    const m = this.match()!, bowler = this.fielders[bowlerId], L = this.runLength(bowlerId), pace = d.kind === 'pace', v = pace ? 5.4 : 2.6;
+    const m = this.match()!, bowler = this.fielders[bowlerId], L = this.runLength(bowlerId), pace = d.kind === 'pace', quick = ALL_PLAYERS[bowlerId].bowl!.kph, v = pace ? THREE.MathUtils.clamp(4.8 + (quick - 108) * 0.024, 4.8, 5.8) : 2.6; // From how fast they are, not how fast this ball is: a slower one must not show.
     const s: Script = { delivery: d, field, shot: 'leave', lofted: false, contact: 'none', hit: null, how: null, out: false, bowler: bowlerId, striker: m.striker, nonStriker: m.nonStriker, run: null };
     this.s = s; this.ball.visible = true; this.trail.visible = false;
-    const start = -CREASE_Z - 0.78 * bowler.scale - (d.noBall ? -0.22 : 0.08), secs = L / v;
+    const start = this.mark(bowler, d), kind = pace ? 'pace' : 'spin', to = start + P.BOWL_FROM[kind] * bowler.scale, secs = (to - start + L) / v;
     bowler.place(0.55, start - L, 0); this.locomote(bowler, v, 0.3);
     this.batter(s.striker).act(P.GUARD, 0.3);
     this.creep = []; for (const f of field.spots) if (f.slot !== 'bowler' && f.slot !== 'keeper' && !f.deep) { const a = this.fielders[f.playerId]; this.creep.push({ a, t: -secs - P.RELEASE_T + 0.3 + a.phase * 0.06 }); }
-    return new Promise((res) => { this.held = false; this.runup = { t: -secs - P.RELEASE_T, from: start - L, bowler, onRelease: res }; });
+    return new Promise((res) => { this.held = false; this.runup = { t: -secs - P.RELEASE_T, from: start - L, to, secs, bowler, onRelease: res }; });
   }
 
+  /** Where the action is measured from: the front foot lands on the line, or over it for a no-ball. */
+  private mark(b: Actor, d: Delivery) { return -CREASE_Z - 0.78 * b.scale - (d.noBall ? -0.22 : 0.08); }
+  private action(id: string) { const b = ALL_PLAYERS[id].bowl!; return b.kind === 'pace' ? P.BOWL_PACE : /leg/i.test(b.style) ? P.BOWL_LEG : /off/i.test(b.style) ? P.BOWL_OFF : P.BOWL_SPIN; }
+  /** The ball rests on the fingers, a little beyond the last joint drawn. */
+  private inFingers(a: Actor) { a.jointWorld('R Hand', H1); a.jointWorld('R Finger2', H2); this.ball.position.copy(H2).addScaledVector(H2.sub(H1).normalize(), 0.035); }
   private creep: { a: Actor; t: number }[] = [];
   private updateRunup(dt: number) {
-    const r = this.runup!, d = this.s!.delivery, act = d.kind === 'pace' ? P.BOWL_PACE : P.BOWL_SPIN, start = -CREASE_Z - 0.78 * r.bowler.scale - (d.noBall ? -0.22 : 0.08), before = r.t;
-    r.t += dt; for (const c of this.creep) if (before < c.t && r.t >= c.t) c.a.act(P.READY, 0.6);
-    if (r.t < -P.RELEASE_T) { const s = 1 - (-r.t - P.RELEASE_T) / (this.runLength(this.s!.bowler) / (d.kind === 'pace' ? 5.4 : 2.6)); r.bowler.place(0.55, r.from + (start - r.from) * s, 0); }
-    else if (before < -P.RELEASE_T) { r.bowler.place(0.55, start, 0); r.bowler.act(act, 0.14, r.t + P.RELEASE_T); this.batter(this.s!.striker).act(P.TRIGGER, 0.25); this.batter(this.s!.nonStriker).act(P.BACKUP, 0.4); }
-    r.bowler.jointWorld('R Finger2', this.ball.position);
+    const r = this.runup!, d = this.s!.delivery, kind = d.kind === 'pace' ? 'pace' : 'spin', act = this.action(this.s!.bowler), start = this.mark(r.bowler, d), before = r.t;
+    r.t += dt; if (before < -P.RELEASE_T + 0.12) r.bowler.drift((r.to - r.from) / r.secs * dt, before >= -P.RELEASE_T); for (const c of this.creep) if (before < c.t && r.t >= c.t) c.a.act(P.READY, 0.6);
+    if (r.t < -P.RELEASE_T) { const s = 1 - (-r.t - P.RELEASE_T) / r.secs; r.bowler.place(0.55, r.from + (r.to - r.from) * s, 0); }
+    // The action carries the hips on from where the run has brought them, so nothing stops at the crease.
+    else if (before < -P.RELEASE_T) { r.bowler.place(0.55, r.to, 0); r.bowler.shiftRoot(-P.BOWL_FROM[kind]); r.bowler.act(act, 0.12, r.t + P.RELEASE_T - dt); r.bowler.drift(((r.to - r.from) / r.secs) * (r.t + P.RELEASE_T), true); this.batter(this.s!.striker).act(P.TRIGGER, 0.25); this.batter(this.s!.nonStriker).act(P.BACKUP, 0.4); }
     if (r.t >= 0) {
-      r.bowler.act(act, 0, P.RELEASE_T); r.bowler.update(0); r.bowler.jointWorld('R Finger2', tmp); this.ball.position.copy(tmp);
+      r.bowler.place(0.55, start, 0); r.bowler.act(act, 0, P.RELEASE_T); r.bowler.update(0); this.inFingers(r.bowler); tmp.copy(this.ball.position);
       this.flight = new Flight(d, tmp.clone()); this.t = 0; this.running = false; this.runup = null; this.speed = 0; this.showGuide(); r.onRelease();
     }
   }
@@ -200,13 +205,13 @@ export class Director {
   /** `plain` is for a review: one colour whatever the ball is doing, no marks, and nothing drawn until `unroll` says so. */
   private showGuide(plain = false) {
     this.clearGuide(); const f = this.flight!, d = f.d, col = plain ? '#0a86ff' : d.wide ? '#ffb400' : d.hitsStumps ? '#ff2a12' : '#0a86ff', pts: THREE.Vector3[] = [];
-    const end = f.tStumps; for (let i = 0; i <= 60; i++) pts.push(f.at((end * i) / 60));
-    const mat = (o: number, c = col) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.15), transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });
-    const curve = new THREE.CatmullRomCurve3(pts); this.guide.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.034, 8), mat(0.8)), new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.09, 8), mat(0.16)));
+    const end = f.tStumps, off = plain ? 0 : f.tStumps * 0.06; for (let i = 0; i <= 60; i++) pts.push(f.at(off + ((end - off) * i) / 60));
+    const mat = (o: number, c = col, over = true) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.15), transparent: true, opacity: o, depthWrite: false, depthTest: !over, side: THREE.DoubleSide, fog: false });
+    const curve = new THREE.CatmullRomCurve3(pts); this.guide.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.034, 8), mat(0.8, col, plain)), new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.09, 8), mat(0.16, col, plain)));
     if (plain) { const at = [0]; for (let i = 1; i <= 60; i++) at.push(at[i - 1] + pts[i].distanceTo(pts[i - 1])); this.path = { at: at.map((v) => v / at[60]), end, tubes: this.guide.children.map((c) => (c as THREE.Mesh).geometry), t: 0, from: 0, to: 0, secs: 1, u: 1 }; }
-    if (f.pitch) { for (const [a, b, o] of [[0, 0.34, 0.55], [0.3, 0.38, 1], [0.38, 0.42, 1], [0, 0.1, 1]]) { const r = new THREE.Mesh(new THREE.RingGeometry(a, b, 36).rotateX(-Math.PI / 2), mat(o, a === 0.38 || b === 0.1 ? '#ffffff' : col)); r.position.copy(f.pitch).setY(0.02); r.scale.z = 2.2; r.visible = !plain; r.userData.at = Math.min(f.tBounce, f.timeAt(0.18) - 0.03); this.guide.add(r); } }
+    if (f.pitch) { for (const [a, b, o] of [[0, 0.34, 0.55], [0.3, 0.38, 1], [0.38, 0.42, 1], [0, 0.1, 1]]) { const r = new THREE.Mesh(new THREE.RingGeometry(a, b, 36).rotateX(-Math.PI / 2), mat(o, a === 0.38 || b === 0.1 ? '#ffffff' : col, plain)); r.position.copy(f.pitch).setY(plain ? 0.02 : 0.05); r.scale.z = 2.2; r.visible = !plain; r.userData.at = Math.min(f.tBounce, f.timeAt(0.18) - 0.03); this.guide.add(r); } }
     const e = f.at(end), x = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.085, 28), mat(1)); x.position.copy(e).setZ(STUMPS_Z - 0.05); x.visible = !plain; x.userData.at = end; this.guide.add(x);
-    const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.2286, 20.1).rotateX(-Math.PI / 2), mat(0.13, '#ffffff')); lane.position.y = 0.012; this.guide.add(lane); this.guide.children.forEach((c, i) => { c.renderOrder = c === lane ? 50 : 51 + i; });
+    const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.2286, 20.1).rotateX(-Math.PI / 2), mat(0.13, '#ffffff', plain)); lane.position.y = plain ? 0.012 : 0.04; this.guide.add(lane); this.guide.children.forEach((c, i) => { c.renderOrder = c === lane ? 50 : 51 + i; });
   }
   private path: { /** How far along the drawn path each sixtieth of the time is. */ at: number[]; end: number; tubes: THREE.BufferGeometry[]; t: number; from: number; to: number; secs: number; u: number } | null = null;
   /** The path grows as far as where it pitched, the pad or the stumps, taking this many seconds. */
@@ -285,7 +290,7 @@ export class Director {
   replay(watch = false): Promise<void> {
     const s = this.s!; this.finishWalks(); this.silent = true; this.again = { watch }; this.events = []; this.movers = [];
     for (const f of s.field.spots) { const a = this.fielders[f.playerId]; if (f.slot === 'bowler') continue; a.look = null; a.place(f.x, f.z, f.slot === 'keeper' ? Math.PI : Math.atan2(-f.x, STUMPS_Z - f.z)); a.act(f.slot === 'keeper' ? P.KEEPER_READY : P.READY, 0); }
-    const b = this.fielders[s.bowler]; b.place(0.55, -CREASE_Z - 0.78 * b.scale - (s.delivery.noBall ? -0.22 : 0.08), 0); b.act(s.delivery.kind === 'pace' ? P.BOWL_PACE : P.BOWL_SPIN, 0, P.RELEASE_T);
+    const b = this.fielders[s.bowler]; b.place(0.55, this.mark(b, s.delivery), 0); b.act(this.action(s.bowler), 0, P.RELEASE_T);
     for (const [i, x, z, y] of [[s.striker, 0, CREASE_Z, Math.PI], [s.nonStriker, -1.25, -CREASE_Z + 0.25, 0]] as const) { const a = this.batter(i); a.group.visible = true; a.contact = null; a.look = null; a.place(x, z, y); a.act(i === s.striker ? P.TRIGGER : P.BACKUP, 0, 0.6); }
     for (const [i, a] of Object.entries(this.batters)) if (Number(i) !== s.striker && Number(i) !== s.nonStriker) a.group.visible = false;
     this.stadium.wickets.striker.reset(); this.stadium.wickets.bowler.reset(); this.broken = null; this.umpires[0].act(P.UMP_READY, 0); this.squareLeg(); this.ball.visible = true; this.star = null;
@@ -350,9 +355,9 @@ export class Director {
     this.ev(0.02, () => { bowler.look = null; });
     if (f.pitch) this.ev(f.tBounce, () => this.sfx('bounce'));
     // Bowler follows through and jogs to a halt.
-    const travel = d.kind === 'pace' ? 1.7 : 0.72; this.ev(1.35 - P.RELEASE_T, () => { if (this.offEarly) return; bowler.shiftRoot(travel); bowler.clip('run', 0.9, 0.3); });
+    const on = d.kind === 'pace' ? 1.2 : 0.4; this.ev(1.35 - P.RELEASE_T, () => { if (this.offEarly) return; bowler.settle(); bowler.clip('walk', 0.9, 0.3); });
     const fielding = s.hit?.fielder === 0; let bz = NaN, called = false;
-    if (!fielding) this.movers.push((t) => { const u = t - (1.35 - P.RELEASE_T); if (this.receiver === bowler) called = true; if (u < 0 || called) return; if (isNaN(bz)) bz = bowler.group.position.z; const q = Math.min(1, u / 0.9); bowler.place(0.55 + q * 0.5, bz + 2.0 * (q - q * q * 0.5) * 1.2, 0); if (u >= 0.9 && u - this.lastDt < 0.9 && 'clip' in bowler.playing) bowler.clip('idle1', 1, 0.35); });
+    if (!fielding) this.movers.push((t) => { const u = t - (1.35 - P.RELEASE_T); if (this.receiver === bowler) called = true; if (u < 0 || called) return; if (isNaN(bz)) bz = bowler.group.position.z; const q = Math.min(1, (u + this.lastDt) / 0.9); bowler.place(0.55 + q * 0.5, bz + 2 * on * (q - q * q * 0.5) * 0.5, 0); if (u >= 0.9 && u - this.lastDt < 0.9 && 'clip' in bowler.playing) bowler.clip('idle1', 1, 0.35); });
 
     // Ball: hand to bat, then whatever follows.
     const kz = keeper.group.position.z, tk = f.tStumps + (kz - 0.55 - STUMPS_Z) / (f.v * 0.8);
@@ -780,7 +785,7 @@ export class Director {
         // There: then turn to face the right way, rather than spinning round in one frame.
         a.place(w.x, w.z, y + THREE.MathUtils.clamp(angle(w.yaw - y), -turn, turn)); if (!w.there) { w.there = true; w.done(); } if (Math.abs(angle(w.yaw - y)) <= turn) this.walkers.delete(a);
       } else a.place(p.x + (dx / d) * st, p.z + (dz / d) * st, y + THREE.MathUtils.clamp(angle(Math.atan2(dx, dz) - y), -turn, turn)); }
-    if (this.runup) { this.updateRunup(dt); this.actors(dt); }
+    if (this.runup) { this.updateRunup(dt); if (this.runup) { this.actors(dt); this.inFingers(this.runup.bowler); } }
     else if (this.running) { if (this.again) { this.pace(); this.step(dt * this.speed, true); } else this.step(sdt, true); }
     else {
       // The ball is dead: whoever was still on the run stands up rather than running on the spot.

@@ -268,6 +268,8 @@ export class Actor {
     const yaw = this.group.rotation.y, w = z * this.scale; this.group.position.x += Math.sin(yaw) * w; this.group.position.z += Math.cos(yaw) * w;
     for (const b of [this.from, this.cur, this.next]) { b.hip.z -= z; b.bat.z -= z; }
   }
+  /** The body keeps its pace while one movement fades into the next, rather than hanging back where the last one ended. */
+  drift(by: number, on: boolean) { if (on && this.fadeT < this.fade) { this.from.hip.z += by / this.scale; this.from.bat.z += by / this.scale; } }
   /** Puts the origin back under the hips, wherever a travelling action has carried them. */
   settle() { this.shiftRoot(this.cur.hip.z); }
   /** World position of a joint in the pose now showing. */

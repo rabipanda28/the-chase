@@ -412,3 +412,53 @@ Recorded balls were replayed with their choices. Since round 1 changed the runni
 
 **Never checked in any round**
 - A real phone, real touch, frame rate and sound. Any browser but Chromium.
+
+---
+
+# Round after update 29
+
+Played at 375x708 on Low, all three difficulties, with the balls also measured frame by frame. The strokes below change only how a ball looks. No result or chance was touched.
+
+## Fixed
+
+### 1. After a review the ball hung in the air until the next ball (serious)
+- **Balls:** 45.1, reverse sweep, caught behind, overturned. Medium, seed 90, ball 1. 45.1, square cut, lbw, overturned. Medium, seed 39, ball 1.
+- **Cause:** the third umpire's picture stops at the bat or the pad, and nothing carried on after the verdict.
+- **Fix:** once the verdict has been shown the ball goes on to the gloves or drops off the pad, and the batter finishes the stroke. `finish()` in `src/render/director.ts`, called from `src/game.ts`.
+- **Checked:** both balls followed frame by frame. About 100 appeals, out and not out, asked for by either side or by nobody: the ball was in the gloves or on the ground after every one. The old game left it hanging after all 13 reviews measured.
+
+### 2. Wide reverse sweep: the batter did the splits (serious, reported by the owner)
+- **Ball:** 46.2, reverse sweep, 2. Medium, seed 2844464365, ball 8, rules 5. Choices: square cut; flick; square cut, run 1; square cut lofted, run 3; cover drive lofted, run 2, sent back; flick, run 1; straight drive lofted, run 2; reverse sweep, run 2.
+- **Fix:** in all three sweeps the back knee slides across with the body, and the hands go lower to a low ball. The reverse sweep finishes with the arms further out. `src/render/rig.ts`, `src/render/actor.ts`, `src/render/poses.ts`.
+
+### 3. Lofted square cut was a dab (serious, reported by the owner)
+- **Ball:** 45.2, square cut lofted, 6. Medium, seed 2844464365, balls 1179459492, ball 2, rules 5. Choices: flick, run 1; square cut lofted.
+- **Fix:** it has its own stroke: weight back, arms free, bat thrown up through the ball to a high finish. `src/render/poses.ts`.
+
+### 4. Lofted straight drive to a full toss was played from a crouch with a flat bat (serious, reported by the owner)
+- **Ball:** 45.6, straight drive lofted, 3. Same match as 3, ball 6. Choices: flick, run 1; square cut lofted, run 1; pull lofted, run 2; hook, run 1; square cut, run 1; straight drive lofted, run 3.
+- **Fix:** lofted straight, cover and on drives stand tall and swing through to a high finish. A drive along the ground to a waist-high ball is played the same way. `src/render/poses.ts`, `src/render/director.ts`.
+
+### 5. The batter's body jolted sideways as the ball was hit (serious)
+- **Balls:** Medium, seed 1898914021, ball 8 (on drive, edged). Easy, seed 127124658, ball 7 (hook, lbw). Seen on most strokes.
+- **Cause:** once the ball had gone, the bat was still aimed at the empty spot where it had been.
+- **Fix:** what the ball changes about a stroke is worked out once, for the moment of contact, then comes in and goes out smoothly. The stroke also starts on the ball's clock instead of the next frame. `src/render/rig.ts`, `src/render/actor.ts`, `src/render/director.ts`.
+- **Checked:** over 16 ball positions, the fastest the hips move fell from 16.0 to 5.6 m/s in the on drive and from 9.1 to 5.7 in the straight drive. Middle of the bat to the ball at contact: 3.4 cm at most over more than 230 struck balls (7.1 cm before).
+
+### 6. Smaller ones, all in `src/render/director.ts`
+- A fielder near the rope hopped 24 cm sideways in one frame. It is eased in now. Medium, seed 5101, ball 2.
+- The square-leg umpire steps out of a fielder's way. Hard, seed 917043448, ball 4.
+- A batter who set off late no longer jumps 0.8 m when the ball is caught or goes for six. Hard, seed 389296763, ball 2.
+- A ball played behind passes beside the stumps, not through them. Medium, seed 6101, ball 7.
+
+The last two were not replayed on the reported ball after the fix.
+
+## Not fixed
+- The keeper can still sprint at about 10 m/s to reach the stumps for a throw (15.7 before).
+- A running batter's hips or legs, or an umpire, can still be brushed by a throw, by up to 10 cm.
+- In the forward defence the toe of the bat still dips up to 6 cm into the pitch just before contact.
+- A steeply dropping catch can be flagged by the self-check as just over 1 m from the hands. In the one looked at, the ball reached the hands within the next few frames.
+
+## Not checked
+- A whole match to its last ball, celebrations and landscape.
+- Real phones. Everything here ran in a desktop browser at phone size.

@@ -32,9 +32,10 @@ export interface Pose {
   re: number[];
   bat: number[];      // grip x y z, blade direction x y z, face normal x y z
   curl: number[];     // finger curl left, right (0 open, 1 fist)
+  sw: number[];       // the right arm swung round the shoulder instead of sent to rh: how much, degrees round (0 up, 90 forward, 180 down, 270 back), out to the right, how straight
 }
 export interface Key { t: number; p: Partial<Pose>; ease?: 'linear' }
-export interface Action { /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
+export interface Action { /** Moves through the keys without easing to a stop at each, and never past one: a foot that is down stays put. */ flow?: boolean; /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
 export const GRIP_STEP = 0.05;
 /** Elbow turn, hand round the handle and hand along it at time t, in radians. */
 export function sampleArms(a: Action, t: number, s: 'L' | 'R', out: number[]) {
@@ -47,7 +48,7 @@ export const NEUTRAL: Pose = {
   hip: [0, 0.89, 0], hr: [0, 0, 0], ch: [0, 4, 0], hd: [0, 4],
   lf: [0.12, 0, 0, 10, 0], rf: [-0.12, 0, 0, -10, 0],
   lh: [0.3, 0.86, 0.12], rh: [-0.3, 0.86, 0.12], le: [0.5, -0.3, -0.8], re: [-0.5, -0.3, -0.8],
-  bat: [0, 0.86, 0.2, 0, -1, 0, 0, 0, 1], curl: [0.35, 0.35],
+  bat: [0, 0.86, 0.2, 0, -1, 0, 0, 0, 1], curl: [0.35, 0.35], sw: [0, 0, 0, 0.98],
 };
 const KEYS = Object.keys(NEUTRAL) as (keyof Pose)[];
 
@@ -59,6 +60,15 @@ export function sampleAction(a: Action, t: number, out: Pose): Pose {
   while (i < n - 2 && t >= full[i + 1].t) i++;
   const k1 = full[i], k2 = full[Math.min(n - 1, i + 1)], k0 = full[Math.max(0, i - 1)], k3 = full[Math.min(n - 1, i + 2)];
   const span = Math.max(1e-5, k2.t - k1.t), s = Math.min(1, Math.max(0, (t - k1.t) / span)), s2 = s * s, s3 = s2 * s;
+  if (a.flow) {
+    const slope = (x: number, y: number, h: number, k: number) => (x * y <= 0 ? 0 : (3 * (h + k)) / ((2 * k + h) / x + (k + 2 * h) / y));
+    const h0 = k1.t - k0.t, h2 = k3.t - k2.t;
+    for (const key of KEYS) { const o = out[key], a0 = k0.p[key], a1 = k1.p[key], a2 = k2.p[key], a3 = k3.p[key]; for (let j = 0; j < o.length; j++) {
+      const d = (a2[j] - a1[j]) / span, m1 = (h0 > 0 ? slope((a1[j] - a0[j]) / h0, d, h0, span) : d) * span, m2 = (h2 > 0 ? slope(d, (a3[j] - a2[j]) / h2, span, h2) : d) * span;
+      o[j] = (2 * s3 - 3 * s2 + 1) * a1[j] + (s3 - 2 * s2 + s) * m1 + (-2 * s3 + 3 * s2) * a2[j] + (s3 - s2) * m2;
+    } }
+    return out;
+  }
   for (const key of KEYS) {
     const o = out[key], a0 = k0.p[key], a1 = k1.p[key], a2 = k2.p[key], a3 = k3.p[key];
     for (let j = 0; j < o.length; j++) {
@@ -269,7 +279,7 @@ export class Rig {
       }
     } else {
       for (const [s, h, hint, c] of [['L', p.lh, p.le, p.curl[0]], ['R', p.rh, p.re, p.curl[1]]] as const) {
-        const to = v5.set(h[0], h[1], h[2]).clone(); this.shoulder(s, to, chQ, out); this.limb(`${s} UpperArm`, `${s} Forearm`, `${s} Hand`, to, this.elbow(s, v4.fromArray(hint), chQ, 0.3), out);
+        const to = v5.set(h[0], h[1], h[2]).clone(); if (s === 'R' && p.sw[0] > 0.001) { const [w, deg, out1, far] = p.sw, r = deg * D, at = new THREE.Vector3(-out1, Math.cos(r), Math.sin(r)).normalize(), u = I['R UpperArm'], len = (this.restP[I['R Forearm']].distanceTo(this.restP[u]) + this.restP[I['R Hand']].distanceTo(this.restP[I['R Forearm']])) * far; this.place(this.idx['R Clavicle']); this.place(u); const near = this.pos[u].clone().addScaledVector(at, len); this.shoulder(s, near, chQ, out); to.lerp(near.copy(this.pos[u]).addScaledVector(at, len), w); } else this.shoulder(s, to, chQ, out); this.limb(`${s} UpperArm`, `${s} Forearm`, `${s} Hand`, to, this.elbow(s, v4.fromArray(hint), chQ, 0.3), out);
         const i = I[`${s} Hand`]; this.set(i, v0q.copy(this.Q[I[`${s} Forearm`]]), out); this.curl(s, c, out);
       }
     }
