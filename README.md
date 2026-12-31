@@ -106,6 +106,7 @@ Useful address options: `?seed=123` replays an exact match situation, `?quality=
 | `src/render` | Three.js: stadium, characters, animation, cameras. `director.ts` performs what the engine decided |
 | `src/commentary`, `src/audio`, `src/storage`, `src/ui` | Words, sound, saved data, screens |
 | `src/game.ts` | Joins them |
+| `src/engine/lookback.ts`, `worth.ts`, `style.ts` | Looking back on a match, the chance of winning from any position, and the player's style |
 | `tools` | Scripts that built the character files, the crowd picture and the batters' arm plans |
 
 The engine and the 3D layer share the same ball-path function, so the ball on screen goes where the engine says. After each ball `director.audit` compares the picture with the scorecard: which wicket is down, whether the ball crossed the rope, whether the batters made their ground, whether the catch was in the hands.

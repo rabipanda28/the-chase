@@ -1,6 +1,8 @@
 import { CONFIG } from '../engine/config';
 import { deciding } from '../engine/decider';
+import type { Lookback } from '../engine/lookback';
 import type { Match } from '../engine/match';
+import type { Style } from '../engine/style';
 import { ALL_PLAYERS, HALCYON, UMBRAL } from '../engine/players';
 import type { Difficulty } from '../engine/types';
 import { ISSUES, type Reports } from '../storage/reports';
@@ -15,7 +17,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const S = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** What the result card shows besides the match itself. */
-export interface Extra { /** The last seven days, after today's one attempt. */ week: Week | null; practice: boolean; replay: boolean }
+export interface Extra { /** The last seven days, after today's one attempt. */ week: Week | null; practice: boolean; replay: boolean; /** Null until it has been worked out. */ look: Lookback | null; /** After going back: how the match really ended. */ real: string }
 type Week = { key: string; day: string; result: Day['result'] | null }[];
 export const headline = (m: Match) => (m.result === 'win' ? `Won by ${S(m.wicketsInHand, 'wicket')}` : m.result === 'tie' ? 'Match tied' : `Lost by ${S(m.runsNeeded - 1, 'run')}`);
 const MARK = { win: ['W', 'won'], loss: ['L', 'lost'], tie: ['T', 'tied'], left: ['–', 'left early'], playing: ['·', 'being played'] } as const;
@@ -119,20 +121,26 @@ export class Screens {
     this.show('career', `<div class="sheet"><h2>Career</h2>${c.total.matches ? '' : '<p>No matches finished yet. Your record starts with the first result.</p>'}<div class="two"><div><h3>Results</h3><table><tr><th>Difficulty</th><th>Played</th><th>Won</th><th>Lost</th><th>Tied</th><th>Win rate</th></tr>${[...LV.map((l) => [cap(l), c.by[l]] as const), ['All', c.total] as const].map(([n, t]) => `<tr ${n === 'All' ? 'class="hi"' : ''}><td>${n}</td><td>${t.matches}</td><td>${t.wins}</td><td>${t.losses}</td><td>${t.ties}</td><td>${pc(t.wins, t.matches)}</td></tr>`).join('')}</table></div>
       <div><h3>Records</h3><table><tr><td>Highest score</td><td>${c.highScore ? `${surnameOf(c.highScore.name)} ${c.highScore.runs} (${c.highScore.balls})` : '-'}</td></tr><tr><td>Most sixes in a chase</td><td>${c.mostSixes || '-'}</td></tr><tr><td>Most runs in five overs</td><td>${c.mostRuns || '-'}</td></tr><tr><td>Daily chases won</td><td>${c.daily.wins || '-'}</td></tr><tr><td>Most days won in a row</td><td>${c.daily.best || '-'}</td></tr></table></div></div>
       ${c.finishes.length ? `<h3>Best finishes</h3><table><tr><th>Difficulty</th><th>Chased</th><th>Won by</th><th>Balls to spare</th><th>Date</th></tr>${c.finishes.map((f) => `<tr><td>${cap(f.difficulty)}</td><td>${f.needed}</td><td>${S(f.wickets, 'wicket')}</td><td>${f.ballsLeft}</td><td>${f.date.replace(/[^\d-]/g, '')}</td></tr>`).join('')}</table>` : ''}
-      <div class="row-b">${btn('title', 'Back', 'go')}${confirm ? `${btn('resetyes', 'Yes, erase it all', 'bad')}${btn('career', 'Keep it')}` : btn('reset', 'Reset career', 'bad')}</div></div>`);
+      <div class="row-b">${btn('title', 'Back', 'go')}${c.total.matches ? btn('style', 'Your playing style') : ''}${confirm ? `${btn('resetyes', 'Yes, erase it all', 'bad')}${btn('career', 'Keep it')}` : btn('reset', 'Reset career', 'bad')}</div></div>`);
   }
   teams() {
     const t = (s: typeof HALCYON) => `<div><h3>${s.name}</h3><table>${s.players.map((p) => `<tr><td><b>${p.name}</b> <span class="dim">“${p.alias}”</span><br><span class="dim" style="white-space:normal;font:400 13.5px/1.35 var(--body)">${p.story}</span></td></tr>`).join('')}</table></div>`;
     this.show('teams', `<div class="sheet"><h2>The two sides</h2><div class="two">${t(HALCYON)}${t(UMBRAL)}</div><div class="row-b">${btn('title', 'Back', 'go')}</div></div>`);
+  }
+  /** The result card's own part about choices and luck, filled in when it is ready. */
+  look(m: Match, x: Extra) { const e = this.root.querySelector('#look'), b = this.root.querySelector<HTMLElement>('[data-go=goback]'); if (e) e.innerHTML = lookRows(x.look); if (b && x.look?.back) { b.hidden = false; b.textContent = `Go back to ${x.look.back.at}`; } void m; }
+  /** How the player bats, from every match kept. */
+  style(s: Style | null) {
+    this.show('style', `<div class="sheet card"><h2>${s ? s.name : 'Your playing style'}</h2>${s ? `<p class="situ">${s.line}</p><h3>Where you score</h3><div class="where">${['Off side', 'Straight', 'Leg side', 'Behind'].map((t, i) => `<div><span>${t}</span><i><b style="width:${s.where[i]}%"></b></i><span class="num">${s.where[i]}%</span></div>`).join('')}</div><dl>${s.facts.map((f) => `<div><dt>${f.title}</dt><dd>${f.text}</dd></div>`).join('')}<div><dt>Try next</dt><dd><b>${s.next}</b></dd></div></dl><p class="dim">From ${s.matches === 1 ? 'one match' : s.matches === 100 ? 'your last 100 matches' : `${s.matches} matches`}.${s.matches < 5 ? ' It gets truer after five or so.' : ''}</p>` : '<p>Finish a match and your style will show here.</p>'}<div class="row-b">${btn('career', 'Back', 'go')}</div></div>`);
   }
   /** The short card: how it went, who did it and which ball settled it. */
   result(m: Match, x: Extra) {
     const w = m.result === 'win', t = m.result === 'tie', last = !m.ballsLeft, sub = w ? (last ? 'Won off the very last ball.' : `${S(m.ballsLeft, 'ball')} to spare.`) : t ? 'Level on runs, with nothing left to give.' : m.wickets >= 10 ? (last ? 'All out off the very last ball.' : 'All out before the finish.') : 'The balls ran out first.';
     const b = m.batters.reduce((p, c) => (c.runs - c.startRuns > p.runs - p.startRuns ? c : p)), runs = b.runs - b.startRuns, r = deciding(m);
     const what = r ? `${SHOTS[r.shot].name}, ${r.wicket ? r.wicket.how : r.symbol === '•' ? 'no run' : r.hit?.kind === 'six' ? 'six' : r.hit?.kind === 'four' ? 'four' : r.extraType === 'wide' ? 'wide' : r.extraType === 'noBall' ? `no-ball${r.batRuns ? `, ${S(r.batRuns, 'run')}` : ''}` : S(Number(r.symbol) || r.batRuns, 'run')}` : '';
-    this.show('result', `<div class="sheet card"><h2 style="color:${w ? 'var(--gold)' : 'var(--cream)'}">${headline(m)}</h2>${x.week ? '<p class="dim">Today’s chase</p>' : x.practice ? '<p class="dim">Today’s chase, practice</p>' : ''}<p class="situ">${HALCYON.name} ${m.runs}/${m.wickets}, chasing ${m.target}. ${sub}</p>
-      <dl>${runs ? `<div><dt>Best batter</dt><dd><b>${ALL_PLAYERS[b.playerId].name}</b>${runs} from ${S(b.balls - b.startBalls, 'ball')}</dd></div>` : ''}${r ? `<div><dt>Deciding ball</dt><dd><b>${45 + r.over}.${r.ballInOver}, ${surname(r.bowlerId)} to ${surname(m.player(r.striker).id)}</b>${what}</dd></div>` : ''}</dl>${x.week ? weekRow(x.week) : ''}
-      <div class="row-b">${x.week || x.practice ? btn('practise', 'Practise it again', 'go') : btn('same', 'Same chase again', 'go')}${btn('again', 'New chase')}${btn('card', 'Scorecard')}${x.replay ? btn('lastball', 'Watch last ball') : ''}${btn('title', 'Title')}</div></div>`);
+    this.show('result', `<div class="sheet card"><h2 style="color:${w ? 'var(--gold)' : 'var(--cream)'}">${headline(m)}</h2>${x.real ? `<p class="dim">Second go. The real result stands: ${x.real.toLowerCase()}.</p>` : x.week ? '<p class="dim">Today’s chase</p>' : x.practice ? '<p class="dim">Today’s chase, practice</p>' : ''}<p class="situ">${HALCYON.name} ${m.runs}/${m.wickets}, chasing ${m.target}. ${sub}</p>
+      <dl>${runs ? `<div><dt>Best batter</dt><dd><b>${ALL_PLAYERS[b.playerId].name}</b>${runs} from ${S(b.balls - b.startBalls, 'ball')}</dd></div>` : ''}${r && w ? `<div><dt>Deciding ball</dt><dd><b>${45 + r.over}.${r.ballInOver}, ${surname(r.bowlerId)} to ${surname(m.player(r.striker).id)}</b>${what}</dd></div>` : ''}<div id="look">${lookRows(x.look)}</div></dl>${x.week ? weekRow(x.week) : ''}
+      <div class="row-b"><button class="btn go" data-go="goback" ${x.look?.back ? '' : 'hidden'}>Go back to ${x.look?.back?.at ?? ''}</button>${x.week || x.practice ? btn('practise', 'Practise it again', x.look?.back || !w ? '' : 'go') : btn('same', 'Same chase again', x.look?.back || !w ? '' : 'go')}${btn('again', 'New chase')}${btn('card', 'Scorecard')}${x.replay ? btn('lastball', 'Watch last ball') : ''}${btn('title', 'Title')}</div></div>`);
   }
   scorecard(m: Match) {
     const x = m.extras;
@@ -143,6 +151,13 @@ export class Screens {
       <div class="two"><div><h3>Bowling</h3><table><tr><th>${UMBRAL.name}</th><th>Overs</th><th>Runs</th><th>Wkts</th><th>Econ</th></tr>${m.bowlers.filter((b) => b.balls).map((b) => `<tr><td>${ALL_PLAYERS[b.playerId].name}</td><td>${overs(b.balls)}</td><td>${b.runs}</td><td>${b.wickets}</td><td>${((b.runs / b.balls) * 6).toFixed(1)}</td></tr>`).join('')}</table></div><div><h3>Your five overs</h3>${ov.join('')}</div></div>
       <p class="dim" style="margin-top:14px">Match seed ${m.seed}${m.ballSeed === undefined ? '' : `, balls ${m.ballSeed}`}. Add ?seed=${m.seed}${m.ballSeed === undefined ? '' : `&amp;balls=${m.ballSeed}`} to the address to play this exact match again.</p></div>`);
   }
+}
+/** What the choices did to the chance of winning, what luck did, and the ball to go back to. */
+function lookRows(l: Lookback | null): string {
+  const row = (t: string, d: string) => `<div><dt>${t}</dt><dd>${d}</dd></div>`; if (!l) return row('Your choices and luck', 'Working it out');
+  const c = Math.round(l.choices), k = Math.round(l.luck), say = (n: number) => (Math.abs(n) < 2 ? '<b>Made no difference</b>' : `<b>${n < 0 ? 'Cost' : 'Gave'} you ${S(Math.abs(n), 'point')}</b>`), b = l.back;
+  return row('Your choices', say(c)) + row('Luck', `${say(k)}You began with a ${Math.round(l.start)} in 100 chance`)
+    + (b ? row(`${b.why === 'luck' ? 'Where it turned' : 'Cost you most'}, ${b.at}`, b.why === 'luck' ? `<b>Luck, not your choice</b>${Math.round(b.was)} in 100 before it, ${Math.round(b.could)} after` : `<b>You chose: ${b.did}</b>${Math.round(b.was)} in 100. Better: ${b.better}, ${Math.round(b.could)}`) : '');
 }
 const resumeText = (m: Match) => (m.result ? 'See how it ended' : `Resume: need ${m.runsNeeded} from ${m.ballsLeft}`);
 const surnameOf = (n: string) => n.split(' ').slice(-1)[0].replace(/[<>&"]/g, '');

@@ -1,5 +1,5 @@
 import { ALL_PLAYERS } from '../engine/players';
-import { SHOTS } from '../engine/shots';
+import { classify, SHOTS } from '../engine/shots';
 import type { BallRecord, FieldSetting } from '../engine/types';
 
 const surname = (id: string) => ALL_PLAYERS[id].name.split(' ').slice(1).join(' ');
@@ -21,8 +21,15 @@ export function moves(was: FieldSetting | null, now: FieldSetting): { i: number;
   return out;
 }
 
+/** The reason for a ball without any blame for the choice of shot. */
+function unblamed(r: BallRecord): string {
+  const why = classify(r.shot, r.delivery).why; let e = r.explain.replace(/^Risky in the air/, 'Bad luck');
+  if (r.tier === 'risky' && e.startsWith(why)) { const rest = e.slice(why.length).replace(/^[,.]\s*/, ''); e = r.wicket ? `Bad luck${rest ? `, ${rest}` : ''}` : `Good match: ${SHOTS[r.shot].name.toLowerCase()}${rest ? `, ${rest}` : ''}`; } return e;
+}
+
 /** The second line after a ball. The full reason stays in the record; on screen it is there only when it tells the player something the picture did not. */
-export function brief(r: BallRecord, /** What the commentary has just said, so nothing is said twice. */ line = ''): string {
+export function brief(r: BallRecord, /** What the commentary has just said, so nothing is said twice. */ line = '', /** The game itself had marked this shot, so it has no business finding fault with it. */ marked = false): string {
+  if (marked) { const e = unblamed(r); if (e !== r.explain) return brief({ ...r, explain: e }, line); }
   const good = /^Good (match|leave)/.test(r.explain), rest = r.explain.replace(/^Good (match|leave): [^,.]*(, )?/, '').replace(/^\. /, ''), up = (s: string) => s && s[0].toUpperCase() + s.slice(1);
   if (r.wicket || r.appeal?.by || !good) return up(r.explain.replace(/^Good match: [^,.]*[,.] ?/, ''));
   // More than the shot went into it: a run-out risk that came off, a ball saved by a free hit, an umpire's mistake.

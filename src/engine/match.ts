@@ -16,6 +16,9 @@ export interface RunPlan { n: number; /** The run on which the wicket falls, or 
 /** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. A saved match keeps the rules it began with. */
 export const RULES = 6;
 
+/** A match gone back to: new luck from the ball after this many. */
+export interface Fork { after: number; seed: number }
+
 export type Phase = 'ready' | 'select' | 'running' | 'review' | 'over';
 
 /**
@@ -54,7 +57,7 @@ export class Match {
   private pending: { outcome: ShotOutcome; shot: ShotId; lofted: boolean } | null = null;
 
   /** `ballSeed` plays the same situation with other balls. Without it one seed settles both. */
-  constructor(readonly difficulty: Difficulty, readonly seed: number, readonly ballSeed?: number, readonly rules = RULES) {
+  constructor(readonly difficulty: Difficulty, readonly seed: number, readonly ballSeed?: number, readonly rules = RULES, readonly forks: readonly Fork[] = []) {
     this.rng = new Rng(seed);
     this.setup = createSetup(difficulty, this.rng);
     this.runs = this.setup.runs; this.wickets = this.setup.wickets;
@@ -115,6 +118,8 @@ export class Match {
     const last = recent.slice(-6), leg = last.length ? last.filter((r) => SHOTS[r.shot].angle < -40).length / last.length : 0;
     this.delivery = bowl(b.bowl!, { mode: this.field.mode, legBias: leg * D.fieldSmarts, striker: st, controlShift: D.bowlerControl + controlFrom(this.confidence()), freeHit: this.freeHit }, this.rng);
     if (this.rules > 5 && overHead(this.delivery.height)) this.delivery.wide = true;
+    // Gone back to this ball: the same ball to the same field, and new luck from here.
+    const fork = this.forks.find((f) => f.after === this.history.length); if (fork) this.rng = new Rng(fork.seed);
     this.phase = 'select';
     return { field: this.field, delivery: this.delivery, newOver };
   }
@@ -317,6 +322,11 @@ export class Match {
     this.history.push(rec);
     this.pending = null; this.appeal = null; this.decoy = null;
     return rec;
+  }
+
+  /** The same position with luck of its own, to try things out in. */
+  copy(rng: Rng): Match {
+    return Object.assign(Object.create(Match.prototype) as Match, this, { rng, batters: this.batters.map((b) => ({ ...b })), bowlers: this.bowlers.map((b) => ({ ...b })), extras: { ...this.extras }, reviews: { ...this.reviews }, history: this.history.slice() });
   }
 
   /** The last over of a chase that sixes could still win. */

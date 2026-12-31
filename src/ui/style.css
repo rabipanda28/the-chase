@@ -175,7 +175,7 @@ body.pip #pip { display:block; } body.pip #radar svg,body.pip #radar .cap { disp
 /* A tap anywhere moves on from a replay or the celebration, so nothing underneath can be pressed. The pointer cursor lets iPhones send the tap. */
 body.replaying,body.replaying #view,body.replaying #hud,body.ending,body.ending #view,body.ending #hud { cursor:pointer; }
 body.replaying #radar *,body.replaying #shots *,body.ending #radar *,body.ending #left * { pointer-events:none!important; } body.ending #left,body.ending #radar { opacity:0; }
-.card { max-width:560px; margin:auto; } .card dl { margin:14px 0 0; } .card dl > div { padding:9px 0; border-top:1px solid var(--line); } .card dt { font:500 15px/1.2 var(--cond); color:var(--dim); } .card dd { margin:2px 0 0; font:500 19px/1.25 var(--cond); } .card dd b { display:block; }
+.card { max-width:560px; margin:auto; } .card dl { margin:14px 0 0; } .card dl > div:not(#look),#look > div { padding:9px 0; border-top:1px solid var(--line); } .card dt { font:500 15px/1.2 var(--cond); color:var(--dim); } .card dd { margin:2px 0 0; font:500 19px/1.25 var(--cond); } .card dd b { display:block; }
 .week { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin:12px 0; } .week span { text-align:center; border-radius:6px; padding:5px 0 6px; background:#14233b; } .week small { display:block; font:500 13px/1.2 var(--cond); color:var(--dim); } .week b { display:block; font:700 19px/22px var(--cond); min-height:22px; } .week .win { background:var(--gold); color:var(--ink); } .week .win small { color:inherit; } .week .now { outline:2px solid var(--cream); outline-offset:-2px; }
 body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5vw,64px); }
 @media (max-width:760px) and (orientation:portrait) { #screen .two { gap:0; } #screen .two h3 { margin-top:14px; } #screen .two p.dim { margin:6px 0 0!important; } }
@@ -239,3 +239,7 @@ body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5
   #board { min-height:44px; } #board > div { padding-top:3px; padding-bottom:3px; } .b-score .s { font-size:25px; } .b-need .n { font-size:18px; }
 }
 #drs:empty { display:none; }
+
+/* Where the runs come from, on the playing style page */
+.where { display:grid; gap:7px; margin:8px 0 4px; } .where > div { display:grid; grid-template-columns:74px 1fr 44px; gap:10px; align-items:center; font:500 17px/1.2 var(--cond); } .where i { height:12px; border-radius:6px; background:var(--panel2); overflow:hidden; } .where b { display:block; height:100%; border-radius:6px; background:var(--gold); } .where .num { text-align:right; }
+.btn[hidden] { display:none; }

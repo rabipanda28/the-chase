@@ -1,3 +1,4 @@
+import type { Fork } from '../engine/match';
 import type { Choice } from '../engine/rerun';
 import type { BallRecord, Delivery, Difficulty, FieldSetting } from '../engine/types';
 
@@ -5,7 +6,7 @@ export const ISSUES = ['Shot looked wrong', 'Ball went wrong way', 'Running or r
 
 export interface Report {
   id: string; at: string; status: 'open' | 'fixed'; issues: string[]; note: string; title: string;
-  match: string; difficulty: Difficulty; seed: number; /** Set when the balls have their own seed. */ balls?: number; /** For `rerun`. Missing means 1. */ rules?: number; ball: number; choices: Choice[];
+  match: string; difficulty: Difficulty; seed: number; /** Set when the balls have their own seed. */ balls?: number; /** For `rerun`. Missing means 1. */ rules?: number; ball: number; choices: Choice[]; /** For `rerun`, in a match that was gone back to. */ forks?: Fork[];
   score: { runs: number; wickets: number; need: number; left: number };
   delivery: Delivery; field: FieldSetting; record: BallRecord | null;
   /** What was on screen when the button was pressed, and what the game's own checks said about this ball. */
@@ -47,7 +48,7 @@ export class Reports {
   remove(id: string) { this.items = this.items.filter((x) => x.id !== id); this.dirty.delete(id); this.gone.add(id); this.keep(); void this.sync(); }
   /** A ball flagged while still in play gets its result once it is over. */
   complete(match: string, ball: number, f: (r: Report) => void) { for (const r of this.items) if (r.match === match && r.ball === ball && !r.record) { const c = { ...r }; f(c); this.put(c); } }
-  text() { return this.items.filter((r) => r.status === 'open').map((r) => `${r.title}\n  ${[...r.issues, r.note].filter(Boolean).join('. ')}\n  ${r.difficulty}, seed ${r.seed}${r.balls === undefined ? '' : `, balls seed ${r.balls}`}, ball ${r.ball}, choices ${JSON.stringify(r.choices)}`).join('\n\n'); }
+  text() { return this.items.filter((r) => r.status === 'open').map((r) => `${r.title}\n  ${[...r.issues, r.note].filter(Boolean).join('. ')}\n  ${r.difficulty}, seed ${r.seed}${r.balls === undefined ? '' : `, balls seed ${r.balls}`}, ${r.forks ? `gone back to ${JSON.stringify(r.forks)}, ` : ''}ball ${r.ball}, choices ${JSON.stringify(r.choices)}`).join('\n\n'); }
 
   private keep() { try { this.backend?.setItem(KEY, JSON.stringify({ items: this.items, dirty: [...this.dirty], gone: [...this.gone] })); } catch { /* full or blocked: the copy in memory still works */ } this.onChange(); }
   /** Sends what is waiting, one at a time. Anything that fails stays queued for next time. */

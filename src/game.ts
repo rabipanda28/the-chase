@@ -5,9 +5,11 @@ import { Commentary } from './commentary/commentary';
 import { dilemma, recommend, SensibleBot, type Bot } from './engine/bots';
 import { CONFIG } from './engine/config';
 import { dailyOf, dateKey, weekTo } from './engine/daily';
-import { Match } from './engine/match';
-import type { Choice } from './engine/rerun';
+import { goBackTo, lookBack, type Lookback } from './engine/lookback';
+import { Match, type Fork } from './engine/match';
+import { rerun, type Choice } from './engine/rerun';
 import { SHOT_IDS, SHOTS, type Direction } from './engine/shots';
+import { played, styleOf, withLook } from './engine/style';
 import type { BallRecord, Difficulty, ShotId } from './engine/types';
 import type { Director } from './render/director';
 import type { Stage } from './render/stage';
@@ -68,7 +70,7 @@ export class Game {
     if (a !== 'set') try { this.audio.click(); } catch { /* a button works without its sound */ }
     const s = this.screens;
     switch (a) {
-      case 'title': this.toTitle(); break; case 'difficulty': case 'fresh': this.stopMatch(); if (a === 'difficulty' && this.unfinished()) s.askNew(this.kept as Resumed); else if (v === 'today') this.startToday(); else s.difficulty(); break; case 'today': this.today(); break; case 'practise': this.startToday(true); break; case 'same': { const m = this.match!; this.start(m.difficulty, { seed: m.seed, balls: randomInt() }); break; } case 'card': s.scorecard(this.match!); break; case 'lastball': void this.lastBall(); break; case 'carryon': this.carryOn(); break; case 'howto': s.howto('title'); break; case 'tipsagain': { this.store.set({ tips: [] }); this.told = {}; const b = document.querySelector('[data-go=tipsagain]'); if (b) b.textContent = 'Tips are on'; break; } case 'teams': s.teams(); break; case 'career': s.career(); break; case 'settings': s.settings('title'); break;
+      case 'title': this.toTitle(); break; case 'difficulty': case 'fresh': this.stopMatch(); if (a === 'difficulty' && this.unfinished()) s.askNew(this.kept as Resumed); else if (v === 'today') this.startToday(); else s.difficulty(); break; case 'today': this.today(); break; case 'practise': this.startToday(true); break; case 'same': { const m = this.match!; this.start(m.difficulty, { seed: m.seed, balls: randomInt() }); break; } case 'card': s.scorecard(this.match!); break; case 'lastball': void this.lastBall(); break; case 'goback': this.goBack(); break; case 'style': s.style(styleOf(this.store.played)); break; case 'carryon': this.carryOn(); break; case 'howto': s.howto('title'); break; case 'tipsagain': { this.store.set({ tips: [] }); this.told = {}; const b = document.querySelector('[data-go=tipsagain]'); if (b) b.textContent = 'Tips are on'; break; } case 'teams': s.teams(); break; case 'career': s.career(); break; case 'settings': s.settings('title'); break;
       case 'reset': s.career(true); break; case 'resetyes': this.store.resetCareer(dateKey()); s.career(); break;
       case 'start': this.start(v as Difficulty); break; case 'again': this.start(this.lastDifficulty); break;
       case 'begin': s.hide(); void this.playMatch(); break;
@@ -102,16 +104,16 @@ export class Game {
   }
   private startToday(practise = false) { const k = dateKey(), { seed, difficulty } = dailyOf(k); this.start(difficulty, { seed, balls: practise || this.store.day(k) ? randomInt() : undefined, daily: practise || this.store.day(k) ? null : k }); }
   private week(k: string) { return weekTo(k).map((d) => ({ ...d, result: this.store.day(d.key)?.result ?? null })); }
-  private extra(): Extra { const m = this.match!, k = this.daily ?? dateKey(); return { week: this.daily ? this.week(k) : null, practice: !this.daily && m.seed === dailyOf(k).seed, replay: this.dir.canReplay }; }
+  private extra(): Extra { const m = this.match!, k = this.daily ?? dateKey(); return { week: this.daily ? this.week(k) : null, practice: !this.daily && !m.forks.length && m.seed === dailyOf(k).seed, replay: this.dir.canReplay, look: this.looked, real: this.real }; }
   private card() { this.dir.setCam('orbit'); this.screens.result(this.match!, this.extra()); }
 
   /* ---------- Picking up a match after a reload ---------- */
   private kept: Resumed | 'changed' | null = null;
   private unfinished() { this.kept = this.dbg.auto ? null : this.saved.load(); if (!this.dbg.auto && (!this.kept || this.kept === 'changed')) this.store.freeDays(); return !!this.kept && this.kept !== 'changed'; }
-  private keep() { if (!this.dbg.auto) this.saved.keep(this.matchId, this.match!, this.log, this.shown, this.daily); }
+  private keep() { if (!this.dbg.auto) this.saved.keep(this.matchId, this.match!, this.log, this.shown, this.daily, this.real); }
   private carryOn() {
     if (!this.unfinished()) { this.toTitle(); return; } const k = this.kept as Resumed, m = k.match, unseen = m.history.length > k.shown;
-    this.stopMatch(); this.match = m; this.log = k.choices; this.matchId = k.id; this.shown = m.history.length; this.daily = k.daily; if (!k.daily) this.lastDifficulty = m.difficulty; this.bot = null; this.checked = { n: 0, checks: [] };
+    this.stopMatch(); this.match = m; this.log = k.choices; this.matchId = k.id; this.shown = m.history.length; this.daily = k.daily; this.real = k.real; this.looked = null; if (!k.daily) this.lastDifficulty = m.difficulty; this.bot = null; this.checked = { n: 0, checks: [] };
     this.reports.complete(k.id, m.history.length, (x) => { x.record = m.history[m.history.length - 1]; x.choices = this.log.slice(); }); this.dir.newMatch(); this.board(); this.screens.hide();
     if (m.result) { void this.finish(m); return; } this.keep(); void this.playMatch(unseen);
   }
@@ -139,7 +141,7 @@ export class Game {
     const m = this.match!, f = this.screens.reportForm(), n = f.ball, r = m.history.find((x) => x.n === n) ?? null, now = new Date(), prev = m.history.find((x) => x.n === n - 1)?.scoreAfter ?? { runs: m.setup.runs, wickets: m.setup.wickets, balls: 0 };
     const rep: Report = {
       id: `${now.getTime().toString(36)}-${randomInt().toString(36)}`, at: now.toISOString(), status: 'open', issues: f.issues, note: f.note, title: this.titleOf(n, r),
-      match: this.matchId, difficulty: m.difficulty, seed: m.seed, balls: m.ballSeed, rules: m.rules, ball: n, choices: this.log.slice(0, n), score: { runs: prev.runs, wickets: prev.wickets, need: m.target - prev.runs, left: m.totalBalls - prev.balls },
+      match: this.matchId, difficulty: m.difficulty, seed: m.seed, balls: m.ballSeed, rules: m.rules, ...(m.forks.length ? { forks: [...m.forks] } : {}), ball: n, choices: this.log.slice(0, n), score: { runs: prev.runs, wickets: prev.wickets, need: m.target - prev.runs, left: m.totalBalls - prev.balls },
       delivery: r?.delivery ?? m.delivery, field: r?.field ?? m.field, record: r, seen: { view: this.dir.view, replay: this.inReplay, checks: this.checked.n === n ? this.checked.checks : [] },
       device: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, touch: matchMedia('(pointer: coarse)').matches, quality: this.store.data.settings.quality, drawn: [this.stage.canvas.width, this.stage.canvas.height], sound: this.audio.state(), build: import.meta.url.split('/').pop()!.split('?')[0] },
     };
@@ -148,7 +150,7 @@ export class Game {
 
   /** `from` sets the situation, and with `balls` the same situation with other balls. */
   start(d: Difficulty, from: { seed: number; balls?: number; daily?: string | null } | null = null) {
-    this.stopMatch(); this.daily = from?.daily ?? null; if (!from) { this.lastDifficulty = d; this.store.set({ lastDifficulty: d }); }
+    this.stopMatch(); this.daily = from?.daily ?? null; this.real = ''; this.looked = null; if (!from) { this.lastDifficulty = d; this.store.set({ lastDifficulty: d }); }
     const own = this.dbg.seed !== undefined && !this.seedUsed && !from, seed = from ? from.seed : own ? this.dbg.seed! : randomInt(); this.seedUsed = true;
     this.match = new Match(d, seed, from ? from.balls : own ? this.dbg.balls : undefined); this.log = []; this.shown = 0; this.matchId = Date.now().toString(36); this.bot = this.dbg.auto ? new SensibleBot() : null; this.dir.newMatch(); this.board(); this.audio.setTension(0.3); this.dir.setCam('orbit'); this.screens.situation(this.match, this.daily ? 'today' : this.extra().practice ? 'practice' : from ? 'same' : '');
     if (this.dbg.auto) this.go('begin');
@@ -181,6 +183,7 @@ export class Game {
       this.faced = true; h.unsnick(); h.delivery(delivery, m); h.openShots(m, true);
       const shot = await this.pickShot(m); if (dead()) return; const advised = this.store.data.settings.advice === 'after' && !this.dbg.auto ? recommend(m) : null;
       const lofted = h.loftOf(shot); h.closeShots(); this.audio.hush(false);
+      const had = [h.best, h.bold].some((b) => b && b.shot === shot && (SHOTS[shot].loft !== 'toggle' || b.lofted === lofted)); // Before the next ball marks others.
       const choice: Choice = { shot, lofted }; this.swing = choice; this.log.push(choice); this.keep();
       let rec = m.play(shot, lofted);
       if (rec) await this.dir.play(m, rec, shot, lofted, null);
@@ -197,7 +200,7 @@ export class Game {
       // Nobody asked, and the decision stands: now the trace can be shown.
       else if (rec!.appeal?.how === 'caught behind') h.snick(rec!.appeal.edge ? 0.45 : 0);
       const r = rec!, checks = this.dir.audit(m, r); this.checked = { n: r.n, checks }; this.audits.push(...checks); this.shown = r.n; this.keep(); this.reports.complete(this.matchId, r.n, (x) => { x.record = r; x.choices = this.log.slice(0, r.n); x.title = this.titleOf(r.n, r); x.seen = { ...x.seen, checks }; });
-      h.score(m); h.clearDelivery(); this.board(); const line = this.talk.ball(m, r), big = !!r.wicket || (r.batRuns >= 4 && r.hit?.kind !== 'fielded'), better = advised && (advised.shot !== r.shot || (SHOTS[advised.shot].loft === 'toggle' && advised.lofted !== r.lofted)) ? `${brief(r, line) ? '. ' : ''}Best shot: ${SHOTS[advised.shot].name.toLowerCase()}${advised.lofted ? ', lofted' : SHOTS[advised.shot].loft === 'toggle' && advised.shot === r.shot ? ', along the ground' : ''}` : ''; h.talk(line, brief(r, line) + better); this.voice.say(line, this.store.data.settings, big);
+      h.score(m); h.clearDelivery(); this.board(); const line = this.talk.ball(m, r), big = !!r.wicket || (r.batRuns >= 4 && r.hit?.kind !== 'fielded'), better = advised && (advised.shot !== r.shot || (SHOTS[advised.shot].loft === 'toggle' && advised.lofted !== r.lofted)) ? `${brief(r, line, had) ? '. ' : ''}Best shot: ${SHOTS[advised.shot].name.toLowerCase()}${advised.lofted ? ', lofted' : SHOTS[advised.shot].loft === 'toggle' && advised.shot === r.shot ? ', along the ground' : ''}` : ''; h.talk(line, brief(r, line, had) + better); this.voice.say(line, this.store.data.settings, big);
       this.flash(m, r);
       if (r.batRuns > 0 && r.hit?.kind === 'fielded') this.audio.applause(0.5);
       if (!m.result && this.store.data.settings.replays && !r.appeal?.by && (r.wicket || r.hit?.kind === 'six')) {
@@ -223,6 +226,20 @@ export class Game {
     const m = this.match!, r = m.history[m.history.length - 1], me = this.token; this.inReplay = true; this.hud.replay(true); this.skippable = () => this.dir.skip(); await this.dir.replay(watch); if (me !== this.token) return;
     this.skippable = null; this.hud.replay(false); this.inReplay = false; const e = this.dir.audit(m, r); if (e.length) this.audits.push(`replay of ball ${r.n}: ${e.join('; ')}`);
   }
+  /* ---------- Going back ---------- */
+  private looked: Lookback | null = null; /** How the match that was gone back into really ended. */ private real = '';
+  /** Weighs the choices while the winners are on screen, a little in each frame so that nothing stutters. */
+  private async look(m: Match, log: Choice[], done: (l: Lookback) => void) {
+    this.looked = null; const g = lookBack(m, log);
+    try { for (;;) { const until = performance.now() + 7; let r = g.next(); while (!r.done && performance.now() < until) r = g.next(); if (r.done) { done(r.value); if (this.match === m) { this.looked = r.value; if (this.screens.current === 'result') this.screens.look(m, this.extra()); } return; } await new Promise((f) => setTimeout(f, 9)); } } catch (e) { console.error(e); }
+  }
+  /** Back to the ball that cost most: the same ball to the same field, with new luck from there. */
+  private goBack() {
+    const m = this.match!, b = this.looked?.back; if (!b) return; const { choices, forks }: { choices: Choice[]; forks: Fork[] } = goBackTo(m, this.log, b.n, randomInt()), real = this.real || headline(m);
+    this.stopMatch(); this.match = rerun(m.difficulty, m.seed, choices, m.ballSeed, m.rules, forks).match; this.log = choices; this.shown = this.match.history.length; this.matchId = Date.now().toString(36); this.daily = null; this.real = real; this.looked = null; this.checked = { n: 0, checks: [] };
+    this.dir.newMatch(); this.board(); this.screens.hide(); void this.playMatch();
+  }
+
   /** From the result card: the ball that ended it, then back to the card. */
   private async lastBall() { const me = ++this.token; this.screens.hide(); this.hud.show(true); await this.showReplay(true); if (me !== this.token) return; this.hud.show(false); this.dir.finale(this.match!.result!); this.card(); }
   /** The winners are on screen, before the card. */
@@ -233,7 +250,9 @@ export class Game {
   private async finish(m: Match) {
     const me = ++this.token; if (!this.dbg.auto) this.saved.drop(); if (this.daily && !this.dbg.auto) this.store.setDay({ date: this.daily, difficulty: m.difficulty, need: m.target - m.setup.runs, result: m.result!, text: headline(m) });
     const b = m.batters.reduce((a, x) => (x.runs > a.runs && x.balls > x.startBalls ? x : a), m.batters[m.setup.setBatter]), won = m.result === 'win';
-    this.store.record({ difficulty: m.difficulty, result: m.result!, needed: m.target - m.setup.runs, wicketsLeft: m.wicketsInHand, ballsLeft: m.ballsLeft, sixes: m.history.filter((h) => h.hit?.kind === 'six').length, runsScored: m.runs - m.setup.runs, best: { name: m.player(m.batters.indexOf(b)).name, runs: b.runs, balls: b.balls }, date: new Date().toISOString().slice(0, 10) });
+    // Going back is for finding out. The result that counts is the first one.
+    const p = played(m, this.log), id = this.matchId; void this.look(m, this.log.slice(), (l) => { if (!m.forks.length) this.store.look(id, withLook(p, l)); });
+    if (!m.forks.length && !this.dbg.auto) this.store.record({ difficulty: m.difficulty, result: m.result!, needed: m.target - m.setup.runs, wicketsLeft: m.wicketsInHand, ballsLeft: m.ballsLeft, sixes: m.history.filter((h) => h.hit?.kind === 'six').length, runsScored: m.runs - m.setup.runs, best: { name: m.player(m.batters.indexOf(b)).name, runs: b.runs, balls: b.balls }, date: new Date().toISOString().slice(0, 10) }, { id, played: p, ...(this.daily ? { daily: this.daily, text: headline(m) } : {}) });
     if (won) this.audio.roar(1.2); else if (m.result === 'tie') this.audio.applause(0.8); else this.audio.sigh(1); this.dir.finale(m.result!);
     this.hud.show(true); this.hud.score(m); this.hud.flash(headline(m), '', won ? '#eab54a' : undefined, true); this.showCelebration(true); await this.pauseFor(3.6); if (me !== this.token) return; this.showCelebration(false); this.hud.show(false); this.card();
   }

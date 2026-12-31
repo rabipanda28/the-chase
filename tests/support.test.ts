@@ -11,7 +11,7 @@ import { STUMPS_Z } from '../src/engine/trajectory';
 import { Flight } from '../src/render/flight';
 import { defaults, sanitise, Store, type MatchSummary } from '../src/storage/store';
 
-const memory = (init: string | null = null) => { let v = init; return { getItem: () => v, setItem: (_: string, s: string) => { v = s; }, removeItem: () => { v = null; }, get value() { return v; } }; };
+const memory = (init: string | null = null) => { const o: Record<string, string> = init === null ? {} : { 'the-chase/v1': init }; return { getItem: (k: string) => o[k] ?? null, setItem: (k: string, x: string) => { o[k] = x; }, removeItem: (k: string) => { delete o[k]; }, get value() { return o['the-chase/v1'] ?? null; } }; };
 const won: MatchSummary = { difficulty: 'hard', result: 'win', needed: 55, wicketsLeft: 2, ballsLeft: 1, sixes: 4, runsScored: 56, best: { name: 'Joss Everwend', runs: 120, balls: 98 }, date: '2026-01-02' };
 
 describe('saved data', () => {
