@@ -92,7 +92,7 @@ export function classify(shot: ShotId, d: Delivery): Classification {
   if (shot === 'leave') {
     return d.hitsStumps
       ? { tier: 'wrong', fit: 0, lengthFit: 0, lineFit: 0, why: 'Left a ball that was hitting the stumps' }
-      : { tier: 'sensible', fit: 1, lengthFit: 1, lineFit: 1, why: d.wide ? 'Left alone, and it is a wide' : 'Good leave, missing the stumps' };
+      : { tier: 'sensible', fit: 1, lengthFit: 1, lineFit: 1, why: d.wide ? 'Left alone, and it is a wide' : d.height > 1.45 ? 'Good leave: chest to head high, so a fair bouncer' : 'Good leave, missing the stumps' };
   }
   const lf = s.length[d.kind][LENGTHS.indexOf(d.length)];
   const nf = s.line[LINES.indexOf(d.line)];

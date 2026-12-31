@@ -1,7 +1,8 @@
+import { brief, plan } from './ui/brief';
 import { spike } from './ui/snick';
 import { GameAudio, Voice } from './audio/audio';
 import { Commentary } from './commentary/commentary';
-import { recommend, SensibleBot, type Bot } from './engine/bots';
+import { dilemma, recommend, SensibleBot, type Bot } from './engine/bots';
 import { CONFIG } from './engine/config';
 import { dailyOf, dateKey, weekTo } from './engine/daily';
 import { Match } from './engine/match';
@@ -28,7 +29,7 @@ export class Game {
 
   constructor(private stage: Stage, private dir: Director, private hud: Hud, private screens: Screens, private store: Store, private reports: Reports, private saved: Resume, private audio: GameAudio, private voice: Voice, private dbg: DebugOptions) {
     this.lastDifficulty = store.data.settings.lastDifficulty;
-    hud.onShot = (s) => this.choose(s); hud.onLoft = () => this.toggleLoft(); hud.onBest = () => this.playBest(); hud.onRun = (n) => this.chooseRun(n); hud.onSkip = () => this.skip(); hud.onPause = () => this.pause(); hud.onMute = () => this.toggle('muted'); hud.onReport = () => this.report(''); hud.onAgain = () => this.watchAgain(); hud.onReview = (yes) => this.chooseReview(yes);
+    hud.onShot = (s) => this.choose(s); hud.onLoft = () => this.toggleLoft(); hud.onBest = () => this.playBest(); hud.onBold = () => this.playBest(this.hud.bold); hud.onRun = (n) => this.chooseRun(n); hud.onSkip = () => this.skip(); hud.onPause = () => this.pause(); hud.onMute = () => this.toggle('muted'); hud.onReport = () => this.report(''); hud.onAgain = () => this.watchAgain(); hud.onReview = (yes) => this.chooseReview(yes);
     screens.onGo = (a, v) => this.go(a, v);
     addEventListener('keydown', (e) => this.key(e)); for (const e of ['touchend', 'pointerup', 'click'] as const) addEventListener(e, (x) => { if (x.isTrusted && (e !== 'pointerup' || (x as PointerEvent).pointerType === 'mouse')) this.audio.unlock(); }, true); // A touch counts as a tap only when the finger lifts, and an iPhone goes by touchend.
     // A tap anywhere moves on from a replay or the celebration. The buttons underneath are out of reach meanwhile.
@@ -89,8 +90,8 @@ export class Game {
   private wants(t: Tip) { return !this.dbg.auto && !this.store.data.settings.tips.includes(t); }
   private learnt(t: Tip) { if (this.wants(t)) this.store.set({ tips: [...this.store.data.settings.tips, t] }); }
   private toggle(k: 'muted' | 'speech' | 'replays' | 'quality') { const s = this.store.data.settings; if (k === 'quality') { this.store.set({ quality: s.quality === 'high' ? 'low' : 'high' }); this.stage.setQuality(s.quality); this.dir.setQuality(s.quality === 'high'); } else this.store.set({ [k]: !s[k] }); this.applySettings(); if (k === 'muted' && !this.screens.current) this.hud.flash(s.muted ? 'Muted' : 'Sound on'); }
-  private applySettings() { const s = this.store.data.settings; this.hud.advise(s.advice === 'before'); if (this.shotDone && this.match) this.hud.suggest(s.advice === 'before' ? recommend(this.match) : null); this.audio.apply(s); if (s.muted || !s.speech) this.voice.stop(); }
-  toTitle() { this.stopMatch(); this.dir.setCam('orbit'); this.audio.setTension(0.2); this.unfinished(); this.screens.title(this.kept, this.todayText()); }
+  private applySettings() { const s = this.store.data.settings; this.hud.advise(s.advice === 'before'); if (this.shotDone && this.match) this.suggest(this.match); this.audio.apply(s); if (s.muted || !s.speech) this.voice.stop(); }
+  toTitle() { this.stopMatch(); this.dir.setCam('orbit'); this.audio.setTension(0.2); this.unfinished(); this.screens.title(this.kept, this.todayText(), this.store.data.days.length ? this.week(dateKey()) : null); }
   /* ---------- Today's chase ---------- */
   /** The date whose one attempt this match is, if it is one. */
   private daily: string | null = null;
@@ -161,11 +162,11 @@ export class Game {
   async playMatch(unseen = false) {
     const m = this.match!, me = ++this.token, dead = () => me !== this.token; this.hud.show(true); this.hud.talk(''); let last = '', go = false; this.keep();
     if (!this.dbg.auto) { this.store.leaveDays(this.daily); if (this.daily && !this.store.day(this.daily)) this.store.setDay({ date: this.daily, difficulty: m.difficulty, need: m.target - m.setup.runs, result: 'playing', text: '' }); }
-    if (unseen) { const r = m.history[m.history.length - 1]; this.hud.talk(this.talk.ball(m, r), r.explain); this.flash(m, r); }
+    if (unseen) { const r = m.history[m.history.length - 1]; const line = this.talk.ball(m, r); this.hud.talk(line, brief(r, line)); this.flash(m, r); }
     while (!m.result) {
-      this.faced = false; const { field, delivery, newOver } = m.prepare(), h = this.hud, key = field.spots.map((s) => s.slot).join() + m.bowlerId, changed = key !== last; last = key;
+      this.faced = false; const { field, delivery, newOver } = m.prepare(), h = this.hud, key = field.spots.map((s) => s.slot).join() + m.bowlerId, first = !last, changed = key !== last; last = key;
       const need = m.runsNeeded / Math.max(1, m.ballsLeft), tight = Math.min(1, 0.25 + 0.5 * (1 - m.ballsLeft / 30) + (need > 0.5 && need < 2.6 ? 0.3 : 0)); this.audio.setTension(tight); this.dir.stadium.setExcitement(m.tense ? 0.9 : tight * 0.35);
-      h.score(m); h.setField(field); h.bowler(m, field.note); h.clearDelivery(); h.setLoft(false, false);
+      h.score(m); h.bowler(m, h.setField(field, first) ? plan(field) : ''); h.clearDelivery(); h.setLoft(false, false);
       const pre = unseen ? '' : this.talk.before(m, newOver); unseen = false; if (pre) { if (m.tense) h.talk(''); else h.talk(pre); this.voice.say(pre, this.store.data.settings); }
       this.dir.showField(field, m.bowlerId, changed || newOver); this.showTags = changed || newOver;
       if (!go && !(m.tense && !changed && !newOver)) go = await this.between(changed || newOver || m.history[m.history.length - 1]?.wicket ? CONFIG.presentation.fieldShowSeconds : 1.3, () => this.dir.showField(field, m.bowlerId, false)); if (dead()) return; // The longer pause gives a new batter time to reach the crease.
@@ -175,7 +176,7 @@ export class Game {
       }
       this.showTags = false; go = false; this.audio.hush(true);
       h.openShots(m, true); h.openShots(m, false); this.dir.lift = Math.min(0.3, h.panelShare * 0.55);
-      await this.dir.bowl(delivery, field, m.bowlerId); if (dead()) return;
+      h.settled(); await this.dir.bowl(delivery, field, m.bowlerId); if (dead()) return;
 
       this.faced = true; h.delivery(delivery, m); h.openShots(m, true);
       const shot = await this.pickShot(m); if (dead()) return; const advised = this.store.data.settings.advice === 'after' && !this.dbg.auto ? recommend(m) : null;
@@ -194,9 +195,9 @@ export class Game {
       if (dead()) return;
       if (rec!.appeal?.by) { await this.thirdUmpire(rec!); if (dead()) return; }
       const r = rec!, checks = this.dir.audit(m, r); this.checked = { n: r.n, checks }; this.audits.push(...checks); this.shown = r.n; this.keep(); this.reports.complete(this.matchId, r.n, (x) => { x.record = r; x.choices = this.log.slice(0, r.n); x.title = this.titleOf(r.n, r); x.seen = { ...x.seen, checks }; });
-      h.score(m); h.clearDelivery(); this.board(); const line = this.talk.ball(m, r), big = !!r.wicket || r.batRuns >= 4, better = advised && (advised.shot !== r.shot || (SHOTS[advised.shot].loft === 'toggle' && advised.lofted !== r.lofted)) ? `. Best shot: ${SHOTS[advised.shot].name.toLowerCase()}${advised.lofted ? ', lofted' : SHOTS[advised.shot].loft === 'toggle' && advised.shot === r.shot ? ', along the ground' : ''}` : ''; h.talk(line, r.explain + better); this.voice.say(line, this.store.data.settings, big);
+      h.score(m); h.clearDelivery(); this.board(); const line = this.talk.ball(m, r), big = !!r.wicket || (r.batRuns >= 4 && r.hit?.kind !== 'fielded'), better = advised && (advised.shot !== r.shot || (SHOTS[advised.shot].loft === 'toggle' && advised.lofted !== r.lofted)) ? `${brief(r, line) ? '. ' : ''}Best shot: ${SHOTS[advised.shot].name.toLowerCase()}${advised.lofted ? ', lofted' : SHOTS[advised.shot].loft === 'toggle' && advised.shot === r.shot ? ', along the ground' : ''}` : ''; h.talk(line, brief(r, line) + better); this.voice.say(line, this.store.data.settings, big);
       this.flash(m, r);
-      if (r.batRuns > 0 && r.batRuns < 4) this.audio.applause(0.5);
+      if (r.batRuns > 0 && r.hit?.kind === 'fielded') this.audio.applause(0.5);
       if (!m.result && this.store.data.settings.replays && !r.appeal?.by && (r.wicket || r.hit?.kind === 'six')) {
         await this.pauseFor(0.9); if (dead()) return; await this.showReplay(false); if (dead()) return;
       }
@@ -238,14 +239,16 @@ export class Game {
   private async pickShot(m: Match): Promise<ShotId> {
     if (this.dbg.auto) { const s = this.dbg.script?.shift(); await this.wait(0.4).p; if (s && SHOTS[s]) return s; const c = this.bot!.shot(m); this.hud.setLoft(c.lofted); return c.shot; }
     // No clock: the ball waits until the player decides. The recommended shot is set up ready to play.
-    this.hud.suggest(this.store.data.settings.advice === 'before' ? recommend(m) : null);
+    this.suggest(m);
     // One tip a ball: how to play a shot first, and what the gold dot means on a later ball that suits one.
     const before = this.store.data.settings.advice === 'before', t: Tip | null = this.wants('shot') ? 'shot' : this.wants('gold') && this.hud.goldShown ? 'gold' : null;
-    if (t) this.hud.tip(t === 'shot' ? `Tap a shot.${before ? ' Green is the best one for this ball.' : ''} Take your time.` : 'Gold dot: a shot this batter plays well.');
+    if (t) this.hud.tip(t === 'shot' ? `Tap a shot.${before ? this.hud.bold ? ' Green is the safe one, orange the bold one.' : ' Green is the best one for this ball.' : ''} Take your time.` : 'Gold dot: a shot this batter plays well.');
     return new Promise((res) => { this.shotDone = (s) => { this.shotDone = null; if (t) { this.learnt(t); this.hud.tip(); } res(s); }; });
   }
   private choose(s: ShotId) { if (this.paused || !this.shotDone) return; this.audio.click(); this.shotDone(s); }
-  private playBest() { const b = this.hud.best; if (!b || this.paused || !this.shotDone) return; this.hud.setLoft(b.lofted); this.choose(b.shot); }
+  /** Marks one best shot, or a safe one and a bold one when the ball offers both. */
+  private suggest(m: Match) { const on = this.store.data.settings.advice === 'before', two = on ? dilemma(m) : null; this.hud.suggest(two ? two.safe : on ? recommend(m) : null, two?.bold); }
+  private playBest(b = this.hud.best) { if (!b || this.paused || !this.shotDone) return; this.hud.setLoft(b.lofted); this.choose(b.shot); }
   private toggleLoft() { if (!this.match || this.paused) return; this.hud.setLoft(!this.hud.lofted); this.audio.click(); }
 
   private reviewDone: ((yes: boolean) => void) | null = null;
@@ -259,8 +262,9 @@ export class Game {
   private async thirdUmpire(r: BallRecord) {
     const a = r.appeal!, me = this.token, h = this.hud, gone = () => me !== this.token; this.inReplay = true; h.clearDelivery(); h.flash('Review', a.by === 'batting' ? 'Halcyon Lights ask' : 'Umbral Reach ask'); await this.pauseFor(1.2); if (gone()) return;
     h.replay(true, 'Third umpire'); this.skippable = () => this.dir.skip(); await this.dir.review(a.out); if (gone()) return; this.skippable = null; this.dir.track(true);
-    const n = h.third(a, 0); for (let i = 1; i <= n + 1; i++) { await this.pauseFor(i === 1 ? 0.7 : 1.1); if (gone()) return; h.third(a, i); }
-    this.audio[a.out ? 'sigh' : 'roar'](0.7); await this.pauseFor(1.9); if (gone()) return; h.third(null); h.replay(false); this.dir.track(false); this.dir.setCam('side'); this.inReplay = false;
+    // Each part of the path arrives with its own line, and stops at the finding that settles it.
+    const n = h.third(a, 0); for (let i = 1; i <= n + 1; i++) { const secs = i === 1 ? 0.7 : 1.1; if (a.how === 'lbw' && i > 1 && i <= n) this.dir.unroll((['pitch', 'pad', 'stumps'] as const)[i - 2], secs); await this.pauseFor(secs); if (gone()) return; this.dir.unrolled(); h.third(a, i); }
+    this.audio[a.out ? 'sigh' : 'roar'](0.7); await this.pauseFor(1.9); if (gone()) return; h.third(null); h.replay(false); this.dir.track(false); this.skippable = () => this.dir.skip(); await this.dir.finish(); if (gone()) return; this.skippable = null; this.inReplay = false;
   }
 
   private async pickRun(m: Match): Promise<number> {
@@ -305,11 +309,11 @@ export class Game {
     if (k === 'p' || k === 'P' || k === 'Escape') { this.pause(); return; } if (k === 'b' || k === 'B') { this.report(''); return; } if (k === 'm' || k === 'M') { this.toggle('muted'); return; }
     if (k === ' ') { e.preventDefault(); this.toggleLoft(); return; }
     if (this.reviewDone) { if (/^[yn]$/i.test(k)) this.chooseReview(k.toLowerCase() === 'y'); return; }
-    if (this.runDone || this.calling) { if (/^[0-3]$/.test(k)) this.chooseRun(Number(k)); return; }
+    if (this.runDone || this.calling) { if (/^[0-4]$/.test(k)) this.chooseRun(Number(k)); return; }
     if (this.shotDone) {
       const d = DIRS.find((x) => x.code === k); if (d) { e.preventDefault(); this.hud.arrow(d.dir as Direction); return; }
       if (/^[1-5]$/.test(k)) { const s = this.hud.byNumber(Number(k)); if (s) this.choose(s); return; }
-      if (k === 'Enter') { if (this.hud.highlighted) this.choose(this.hud.highlighted); else this.playBest(); return; }
+      if (k === 'Enter') { if (this.hud.highlighted) this.choose(this.hud.highlighted); else this.playBest(); return; } if (/^x$/i.test(k)) { this.playBest(this.hud.bold); return; }
       const s = SHOT_IDS.find((x) => SHOTS[x].key === k.toUpperCase()); if (s) this.choose(s); return;
     }
     if (k === 'Enter') { e.preventDefault(); this.skip(); } else if (k === 'r' || k === 'R') this.watchAgain();

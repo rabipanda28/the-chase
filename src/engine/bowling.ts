@@ -15,6 +15,8 @@ export function lineOf(x: number): Line {
   if (x >= -0.18) return 'legStump';
   return 'downLeg';
 }
+/** Over the head of a batter standing up: a wide, however straight. */
+export const overHead = (h: number) => h > 1.75;
 export const isWide = (x: number) => x > 0.92 || x < -0.3;
 /** 22.86 cm of stumps plus the ball either side. */
 export const onStumps = (x: number, h: number) => Math.abs(x) <= 0.15 && h <= 0.74;

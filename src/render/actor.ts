@@ -103,9 +103,9 @@ export class Actor {
   private fade = 0; private fadeT = 1;
   private pose: Pose = clonePose(); private arms = { L: [0, 0, 0], R: [0, 0, 0] };
   /** World position the bat should meet, with the action time of contact. */
-  contact: { at: THREE.Vector3; t: number; width: number } | null = null;
+  contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number } } | null = null;
   /** Worked out once for each ball. */
-  private across = { of: null as Actor['contact'], by: new THREE.Vector3(), tilt: new THREE.Vector3(0, 0, 1), tread: 0 };
+  private across = { of: null as Actor['contact'], by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, hands: undefined as Action['hands'] };
   /** Keep the head turned to a world point. */
   look: THREE.Vector3 | null = null;
   phase = Math.random() * 10;
@@ -242,10 +242,11 @@ export class Actor {
     if (this.contact && s.act.usesBat) {
       // The bat meets the ball in an instant, but the body gets across to it in good time and comes back slowly.
       const u = this.srcT - this.contact.t; w = Math.exp(-((u / this.contact.width) ** 2)); move = THREE.MathUtils.smoothstep(u, -0.34, -0.03) * (1 - THREE.MathUtils.smoothstep(u, 0.08, 0.5)); T4.copy(this.contact.at); this.group.worldToLocal(T4);
-      this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7));
+      this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7)); this.across.slide = s.act.kneel ? this.across.tread : 0;
     }
     if (move && this.across.of !== this.contact) {
-      const at = clonePose(); sampleAction(s.act, this.contact!.t, at); this.across.of = this.contact; this.rig.solve(at, true, o, null, T4, 1, undefined, 0, this.across);
+      const at = clonePose(), c = this.contact!; sampleAction(s.act, c.t, at); this.across.of = this.contact; this.across.hands = s.act.hands;
+      const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across);
     }
     if (s.act.usesBat) { sampleArms(s.act, this.srcT, 'L', this.arms.L); sampleArms(s.act, this.srcT, 'R', this.arms.R); }
     this.rig.solve(p, !!s.act.usesBat, o, this.arms, w > 0.01 ? T4 : undefined, w, this.across.of === this.contact ? this.across : undefined, move);
@@ -278,6 +279,6 @@ export class Actor {
 /** Seconds one shuffling step takes. */
 const STEP = 0.2;
 const UP = new THREE.Vector3(0, 1, 0), P1 = new THREE.Vector3(), P2 = new THREE.Vector3();
-const T1 = new THREE.Vector3(), T2 = new THREE.Vector3(), T3 = new THREE.Vector3(), T4 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E = new THREE.Euler();
+const T1 = new THREE.Vector3(), T2 = new THREE.Vector3(), T3 = new THREE.Vector3(), T4 = new THREE.Vector3(), T5 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E = new THREE.Euler();
 
 export const kitOf = (s: Squad): KitColours => s.colours;

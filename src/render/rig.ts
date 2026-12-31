@@ -34,7 +34,7 @@ export interface Pose {
   curl: number[];     // finger curl left, right (0 open, 1 fist)
 }
 export interface Key { t: number; p: Partial<Pose>; ease?: 'linear' }
-export interface Action { dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
+export interface Action { /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
 export const GRIP_STEP = 0.05;
 /** Elbow turn, hand round the handle and hand along it at time t, in radians. */
 export function sampleArms(a: Action, t: number, s: 'L' | 'R', out: number[]) {
@@ -99,7 +99,7 @@ function basis(dir: THREE.Vector3, side: THREE.Vector3, m: THREE.Matrix4) {
 }
 
 /** What the body must do to reach a ball: how far the hips go from the stroke as authored, and which way the blade tilts. */
-export interface Across { /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; by: THREE.Vector3; tilt: THREE.Vector3 }
+export interface Across { /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; by: THREE.Vector3; /** How far the back knee has gone across, 0 to 1. */ slide?: number; hands?: Action['hands']; /** What the ball changed about the stroke at contact: where the hands are and which way the blade points. */ grip: THREE.Vector3; turn: THREE.Quaternion }
 export const BAT_SWEET = 0.66;
 /** Handle top to toe. */
 const BAT_TOE = 0.86;
@@ -178,11 +178,10 @@ export class Rig {
     const aim = (grip: THREE.Vector3, dir: THREE.Vector3, weight: number) => {
       if (!batTarget || weight <= 0) return;
       // The hands stay between knee and shoulder, and near the height the stroke is played at: for a lower ball the toe drops, not the batter into a squat. A ball too high for the stroke tilts the bat across rather than throwing the arms up.
-      const least = -(1.24 - batTarget.y) / BAT_SWEET, low = Math.max(0.55, Math.min(p.bat[1], 1.3) - 0.25), most = (batTarget.y - low) / BAT_SWEET, y = THREE.MathUtils.clamp(dir.y, Math.min(least, 0.75), Math.max(-0.97, Math.min(0.97, Math.max(most, least))));
-      // Which way it tilts is settled by the moment of contact. Taken from the moving blade it would swap sides as the bat swings through upright.
+      const least = -((went?.hands?.top ?? 1.24) - batTarget.y) / BAT_SWEET, low = went?.hands?.low ?? Math.max(0.55, Math.min(p.bat[1], 1.3) - 0.25), most = (batTarget.y - low) / BAT_SWEET, y = THREE.MathUtils.clamp(dir.y, Math.min(least, 0.75), Math.max(-0.97, Math.min(0.97, Math.max(most, least))));
       const off = Math.abs(y - dir.y);
       if (off > 0.001) {
-        if (across && !went) v3.copy(across.tilt); else { v3.set(dir.x, 0, dir.z); if (v3.length() < 0.25) v3.set(batTarget.x - p.hip[0], 0, batTarget.z - p.hip[2]); v3.normalize(); if (went) went.tilt.copy(v3); }
+        v3.set(dir.x, 0, dir.z); if (v3.length() < 0.25) v3.set(batTarget.x - p.hip[0], 0, batTarget.z - p.hip[2]); v3.normalize();
         v3.multiplyScalar(Math.sqrt(1 - y * y)); v3.y = y; dir.lerp(v3, weight * Math.min(1, off / 0.12)).normalize();
       }
       // A ball at the feet is dug out with the toe, so the blade never goes into the pitch.
@@ -225,7 +224,14 @@ export class Rig {
         // The body covers the ground ahead of the bat, hands and all.
         hip.addScaledVector(across.by, move); grip.addScaledVector(across.by, move); torso();
       }
-      aim(grip, dir, weight); went?.by.copy(hip); lean(grip, dir); front(grip, dir, batTarget ? weight : 0); lean(grip, dir); went?.by.sub(hip).negate();
+      if (across) {
+        // What the ball changes about the stroke is settled once, for the moment of contact, then comes in and goes out smoothly. Aimed afresh every frame, the blade flicked over and the body jolted after the hands.
+        grip.addScaledVector(across.grip, weight); dir.applyQuaternion(v0q.identity().slerp(across.turn, weight)); grip.y = Math.max(grip.y, 0.02 - dir.y * BAT_TOE);
+      } else {
+        if (went) { went.grip.copy(grip); v4.copy(dir); }
+        aim(grip, dir, weight); if (went) { went.grip.sub(grip).negate(); went.turn.setFromUnitVectors(v4, dir); }
+      }
+      went?.by.copy(hip); lean(grip, dir); front(grip, dir, batTarget ? weight : 0); lean(grip, dir); if (went) { went.by.sub(hip).negate(); went.grip.sub(went.by); }
     }
     const stride = THREE.MathUtils.smoothstep(p.lf[2] - p.rf[2], 0.3, 0.5);
     // A back foot already up on its toe trails after the hips. Left where it was, it would drag them down onto the front knee.
@@ -235,6 +241,7 @@ export class Rig {
     }
     // To a wide ball off the front foot, that foot strides across with the body. Left behind, it had the batter toppling sideways over it.
     if (grip && across?.tread && stride) { const by = Math.min(0, across.by.x + 0.06) * across.tread * stride; if (by) p = { ...p, lf: [p.lf[0] + by, p.lf[1], p.lf[2], p.lf[3], p.lf[4]] }; }
+    if (grip && across?.slide) { const by = Math.min(0, across.by.x + 0.06) * across.slide * 0.8; if (by) p = { ...p, rf: [p.rf[0] + by, p.rf[1], p.rf[2], p.rf[3], p.rf[4]] }; }
     // Keep the hips within reach of the feet.
     for (const [s, f] of [['L', p.lf], ['R', p.rf]] as const) {
       this.place(I[`${s} Thigh`]);

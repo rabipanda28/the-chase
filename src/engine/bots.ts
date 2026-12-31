@@ -1,5 +1,5 @@
 import type { Match } from './match';
-import { contactScore, coverage, skillAgainst } from './outcome';
+import { contactScore, coverage, playShot, skillAgainst } from './outcome';
 import { ALL_PLAYERS } from './players';
 import { Rng, sigmoid } from './rng';
 import { classify, isLofted, SHOT_IDS, SHOTS } from './shots';
@@ -93,4 +93,33 @@ export function playOut(m: Match, bot: Bot): Match {
     if (m.play(c.shot, c.lofted)) continue; if (m.phase === 'review') m.review(bot.review?.(m) ?? false); else m.run(bot.runs(m));
   }
   return m;
+}
+
+/** A cautious batter's answer: the same odds, with a wicket priced as dear whatever the rate asks. */
+function safest(m: Match): Choice {
+  let best: Choice = { shot: 'forwardDefence', lofted: false }, bv = -1e9;
+  for (const id of SHOT_IDS) for (const loft of SHOTS[id].loft === 'toggle' ? [false, true] : [false]) { const v = value(m, id, loft, CAREFUL, 0); if (v > bv) { bv = v; best = { shot: id, lofted: loft }; } }
+  return best;
+}
+const CAREFUL = 14, TRIES = 160;
+type Choice = { shot: ShotId; lofted: boolean };
+export interface Odds { /** Four or six. */ rope: number; out: number }
+/** How often this shot to this ball finds the rope or gets them out, from playing it over and over. The match's own luck is not touched. */
+export function oddsOf(m: Match, { shot, lofted }: Choice, tries = TRIES): Odds {
+  const rng = new Rng(7919 * m.history.length + 11), st = m.player(m.striker); let rope = 0, out = 0;
+  for (let i = 0; i < tries; i++) {
+    const o = playShot({ striker: st, strikerBalls: m.batters[m.striker].balls, isSetBatter: m.striker === m.setup.setBatter, bowler: m.bowler.bowl!, field: m.field, players: (x) => ALL_PLAYERS[x], delivery: m.delivery, shot, lofted, difficulty: m.difficulty, repeats: m.repeatsOf(shot), recentLofts: m.recentLofts, requiredRate: m.requiredRate, freeHit: m.freeHit }, rng);
+    if (o.out) out++; else if (o.hit?.kind === 'four' || o.hit?.kind === 'six') rope++;
+  }
+  return { rope: rope / tries, out: out / tries };
+}
+/** A safe shot and a bold one, when this ball offers a real choice: the bold one finds the rope at least 12 times more in a hundred. Otherwise null. */
+export function dilemma(m: Match, tries = TRIES): { safe: Choice; bold: Choice } | null {
+  // With the last ball, or sixes needed, there is no safe way left.
+  if (m.delivery.wide || m.ballsLeft === 1 || m.runsNeeded > m.ballsLeft * 4) return null;
+  const safe = safest(m), all: (Choice & { v: number })[] = [];
+  for (const id of SHOT_IDS) { const l = SHOTS[id].loft; if (l === 'never' || SHOTS[id].bat === 'defence' || classify(id, m.delivery).tier === 'wrong') continue; all.push({ shot: id, lofted: l === 'toggle', v: value(m, id, true, 3, 0) }); }
+  const s = oddsOf(m, safe, tries); let bold: Choice | null = null, bv = -1; if (s.out > 0.2) return null; // Not safe enough to be called so.
+  for (const c of all.sort((a, b) => b.v - a.v).slice(0, 3)) { if (c.shot === safe.shot && isLofted(c.shot, c.lofted) === isLofted(safe.shot, safe.lofted)) continue; const o = oddsOf(m, c, tries), v = o.rope - o.out * 0.5; if (o.rope >= s.rope + 0.12 && o.out < 0.45 && o.out >= s.out && v > bv) { bv = v; bold = { shot: c.shot, lofted: c.lofted }; } }
+  return bold && { safe, bold };
 }

@@ -59,7 +59,7 @@ export class Commentary {
     if (r.hit?.kind === 'four') return poor ? [L.FOUR_POOR, L.FOUR_POORS] : [L.FOUR, L.FOURS];
     if (r.hit?.dropped) return [L.DROP, L.DROPS];
     if (r.sentBack) return [[L.BACK, L.BACK_ONE, L.BACK_TWO][Math.min(2, r.sentBack - 1)]];
-    if (r.batRuns) return r.batRuns === 1 ? [L.ONE, L.ONES] : r.batRuns === 2 ? [L.TWO, L.TWOS] : [L.THREE];
+    if (r.batRuns) return r.batRuns === 1 ? [L.ONE, L.ONES] : r.batRuns === 2 ? [L.TWO, L.TWOS] : r.batRuns === 3 ? [L.THREE] : [L.FOUR_RUN];
     if (r.shot === 'leave') return [L.LEAVE];
     if (r.contact === 'miss') return [L.MISS, L.MISSES];
     if (SHOTS[r.shot].bat === 'defence') return [L.DEFEND, L.DEFENDS];
@@ -68,7 +68,7 @@ export class Commentary {
   private slots(m: Match, r: BallRecord, c?: Ctx): Slots {
     const spot = r.hit && r.hit.fielder >= 0 ? r.field.spots[r.hit.fielder] : null, n = m.runsNeeded, b = m.ballsLeft, runs = m.batters[r.striker].runs;
     return {
-      n: ['', 'one', 'two', 'three'][r.batRuns] ?? '', how: r.appeal?.how ?? '', B: sur(m.player(r.striker).id), F: sur(r.bowlerId), Fi: sur(spot?.playerId ?? r.bowlerId), pos: spot?.label.toLowerCase() ?? '', K: sur(r.field.spots[1].playerId), V: r.wicket ? sur(m.player(r.wicket.batter).id) : '',
+      n: ['', 'one', 'two', 'three', 'four'][r.batRuns] ?? '', how: r.appeal?.how ?? '', B: sur(m.player(r.striker).id), F: sur(r.bowlerId), Fi: sur(spot?.playerId ?? r.bowlerId), pos: spot?.label.toLowerCase() ?? '', K: sur(r.field.spots[1].playerId), V: r.wicket ? sur(m.player(r.wicket.batter).id) : '',
       where: r.hit ? region(r.hit.path.angle) : '', shot: SHOTS[r.shot].name.toLowerCase(), kph: `${Math.round(r.delivery.kph)}`, q: c?.last?.batRuns === 6 ? 'six' : 'four',
       R: plural(n, 'run'), L: b === 1 ? 'the last ball' : plural(b, 'ball'), r: n === 1 ? 'one' : `${n}`, l: b === 1 ? 'the last ball' : `${b}`, rate: m.requiredRate.toFixed(1), S: m.result ? '' : sur(m.player(m.striker).id), N: r.wicket && !m.result ? sur(m.player(this.incoming(m, r)).id) : '',
       o: word(this.offOver(m, r)), d: word(c?.dots ?? 0), w: word(m.bowlers.find((x) => x.playerId === r.bowlerId)?.wickets ?? 0), m: `${[150, 100, 50].find((k) => runs >= k) ?? ''}`,
@@ -90,7 +90,7 @@ export class Commentary {
     if (enough || m.tense) return null;
     const any: Bank[] = [];
     if (c.dots > 2) any.push(L.DRY); if (c.hits > 1) any.push(L.HOT); if (c.dots === 1 && boundary(c.last)) any.push(L.AFTER_HIT); if (o >= 11) any.push(L.BIG_OVER);
-    if (inn.startBalls === 0 && inn.startRuns === 0 && !before && r.batRuns && r.batRuns < 4) any.push(L.NEWCOMER);
+    if (inn.startBalls === 0 && inn.startRuns === 0 && !before && r.batRuns && r.hit?.kind === 'fielded') any.push(L.NEWCOMER);
     if (r.batRuns % 2 === 1 && r.hit?.kind === 'fielded') { if (m.striker === set) any.push(L.ON_STRIKE); else if (r.striker === set) any.push(L.EXPOSED); }
     if (any.length && chance(0.5)) { const left = any.filter((x) => x !== this.aside); if (left.length) return left[Math.floor(this.random() * left.length)]; }
     if (!chance(0.2)) return null;

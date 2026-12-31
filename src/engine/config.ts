@@ -152,6 +152,8 @@ export const CONFIG = {
     decisionSeconds: 2.6,
     /** If even a single is riskier than this the batters stay put without asking. The curve itself tops out at 0.97. */
     autoStayRisk: 0.95,
+    /** A fourth run is offered whenever the third is less risky than this. */
+    fourthIfThird: 0.5,
     /** Seconds after contact before which a catch or a boundary is over too soon to call a run. */
     doubtFrom: 1.4,
   },

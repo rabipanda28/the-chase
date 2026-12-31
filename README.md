@@ -15,7 +15,7 @@ Open the address it prints (normally http://localhost:5173). For a production co
 
 | Command | What it does |
 |---|---|
-| `npm test` | 110 automated tests |
+| `npm test` | 135 automated tests |
 | `npm run simulate` | 10,000 matches per difficulty for every strategy, about 2 minutes on 4 cores. Writes `balance-report.txt`. On Windows without a Unix shell, use `npx tsx scripts/simulate.ts 10000` |
 
 ## Controls
@@ -27,7 +27,8 @@ Open the address it prints (normally http://localhost:5173). For a production co
 | Enter | Play the recommended shot, or the one the arrows are on. Between balls: skip ahead. In a replay: skip it |
 | Letters | Every shot has its own key, printed on it: Q W E R, A S D F, H J K L ; and T Y |
 | Space | Lofted on or off, from the run-up onwards. It resets each ball |
-| 0 to 3 | Runs, once the ball is in play . During a run, a smaller number changes the call |
+| X | Play the bold shot, when there is one |
+| 0 to 4 | Runs, once the ball is in play . During a run, a smaller number changes the call |
 | R | Between balls: watch the last ball again |
 | P or Esc, M | Pause, mute |
 
@@ -37,13 +38,21 @@ Everything can also be clicked or tapped. The arrows match the picture: the came
 
 A new player is three taps from the first ball, with no page of rules. Four short tips come one at a time, when they are first of use: picking a shot, calling a run (that first question has no countdown), changing the call, and the gold dot. Each is given once, except the one about changing the call, which can show three times. Anyone with a finished match in their record, or who had already opened How to play, does not get them. How to play has a "Show tips again" button.
 
+## A safe shot or a bold one
+
+On about a quarter of balls there is a real choice, and two shots are marked: **Safe** in green and **Bold** in orange. The bold one finds the rope at least 12 times more in 100, and gets you out more often too. `dilemma()` in `bots.ts` plays each shot 160 times against this ball and field to find out, on its own luck, so the match is not touched. Choosing by what is needed wins more than always playing safe or always going bold. With no real choice there is one **Best** button, as before.
+
+## Between balls
+
+When the captain has moved the field, the fielders slide across the map and glow, and the bowler's card says why in a few words. After a ball the second line appears only when it adds something: a wicket, a poor choice, a well-hit ball that went straight to someone. The full reason is always kept in the record and in ball reports (`src/ui/brief.ts`).
+
 ## Umpire errors and reviews
 
 The umpire can get an lbw or a catch behind wrong, both ways. Roughly one match in six has a wrong decision. Nothing else is in doubt, and a free hit or no-ball never is. Odds are in `CONFIG.umpire`.
 
 - Given out with a review left, you choose **Review** or **Walk off**. There is no clock. The batter (for a catch) or their partner (for an lbw) says what they think: the batter is right 92 times in 100, the partner about 75.
 - Each side has one review for these last five overs. It is kept if the decision changes or it is umpire's call. The fielding captain can use theirs on a not out.
-- The third umpire shows the edge, then where the ball pitched, hit the pad and was going. `track()` in `review.ts` works these out from the same numbers that draw the ball, so the path and the words agree.
+- The third umpire shows the edge, then where the ball pitched, hit the pad and was going. `track()` in `review.ts` works these out from the same numbers that draw the ball, so the path and the words agree. For an lbw the path grows a part at a time, each part arriving with its line, and stops at the finding that settles it. For a catch the picture is held close as the ball passes the bat.
 - Without a review a wrong decision stands, and the line after the ball says so.
 - A match left at the question comes back with the batter having walked off, as one left at the run choice comes back with no run.
 
@@ -51,7 +60,7 @@ The umpire can get an lbw or a catch behind wrong, both ways. Roughly one match 
 
 Each bowler has confidence, from rattled to on top, shown as five bars on their card between balls. Fours and sixes lower it, wickets raise it a lot, and dot balls a little. A run-out helps only slightly, since it is mostly the fielder's work. It moves back towards steady with every ball they bowl. It changes their control: on Medium a steady bowler misses the ball they meant to bowl, or bowls a wide, about a quarter of the time, a rattled one about half, and one on top about a tenth. It belongs to the bowler, so it is still there when they come back for another over. Everyone starts these five overs steady, whatever their earlier figures. The numbers are under `confidence` in `config.ts`.
 
-Matches carry a rules number (`RULES` in `match.ts`). One saved before confidence, umpire errors or running on a free-hit catch existed still plays out under the rules it began with.
+Matches carry a rules number (`RULES` in `match.ts`). One saved before confidence, umpire errors, running on a free-hit catch, a fourth run or height wides existed still plays out under the rules it began with.
 
 ## Fielders at full stretch
 
@@ -143,6 +152,8 @@ People load through one layer, `src/render/assets.ts`. Replace these files in `p
 
 - Halcyon Lights always bat and Umbral Reach always bowl.
 - All batters are right-handed and all bowlers bowl right-arm, so the picture and the text always agree.
+- A ball over head high (1.75 m at the batter) is a wide, however straight. A bouncer below that is fair.
+- A fourth run is offered whenever the third is less than a 50% risk. It is usually a big gamble.
 - Byes and leg byes appear in the first 45 overs but not in the chase. Wides are always one run, with no overthrows.
 - Beyond the rope the ball is solid against everything (`src/render/beyond.ts`): it hops over the rope, comes back off the boards, wall and sight screens, and lands among the seats.
 - A run with less than a 5% chance of a run-out is shown as Safe, and is safe.

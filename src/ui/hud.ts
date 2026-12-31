@@ -1,3 +1,4 @@
+import { moves } from './brief';
 import { trace } from './snick';
 import { LENGTH_NAMES, LINE_NAMES } from '../engine/bowling';
 import { MOODS } from '../engine/confidence';
@@ -17,18 +18,18 @@ export const surname = (id: string) => ALL_PLAYERS[id].name.split(' ').slice(-1)
 export const overs = (balls: number) => `${Math.floor(balls / 6)}.${balls % 6}`;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const S = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-export const ballClass = (r: BallRecord) => (r.wicket ? 'w' : r.extraType ? 'x' : r.batRuns === 6 ? 'six' : r.batRuns === 4 ? 'four' : '');
+export const ballClass = (r: BallRecord) => (r.wicket ? 'w' : r.extraType ? 'x' : r.hit?.kind === 'six' ? 'six' : r.hit?.kind === 'four' ? 'four' : '');
 
 /** Everything drawn over the 3D view during play. It only reads the match, never changes it. */
 export class Hud {
-  onShot: (s: ShotId) => void = () => {}; onLoft: () => void = () => {}; onBest: () => void = () => {}; onRun: (n: number) => void = () => {}; onSkip: () => void = () => {}; onPause: () => void = () => {}; onMute: () => void = () => {}; onReport: () => void = () => {}; onAgain: () => void = () => {}; onReview: (yes: boolean) => void = () => {};
+  onShot: (s: ShotId) => void = () => {}; onLoft: () => void = () => {}; onBest: () => void = () => {}; onBold = () => {}; onRun: (n: number) => void = () => {}; onSkip: () => void = () => {}; onPause: () => void = () => {}; onMute: () => void = () => {}; onReport: () => void = () => {}; onAgain: () => void = () => {}; onReview: (yes: boolean) => void = () => {};
   private field: FieldSetting | null = null; private dir: Direction | null = null; private cursor = 0; lofted = false; /** The player has used the Lofted switch for this ball. */ private loftSet = false;
 
   constructor(private root: HTMLElement) {
     root.innerHTML = `
       <div id="left"><div id="free" class="p free" hidden>Free hit</div><div id="card" class="p" hidden></div><div id="bowlcard" class="p"></div><div id="talk" class="p" hidden><div class="why"></div><div class="line" aria-live="polite"></div></div></div>
       <div id="radar" class="p"><svg viewBox="-80 -80 160 160" role="img" aria-label="Field map, seen from the bowler's end"></svg><div id="pip"><span>Running</span></div><div class="cap"><span class="mode"></span><span class="key">Gold: on the rope</span></div><div id="tools"><button class="p" data-act="report">Report <kbd>B</kbd></button><button class="p" data-act="mute">Sound <kbd>M</kbd></button><button class="p" data-act="pause">Pause <kbd>P</kbd></button></div></div>
-      <div id="shots" class="p"><div class="s-top"><button class="loft" aria-pressed="false"><kbd>Space</kbd><span>Lofted: off</span></button><button class="best" data-act="best"><kbd>Enter</kbd><span></span></button><div class="next"></div></div>
+      <div id="shots" class="p"><div class="s-top"><button class="loft" aria-pressed="false"><kbd>Space</kbd><span>Lofted: off</span></button><button class="best" data-act="best"><kbd>Enter</kbd><span></span></button><button class="best bold" data-act="bold" hidden><kbd>X</kbd><span></span></button><div class="next"></div></div>
         <div class="groups">${DIRS.map((d) => `<section class="group" data-dir="${d.dir}"><h3><kbd>${d.arrow}</kbd>${d.title}</h3><div class="set" style="--n:${SHOTS_BY_DIR(d.dir).length}">${SHOTS_BY_DIR(d.dir).map((s, i) => `<button class="shot" data-shot="${s}"><span class="k"><kbd>${SHOTS[s].key}</kbd><em>${d.arrow} ${i + 1}</em></span><strong>${SHOTS[s].name}</strong><small>${SHOTS[s].hint}</small></button>`).join('')}</div></section>`).join('')}</div></div>
       <div id="run" class="p"><p></p><div class="timer"><i></i></div><div class="opts"></div></div>
       <div id="review" class="p"><p></p><div class="opts"><button class="opt yes" data-act="review"><strong>Review<kbd>Y</kbd></strong><span></span></button><button class="opt" data-act="walk"><strong>Walk off<kbd>N</kbd></strong><span>Accept it</span></button></div></div>
@@ -39,7 +40,7 @@ export class Hud {
     root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur();
       if (b.dataset.shot) this.onShot(b.dataset.shot as ShotId); else if (b.classList.contains('loft')) this.onLoft(); else if (b.dataset.run) this.onRun(Number(b.dataset.run));
-      else if (b.dataset.act === 'best') this.onBest(); else if (b.dataset.act === 'skip') this.onSkip(); else if (b.dataset.act === 'pause') this.onPause(); else if (b.dataset.act === 'mute') this.onMute(); else if (b.dataset.act === 'report') this.onReport(); else if (b.dataset.act === 'again') this.onAgain(); else if (b.dataset.act === 'review' || b.dataset.act === 'walk') this.onReview(b.dataset.act === 'review');
+      else if (b.dataset.act === 'best') this.onBest(); else if (b.dataset.act === 'bold') this.onBold(); else if (b.dataset.act === 'skip') this.onSkip(); else if (b.dataset.act === 'pause') this.onPause(); else if (b.dataset.act === 'mute') this.onMute(); else if (b.dataset.act === 'report') this.onReport(); else if (b.dataset.act === 'again') this.onAgain(); else if (b.dataset.act === 'review' || b.dataset.act === 'walk') this.onReview(b.dataset.act === 'review');
     });
     new ResizeObserver(() => this.layout()).observe($('board')); new ResizeObserver(() => this.layout()).observe($('shots')); addEventListener('resize', () => this.layout());
     // The map shows the shot under the finger or pointer, and goes back to the advised one when it moves off. A finger keeps sending to the button it began on, so where it is now is looked up.
@@ -73,9 +74,14 @@ export class Hud {
 
   bowler(m: Match, note: string) {
     const b = m.bowler; $('bowlcard').hidden = false; $('free').hidden = !m.freeHit;
-    $('bowlcard').innerHTML = `<b>${b.name}</b><span>${b.bowl!.style}. ${S(m.oversLeft(b.id), 'over')} left.</span>${m.rules < 2 ? '' : `<div class="mood" data-n="${MOODS.indexOf(m.mood())}"><i></i><i></i><i></i><i></i><i></i>${m.mood()[0].toUpperCase()}${m.mood().slice(1)}</div>`}<div class="cap">${note}</div>`;
+    $('bowlcard').innerHTML = `<b>${b.name}</b><span>${b.bowl!.style}. ${S(m.oversLeft(b.id), 'over')} left.</span>${m.rules < 2 ? '' : `<div class="mood" data-n="${MOODS.indexOf(m.mood())}"><i></i><i></i><i></i><i></i><i></i>${m.mood()[0].toUpperCase()}${m.mood().slice(1)}</div>`}<div class="plan">${note}</div>`;
   }
-  setField(f: FieldSetting) { this.field = f; this.drawRadar(); $('radar').querySelector('.mode')!.textContent = { spread: 'Field spread', attack: 'Attacking field', squeeze: 'Saving the single', defend: 'Protecting the rope' }[f.mode]; }
+  /** Who has just moved, for the map. */
+  private moved: ReturnType<typeof moves> = [];
+  /** Puts up a field. `fresh` is set for the first ball, when there is nothing to have changed from. Returns whether anyone moved. */
+  setField(f: FieldSetting, fresh = false) { this.moved = moves(fresh ? null : this.field, f); this.field = f; this.drawRadar(); $('radar').querySelector('.mode')!.textContent = { spread: 'Field spread', attack: 'Attacking field', squeeze: 'Saving the single', defend: 'Protecting the rope' }[f.mode]; return this.moved.length > 0; }
+  /** The bowler is on the way: nothing more about the field. */
+  settled() { this.moved = []; this.drawRadar(); const e = $('bowlcard').querySelector('.plan'); if (e) e.textContent = ''; }
   private drawRadar(shots: ShotId[] = [], act = -1, ball?: { x: number; z: number }) {
     this.lastRadar = [shots, act, ball]; if (!this.field) return; const P = (x: number, z: number) => `${(-x).toFixed(1)},${(-z).toFixed(1)}`, C = CONFIG.fielding, svg = $('radar').querySelector('svg')!;
     const wedge = (a: number) => { const pts = [P(CONTACT.x, CONTACT.z)]; for (let d = -13; d <= 13; d += 3) { const v = dirOf(a + d), r = ropeDistance(a + d); pts.push(P(CONTACT.x + v.x * r, CONTACT.z + v.z * r)); } return `<polygon class="zone" points="${pts.join(' ')}"/>`; };
@@ -93,15 +99,15 @@ export class Hud {
       return '';
     }).join('');
     svg.innerHTML = `<circle r="${C.boundary + 4}" fill="#1d3a20"/><circle r="${C.boundary}" fill="#2f6a34" stroke="#f2ede0" stroke-width="1.2"/><circle r="${C.circle}" fill="#3a7a3f" stroke="#f2ede0" stroke-width=".7" stroke-dasharray="3 2.4"/>${shots.filter((s) => s !== 'leave').map((s) => wedge(SHOTS[s].angle)).join('')}<rect x="-1.8" y="-10.5" width="3.6" height="21" fill="#d6bf8b"/><circle cx="0" cy="-8.8" r="1.7" fill="#143f74" stroke="#fff" stroke-width=".7"/>${ball ? `<line x1="0" y1="-8.6" x2="${-ball.x}" y2="${-ball.z}" stroke="#fff" stroke-width="1.2"/><circle cx="${-ball.x}" cy="${-ball.z}" r="2.2" fill="#d5404f" stroke="#fff" stroke-width=".7"/>` : ''}`
-      + this.field.spots.map((s, i) => `<circle class="f ${s.deep ? 'deep' : ''} ${i === act ? 'act' : ''}" cx="${-s.x}" cy="${-s.z}" r="2.7"/>`).join('') + labels;
+      + this.field.spots.map((s, i) => { const m = this.moved.find((x) => x.i === i); return `<circle class="f ${s.deep ? 'deep' : ''} ${i === act ? 'act' : ''}${m ? ' mv' : ''}"${m ? ` style="--fx:${(s.x - m.x).toFixed(1)}px;--fy:${(s.z - m.z).toFixed(1)}px"` : ''} cx="${-s.x}" cy="${-s.z}" r="2.7"/>`; }).join('') + labels;
   }
   /** What the map marks when no shot is being pointed at. */
-  private rest() { this.zone(this.dir ? SHOTS_BY_DIR(this.dir) : this.best ? [this.best.shot] : []); }
+  private rest() { this.zone(this.dir ? SHOTS_BY_DIR(this.dir) : this.best ? [this.best.shot, ...(this.bold ? [this.bold.shot] : [])] : []); }
   zone(s: ShotId[]) { this.drawRadar(s); }
 
   delivery(d: Delivery, m: Match) {
     const c = $('card'); c.hidden = false; $('bowlcard').hidden = true; $('talk').hidden = true; c.style.setProperty('--c', d.wide ? '#ffd23c' : d.hitsStumps ? '#ff7a5c' : '#5cd0ff');
-    c.innerHTML = `<h2>${d.label}</h2><div class="sum num">${LINE_NAMES[d.line]}, ${LENGTH_NAMES[d.length].toLowerCase()}, ${Math.round(d.kph)} km/h</div><div class="note">${d.noBall ? 'No-ball! Swing freely. ' : ''}${d.wide ? 'Heading wide' : d.hitsStumps ? 'Hitting the stumps' : 'Missing the stumps'}</div>`;
+    c.innerHTML = `<h2>${d.label}</h2><div class="sum num">${LINE_NAMES[d.line]}, ${LENGTH_NAMES[d.length].toLowerCase()}, ${Math.round(d.kph)} km/h</div><div class="note">${d.noBall ? 'No-ball! Swing freely. ' : ''}${d.wide ? d.x > 0.92 || d.x < -0.3 ? 'Heading wide' : 'Over head high, a wide' : d.hitsStumps ? 'Hitting the stumps' : 'Missing the stumps'}</div>`;
   }
   clearDelivery() { $('card').hidden = true; }
 
@@ -119,20 +125,23 @@ export class Hud {
   }
   /** Marks the recommended shot. Lofted advice belongs to that shot alone: the Lofted switch is the player's. */
   best: { shot: ShotId; lofted: boolean } | null = null;
-  suggest(b: { shot: ShotId; lofted: boolean } | null) {
-    this.best = b; this.root.querySelectorAll<HTMLElement>('.shot').forEach((e) => { const on = e.dataset.shot === b?.shot; e.classList.toggle('rec', on); if (on) e.setAttribute('aria-description', 'Recommended'); else e.removeAttribute('aria-description'); });
+  /** Set when the ball offers a choice: then the recommended shot is the safe one, and this is the other. */
+  bold: { shot: ShotId; lofted: boolean } | null = null;
+  suggest(b: { shot: ShotId; lofted: boolean } | null, bold: { shot: ShotId; lofted: boolean } | null = null) {
+    this.best = b; this.bold = bold; ($('shots').querySelector('.bold') as HTMLElement).hidden = !bold; $('shots').classList.toggle('pair', !!bold); this.root.querySelectorAll<HTMLElement>('.shot').forEach((e) => { const on = e.dataset.shot === b?.shot, big = !on && e.dataset.shot === bold?.shot; e.classList.toggle('rec', on); e.classList.toggle('dare', big); if (on || big) e.setAttribute('aria-description', big ? 'Bold choice' : bold ? 'Safe choice' : 'Recommended'); else e.removeAttribute('aria-description'); });
     ($('shots').querySelector('.best') as HTMLButtonElement).disabled = !b;
-    this.showLoft(); if (b) this.zone([b.shot]);
+    this.showLoft(); if (b) this.rest();
   }
   get panelShare() { return $('shots').offsetHeight / innerHeight; }
   closeShots() { $('shots').classList.remove('on'); this.root.classList.remove('picking'); this.setDir(null); }
   timer(frac: number) { const t = $('run').querySelector<HTMLElement>('.timer')!; (t.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.max(0, frac)})`; t.className = `timer ${frac < 0.3 ? 'low' : frac < 0.6 ? 'mid' : ''}`; }
   setLoft(on: boolean, chosen = true) { this.lofted = on; this.loftSet = chosen; this.showLoft(); }
   /** Whether tapping this shot now sends it in the air. */
-  loftOf(s: ShotId): boolean { return !this.loftSet && this.best?.shot === s ? this.best.lofted : this.lofted; }
+  loftOf(s: ShotId): boolean { const a = this.best?.shot === s ? this.best : this.bold?.shot === s ? this.bold : null; return !this.loftSet && a ? a.lofted : this.lofted; }
   private showLoft() { const on = this.lofted, best = this.best; const b = $('shots').querySelector('.loft')!; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('span')!.textContent = `Lofted: ${on ? 'on' : 'off'}`; this.root.querySelectorAll<HTMLElement>('.shot').forEach((e) => { const l = SHOTS[e.dataset.shot as ShotId].loft; e.classList.toggle('up', l === 'always' || (l === 'toggle' && this.loftOf(e.dataset.shot as ShotId))); });
     // The advice says so when it differs from the switch the player has set.
-    $('shots').querySelector('.best span')!.textContent = best ? `Best: ${SHOTS[best.shot].name.toLowerCase()}${best.lofted ? ', lofted' : on && SHOTS[best.shot].loft === 'toggle' ? ', not lofted' : ''}` : 'Watch the ball';
+    const bold = this.bold, say = (b: { shot: ShotId; lofted: boolean }) => `${SHOTS[b.shot].name.toLowerCase()}${b.lofted ? ', lofted' : on && SHOTS[b.shot].loft === 'toggle' ? ', not lofted' : ''}`;
+    $('shots').querySelector('.best span')!.textContent = best ? `${bold ? 'Safe' : 'Best'}: ${say(best)}` : 'Watch the ball'; if (bold) $('shots').querySelector('.bold span')!.textContent = `Bold: ${say(bold)}`;
   }
 
   /** Arrow keys: pick a side; the same arrow again moves along the row. */
@@ -146,7 +155,7 @@ export class Hud {
     const h = m.chased!, f = this.field!.spots[h.fielder], p = ALL_PLAYERS[f.playerId], arm = p.field.arm > 0.82 ? 'strong arm' : p.field.arm < 0.68 ? 'weak arm' : 'decent arm';
     this.drawRadar([], h.fielder, h.at); $('run').classList.add('on'); this.root.classList.add('running');
     $('run').querySelector('p')!.innerHTML = `<b>${surname(p.id)}</b>${h.fielder < 2 ? `, the ${f.label.toLowerCase()}` : ` at ${f.label.toLowerCase()}`}, ${Math.round(Math.hypot(h.at.x, h.at.z))} m out, ${arm}${h.path.hang < 1.2 ? '' : m.freeHit || m.delivery.noBall ? '. In the air, but a catch does not count' : '. In the air'}`;
-    $('run').querySelector('.opts')!.innerHTML = [0, 1, 2, 3].map((n) => { const o = options[n - 1], ok = n === 0 || !!o, r = o ? Math.round(o.risk * 100) : 0, c = r < 12 ? 'var(--green)' : r < 40 ? 'var(--gold)' : '#ff7a85'; const face = n >= m.runsNeeded && n > 0 ? 'Wins the match' : `${surname(m.player(m.facesNext(n)).id)}<i> faces next</i>`; return `<button class="opt" data-run="${n}" ${ok ? '' : 'disabled'} style="--c:${n ? c : 'var(--dim)'}"><strong>${n === 0 ? 'Stay' : n === 1 ? '1 run' : `${n} runs`}<kbd>${n}</kbd></strong><span>${n === 0 ? 'No risk' : ok ? r < 1 ? 'Safe' : `${r}%<i> run-out</i> risk` : 'Not on'}</span><small>${ok ? face : ''}</small></button>`; }).join('');
+    $('run').querySelector('.opts')!.innerHTML = (options[3] ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((n) => { const o = options[n - 1], ok = n === 0 || !!o, r = o ? Math.round(o.risk * 100) : 0, c = r < 12 ? 'var(--green)' : r < 40 ? 'var(--gold)' : '#ff7a85'; const face = n >= m.runsNeeded && n > 0 ? 'Wins the match' : `${surname(m.player(m.facesNext(n)).id)}<i> faces next</i>`; return `<button class="opt" data-run="${n}" ${ok ? '' : 'disabled'} style="--c:${n ? c : 'var(--dim)'}"><strong>${n === 0 ? 'Stay' : n === 1 ? '1 run' : `${n} runs`}<kbd>${n}</kbd></strong><span>${n === 0 ? 'No risk' : ok ? r < 1 ? 'Safe' : `${r}%<i> run-out</i> risk` : 'Not on'}</span><small>${ok ? face : ''}</small></button>`; }).join('');
   }
   closeRun() { $('run').classList.remove('on'); this.root.classList.remove('running'); this.drawRadar(); }
 
@@ -164,7 +173,7 @@ export class Hud {
     const rows: [string, string, string][] = a.how === 'lbw' ? [['Bat', 'No edge', 'out'], ['Pitched', a.pitch === 'full' ? 'Did not pitch' : up(a.pitch), bad(a.pitch)], ['Hit the pad', up(a.impact), a.impact === 'outside off' ? 'not' : bad(a.impact)], ['Stumps', up(a.wickets), bad(a.wickets)]] : [['Bat', a.edge ? 'There is a spike' : 'Nothing there', a.edge ? 'out' : 'not']];
     // Once one of them saves the batter the rest do not matter.
     const stop = rows.findIndex((r) => r[2] === 'not'), all = stop < 0 ? rows : rows.slice(0, stop + 1), done = lines > all.length;
-    e.innerHTML = `${a.how === 'lbw' ? '' : `<svg viewBox="0 0 240 44" aria-hidden="true"><polyline points="${Array.from({ length: 81 }, (_, i) => `${i * 3},${(22 + Math.sin(i * 12.9898) * 1.6 + (a.edge && Math.abs(i - 42) < 6 ? (i % 2 ? 1 : -1) * (19 - Math.abs(i - 42) * 3) : 0)).toFixed(1)}`).join(' ')}"/></svg>`}${all.slice(0, lines).map(([k, v, c]) => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`).join('')}${done ? `<strong class="${a.out ? 'out' : 'not'}">${a.out ? 'Out' : 'Not out'}</strong>` : ''}`;
+    e.innerHTML = `${a.how === 'lbw' ? '' : `<svg viewBox="0 0 240 44" aria-hidden="true"><polyline points="${Array.from({ length: 81 }, (_, i) => `${i * 3},${(22 + Math.sin(i * 12.9898) * 1.6 + (lines && a.edge && Math.abs(i - 42) < 6 ? (i % 2 ? 1 : -1) * (19 - Math.abs(i - 42) * 3) : 0)).toFixed(1)}`).join(' ')}"/></svg>`}${all.slice(0, lines).map(([k, v, c]) => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`).join('')}${done ? `<strong class="${a.out ? 'out' : 'not'}">${a.out ? 'Out' : 'Not out'}</strong>` : ''}`;
     return all.length;
   }
   /** The sound of bat on ball, drawn as it happens and gone again within two seconds. */

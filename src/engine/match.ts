@@ -1,4 +1,4 @@
-import { bowl, legalBowlers } from './bowling';
+import { bowl, legalBowlers, overHead } from './bowling';
 import { chooseBowler, setField, type CaptainView } from './captain';
 import { confidenceOf, controlFrom, moodOf, type Mood } from './confidence';
 import { CONFIG } from './config';
@@ -13,8 +13,8 @@ import type { Appeal, BallRecord, HitResult, BatterInnings, BowlerFigures, Deliv
 /** What the batters are doing once the ball is in play. `out` is only revealed by the throw. */
 export interface RunPlan { n: number; /** The run on which the wicket falls, or 0. Never later than n. */ fall: number; option: RunAnalysis | null; out: boolean; back: { u: number; striker: Returning; nonStriker: Returning } | null; /** Seconds later than usual that they set off, having first stayed. */ late: number }
 
-/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. A saved match keeps the rules it began with. */
-export const RULES = 5;
+/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. A saved match keeps the rules it began with. */
+export const RULES = 6;
 
 export type Phase = 'ready' | 'select' | 'running' | 'review' | 'over';
 
@@ -114,6 +114,7 @@ export class Match {
     this.field = setField(view, this.rng);
     const last = recent.slice(-6), leg = last.length ? last.filter((r) => SHOTS[r.shot].angle < -40).length / last.length : 0;
     this.delivery = bowl(b.bowl!, { mode: this.field.mode, legBias: leg * D.fieldSmarts, striker: st, controlShift: D.bowlerControl + controlFrom(this.confidence()), freeHit: this.freeHit }, this.rng);
+    if (this.rules > 5 && overHead(this.delivery.height)) this.delivery.wide = true;
     this.phase = 'select';
     return { field: this.field, delivery: this.delivery, newOver };
   }
@@ -146,7 +147,7 @@ export class Match {
     if (this.decoy || (outcome.hit?.kind === 'fielded' && !outcome.out)) {
       const hit = this.chased!, f = ALL_PLAYERS[this.field.spots[hit.fielder].playerId];
       const extra = this.delivery.noBall ? 1 : 0;
-      this.options = runOptions(hit, this.player(this.striker), this.player(this.nonStriker), f, Math.max(0, this.runsNeeded - extra));
+      this.options = runOptions(hit, this.player(this.striker), this.player(this.nonStriker), f, Math.max(0, this.runsNeeded - extra), 0, this.rules > 5 ? 4 : 3);
       // With one ball left a suicidal run costs nothing, so then they are always asked.
       if (this.options.length && (this.options[0].risk < CONFIG.running.autoStayRisk || this.ballsLeft === 1)) { this.phase = 'running'; return null; }
     }
@@ -182,7 +183,7 @@ export class Match {
   /** Having stayed, what a single would be if they set off u seconds after contact. Null when it is not on. */
   private lateRuns(u: number): RunAnalysis[] | null {
     if (!this.plan || this.plan.n || this.plan.back || !this.options.length) return null;
-    const h = this.chased!, late = lateBy(u), o = runOptions(h, this.player(this.striker), this.player(this.nonStriker), ALL_PLAYERS[this.field.spots[h.fielder].playerId], this.options.length, late); return o[0].risk < CONFIG.running.autoStayRisk || this.ballsLeft === 1 ? o : null;
+    const h = this.chased!, late = lateBy(u), o = runOptions(h, this.player(this.striker), this.player(this.nonStriker), ALL_PLAYERS[this.field.spots[h.fielder].playerId], this.options.length, late, 4); return o[0].risk < CONFIG.running.autoStayRisk || this.ballsLeft === 1 ? o : null;
   }
   lateRisk(u: number): number | null { return this.lateRuns(u)?.[0].risk ?? null; }
   /** They stayed, then changed their minds and set off for one at u. The luck of the throw is drawn now. */
@@ -250,13 +251,13 @@ export class Match {
     if (attempt > 0) {
       const opt = plan ? plan.option! : this.options[attempt - 1], back = !!plan?.back, out = plan ? plan.out : this.rng.chance(opt.risk);
       throwEnd = opt.end;
-      if (back) explain = `${explain}. Sent back ${attempt === 1 ? 'from the single' : attempt === 2 ? 'from the second' : 'from the third'}`;
+      if (back) explain = `${explain}. Sent back ${attempt === 1 ? 'from the single' : attempt === 2 ? 'from the second' : attempt === 3 ? 'from the third' : 'from the fourth'}`;
       if (out) {
         batRuns = attempt - 1;
         const victim = opt.victim === 'striker' ? strikerIdx : nonIdx;
         const fielder = o.hit!.fielder;
         wicket = { how: 'run out', batter: victim, fielder, text: `run out (${ALL_PLAYERS[this.field.spots[fielder].playerId].name.split(' ')[1]})` };
-        explain = `${explain}${back ? ' and run out' : `. ${ALL_PLAYERS[this.batters[victim].playerId].name.split(' ')[1]} short of the ${opt.end === 'striker' ? "keeper's" : "bowler's"} end ${attempt === 1 ? 'going for a single' : attempt === 2 ? 'coming back for a second' : 'going for a third'}`}: it was a ${Math.round(opt.risk * 100)}% risk`;
+        explain = `${explain}${back ? ' and run out' : `. ${ALL_PLAYERS[this.batters[victim].playerId].name.split(' ')[1]} short of the ${opt.end === 'striker' ? "keeper's" : "bowler's"} end ${attempt === 1 ? 'going for a single' : attempt === 2 ? 'coming back for a second' : attempt === 3 ? 'going for a third' : 'going for a fourth'}`}: it was a ${Math.round(opt.risk * 100)}% risk`;
         newAtStriker = opt.end === 'striker';
       } else {
         batRuns = back ? attempt - 1 : attempt;

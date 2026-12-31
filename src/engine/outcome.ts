@@ -272,9 +272,9 @@ export interface RunAnalysis extends RunOption { end: 'striker' | 'bowler'; vict
 
 const fair = (risk: number) => (risk < CONFIG.running.safeBelow ? 0 : risk);
 
-export function runOptions(hit: HitResult, striker: Player, nonStriker: Player, fielder: Player, max = 3, /** Seconds after the usual call that they set off. */ late = 0): RunAnalysis[] {
+export function runOptions(hit: HitResult, striker: Player, nonStriker: Player, fielder: Player, max = 3, /** Seconds after the usual call that they set off. */ late = 0, /** The most they may run. */ most = 3): RunAnalysis[] {
   const R = CONFIG.running, out: RunAnalysis[] = [];
-  for (let n = 1; n <= Math.min(3, max); n++) {
+  for (let n = 1; n <= Math.min(most, max); n++) {
     out.push(worst(ends(hit).map((end) => {
       // On odd runs the striker is heading for the bowler's end.
       const victim = (end === 'bowler') === (n % 2 === 1) ? 'striker' as const : 'nonStriker' as const;
@@ -283,6 +283,8 @@ export function runOptions(hit: HitResult, striker: Player, nonStriker: Player, 
       return { runs: n, end, victim, time, throwTime: tt, risk: fair(sigmoid((time - tt - R.margin) / R.riskSpread) * 0.97) };
     })));
   }
+  // A fourth comes into it only when the third is there to be run.
+  if (out.length > 3 && out[2].risk >= R.fourthIfThird) out.pop();
   return out;
 }
 
