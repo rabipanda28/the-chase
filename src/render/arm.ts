@@ -54,12 +54,13 @@ export const blank = (): ArmPose => ({ elbow: V(), wrist: V(), upperQ: new THREE
 
 const TRY = blank(), CLIP = [25, 20, 15].map((x) => x * D);
 /** Starts from the planned grip and eases it to suit where the ball really was, without straying far from the plan. */
-export function settle(r: ArmRest, g: ArmGoal, plan: readonly number[], out: ArmPose): ArmPose {
+export function settle(r: ArmRest, g: ArmGoal, plan: readonly number[], out: ArmPose, /** How far the last frame strayed from its plan, and how far that may change in this one. Without it the best answer could hop from one side to the other and the elbow flip over between two frames. */ held?: { off: number[]; step: number }): ArmPose {
   const p = [plan[0], plan[1], plan[2]], pull = (q: number[]) => { let c = 0; for (let k = 0; k < 3; k++) { const o = Math.abs(q[k] - plan[k]) / CLIP[k]; c += o * o * 3 + Math.max(0, o - 1) ** 2 * 60; } return c; }, val = (q: number[]) => hold(r, g, q[0], q[1], q[2], TRY) + pull(q);
   // Steps down the slope of the cost: small and always the same, so neighbouring moments give neighbouring answers.
   let step = 0.25; for (let i = 0; i < 7; i++) {
     const c = val(p), d = [0, 0, 0]; let len = 0; for (let k = 0; k < 3; k++) { p[k] += 0.02; d[k] = (val(p) - c) / 0.02; p[k] -= 0.02; len += d[k] * d[k]; }
     if (len < 1e-6) break; len = Math.sqrt(len); const m = Math.min(step, len * 0.35) / len, q = p.map((x, k) => x - Math.max(-CLIP[k], Math.min(CLIP[k], d[k] * m))); if (val(q) < c) { for (let k = 0; k < 3; k++) p[k] = q[k]; } else step *= 0.4;
   }
+  if (held) for (let k = 0; k < 3; k++) { const o = p[k] - plan[k]; held.off[k] = isNaN(held.off[k]) ? o : held.off[k] + Math.max(-held.step, Math.min(held.step, o - held.off[k])); p[k] = plan[k] + held.off[k]; }
   hold(r, g, p[0], p[1], p[2], out); return out;
 }

@@ -97,7 +97,7 @@ export class Director {
   }
   /** The dismissed batter turns and goes. They cross with the next one on the way in. */
   walkOff(i: number) {
-    const a = this.batters[i]; if (!a?.group.visible) return; const { x, z } = a.group.position; this.speed = 1; a.contact = null; a.look = null;
+    const a = this.batters[i]; if (!a?.group.visible) return; const { x, z } = a.group.position; this.speed = 1; a.contact = null; a.look = null; a.watch = null;
     this.walkTo(a, x + 24, z * 0.5, Math.PI / 2, 15, () => { a.group.visible = false; }, false); this.star = a; this.setCam('leaving');
   }
 
@@ -112,7 +112,7 @@ export class Director {
     const m = this.match()!;
     this.placeBatters(m.striker, m.nonStriker, false);
     for (const s of field.spots) {
-      const a = this.fielders[s.playerId]; a.look = null; a.phase = Math.random() * 8;
+      const a = this.fielders[s.playerId]; a.look = null; a.watch = null; a.phase = Math.random() * 8;
       if (s.slot === 'bowler') { this.walkTo(a, 0.85, -this.runLength(bowlerId) - CREASE_Z - 1.5, 0, 2.2, () => a.clip('breathe')); continue; }
       const yaw = Math.atan2(-s.x, STUMPS_Z - s.z);
       this.walkTo(a, s.x, s.z, s.slot === 'keeper' ? Math.PI : yaw, 2.2, () => (s.slot === 'keeper' ? a.act(P.KEEPER_READY, 0.4) : a.clip(['idle1', 'look', 'breathe', 'idle2'][Math.floor(a.phase) % 4], 1, 0.4)));
@@ -126,7 +126,7 @@ export class Director {
     for (const [i, b] of Object.entries(this.batters)) if (Number(i) !== st && Number(i) !== ns && !this.walkers.has(b)) b.group.visible = false;
     const S = this.batter(st), N = this.batter(ns);
     for (const [a, x, z, yaw, act] of [[S, 0, CREASE_Z, Math.PI, P.GUARD], [N, -1.25, -CREASE_Z + 0.25, 0, null]] as const) {
-      const ready = () => (act ? a.act(act, 0.4) : a.clip('idle1', 1, 0.4)); a.contact = null; a.look = null;
+      const ready = () => (act ? a.act(act, 0.4) : a.clip('idle1', 1, 0.4)); a.contact = null; a.look = null; a.watch = null;
       if (!a.group.visible || snap) { a.group.visible = true; const walk = !snap; a.place(walk ? x + 5.5 : x, walk ? z * 0.62 : z, yaw); if (walk) this.walkTo(a, x, z, yaw, 2.4, ready); else ready(); }
       else this.walkTo(a, x, z, yaw, 1.8, ready);
     }
@@ -292,9 +292,9 @@ export class Director {
   /** Same script, same clock, different camera. The strike and the catch are slow, the flight between them is cut. */
   replay(watch = false): Promise<void> {
     const s = this.s!; this.finishWalks(); this.silent = true; this.again = { watch }; this.events = []; this.movers = [];
-    for (const f of s.field.spots) { const a = this.fielders[f.playerId]; if (f.slot === 'bowler') continue; a.look = null; a.place(f.x, f.z, f.slot === 'keeper' ? Math.PI : Math.atan2(-f.x, STUMPS_Z - f.z)); a.act(f.slot === 'keeper' ? P.KEEPER_READY : P.READY, 0); }
+    for (const f of s.field.spots) { const a = this.fielders[f.playerId]; if (f.slot === 'bowler') continue; a.look = null; a.watch = null; a.place(f.x, f.z, f.slot === 'keeper' ? Math.PI : Math.atan2(-f.x, STUMPS_Z - f.z)); a.act(f.slot === 'keeper' ? P.KEEPER_READY : P.READY, 0); }
     const b = this.fielders[s.bowler]; b.place(0.55, this.mark(b, s.delivery), 0); b.act(this.action(s.bowler), 0, P.RELEASE_T);
-    for (const [i, x, z, y] of [[s.striker, 0, CREASE_Z, Math.PI], [s.nonStriker, -1.25, -CREASE_Z + 0.25, 0]] as const) { const a = this.batter(i); a.group.visible = true; a.contact = null; a.look = null; a.place(x, z, y); a.act(i === s.striker ? P.TRIGGER : P.BACKUP, 0, 0.6); }
+    for (const [i, x, z, y] of [[s.striker, 0, CREASE_Z, Math.PI], [s.nonStriker, -1.25, -CREASE_Z + 0.25, 0]] as const) { const a = this.batter(i); a.group.visible = true; a.contact = null; a.look = null; a.watch = null; a.place(x, z, y); a.act(i === s.striker ? P.TRIGGER : P.BACKUP, 0, 0.6); }
     for (const [i, a] of Object.entries(this.batters)) if (Number(i) !== s.striker && Number(i) !== s.nonStriker) a.group.visible = false;
     this.stadium.wickets.striker.reset(); this.stadium.wickets.bowler.reset(); this.broken = null; this.umpires[0].act(P.UMP_READY, 0); this.squareLeg(); this.ball.visible = true; this.star = null;
     this.t = 0; this.build(s); this.ball.position.copy(this.flight!.from); if (s.run) this.buildRunning(s, this.tc + CONFIG.presentation.runPromptAt);
@@ -336,6 +336,8 @@ export class Director {
     const anim = stroke === 'leave' ? { act: P.LEAVE, z: 0.3 } : s.punch ? { ...P.SHOT_ANIMS[stroke], act: { ...P.SHOT_ANIMS[stroke].act, checked: P.CONTACT_T } } : P.SHOT_ANIMS[stroke];
     let depth = anim.z;
     if (f.pitch && d.kind === 'pace' && d.length === 'yorker') depth = Math.min(depth, 0.35);
+    // Further down the pitch to a fuller ball: 1 for one pitched right up, 0 for a good length that no stride will get to.
+    const full = f.pitch ? THREE.MathUtils.clamp((6.6 - d.pitchM) / 3.6, 0, 1) : 0.5; if (anim.act.stride && depth === anim.z) depth += -0.08 + 0.26 * full;
     const tc = (this.tc = f.timeAt(depth)); const cp = f.at(tc, this.contactPos), touches = (!!s.hit && !s.hit.off) || s.contact === 'edge';
     // Miss: the bat goes close to the ball but not to it.
     const target = cp.clone(); if (!touches && s.contact === 'miss') target.add(new THREE.Vector3(d.x > 0.2 ? -0.16 : 0.13, cp.y > 0.5 ? -0.15 : 0.16, 0));
@@ -343,7 +345,7 @@ export class Director {
     if (!touches && stroke !== 'leave') { const b = anim.act.keys.find((k) => k.t === P.CONTACT_T)?.p.bat; if (b) { const high = b[1] + (BAT_SWEET * b[4]) / Math.hypot(b[3], b[4], b[5]); target.y = THREE.MathUtils.clamp(target.y, high - 0.3, high + 0.3); } }
     // The pull towards the ball belongs to the stroke alone. Set any earlier it drags the waiting batter down the pitch.
     const stand = { x: st.group.position.x, z: st.group.position.z };
-    const begin = Math.max(0, tc - P.CONTACT_T); st.contact = null; this.ev(begin, () => { st.contact = stroke === 'leave' ? null : { at: target, t: P.CONTACT_T, width: 0.075, stand }; st.act(anim.act, 0.16, P.CONTACT_T - tc + this.t - this.lastDt); }); // On the ball's clock, not the frame's: a frame late and the bat has gone past.
+    const begin = Math.max(0, tc - P.CONTACT_T); st.contact = null; this.ev(begin, () => { st.contact = stroke === 'leave' ? null : { at: target, t: P.CONTACT_T, width: 0.075, stand, full }; st.act(anim.act, 0.16, P.CONTACT_T - tc + this.t - this.lastDt); }); // On the ball's clock, not the frame's: a frame late and the bat has gone past.
     // A cut needs the arms free. With the ball close to the body the batter steps away to leg to make the room, rather than playing it from behind the hip.
     if (s.shot === 'squareCut' || s.shot === 'lateCut') {
       const b = anim.act.keys.find((k) => k.t === P.CONTACT_T)!.p.bat!, reach = -(b[0] + (BAT_SWEET * b[3]) / Math.hypot(b[3], b[4], b[5])) * st.scale, x0 = st.group.position.x, by = THREE.MathUtils.clamp(cp.x - x0 - reach, -0.45, 0);
@@ -355,6 +357,8 @@ export class Director {
       if (room && x > room[0] && x < room[1]) { const off = x - room[0], leg = x - room[1], by = (off < -leg ? off : leg) * st.scale; stand.x += by; this.movers.push((t) => { if (t >= begin && t <= tc + 0.05) st.place(x0 + by * ease((t - begin) / (tc - begin - 0.06)), st.group.position.z); }); }
     }
     st.look = null;
+    // Eyes on the ball out of the hand, down to where it meets the bat, and a moment longer: the head lifts after the shot, not before it.
+    if (stroke !== 'ramp') { const eye = this.ball.position.clone(); this.ev(0.02, () => { st.watch = eye; }); this.movers.push((t) => { eye.copy(f.at(Math.min(tc, t + 0.06), tmp)); /* A little ahead of it, as eyes are. */ if (t > tc + 0.2 && st.watch === eye) st.watch = null; }); }
     this.ev(0.02, () => { bowler.look = null; });
     if (f.pitch) this.ev(f.tBounce, () => this.sfx('bounce'));
     // Bowler follows through and jogs to a halt.
@@ -487,7 +491,7 @@ export class Director {
       };
       let moving = false, X0 = sx, Z0 = sz, yaw0 = 0, way = dir, gone = dd, cx = 0, cz = 0, tb = 0; if (h.fielder === 0) this.bowlerGo = t0; const pass = new Map<Actor, number>(), aside = V();
       this.movers.push((t) => {
-        if (t < t0 || t > tc + actT) { if (full && moving && t < tc + actT + 0.45) { const T = t1 - t0, on = brake(gone / (T - Math.min(0.5, T * 0.25) / 2), t - tc - actT, 0.36); taker.place(tx + Math.sin(dir) * on, tz + Math.cos(dir) * on, dir); } else if (!full && t > tc + actT && t < tc + actT + 0.1) taker.place(tx, tz, dir); return; }
+        if (t < t0 || t > tc + actT) { if (full && moving && t < tc + actT + 0.45) { const T = t1 - t0, on = brake(gone / (T - Math.min(0.5, T * 0.25) / 2), t - tc - actT, 0.36); taker.place(tx + Math.sin(dir) * on, tz + Math.cos(dir) * on, full === 'slide' ? taker.group.rotation.y : dir); } else if (!full && t > tc + actT && t < tc + actT + 0.1) taker.place(tx, tz, dir); return; }
         if (!moving) {
           // From wherever the body really is: a bowler may still be in the follow-through.
           moving = true; tb = t - this.lastDt; if (h.fielder === 0) { if ('act' in taker.playing && !this.offEarly) this.stepOut(taker); this.offEarly = true; X0 = taker.group.position.x; Z0 = taker.group.position.z; ({ vx: cx, vz: cz } = this.velocity(taker)); }
@@ -514,7 +518,7 @@ export class Director {
       });
       if (full) {
         this.ev(tc + actT, () => { const gap = this.hands(taker, H1, H2).distanceTo(tmp.set(g.x, Math.max(0.036, g.y), g.z)); if (gap > 0.6) this.faults.push(`${full} ended ${gap.toFixed(2)} m from the ball`); });
-        this.ev(tc + actT + (h.kind === 'caught' ? 0.6 : 0.27), () => { taker.look = null; taker.act(P.GET_UP, 0.2); });
+        this.ev(tc + actT + (h.kind === 'caught' ? 0.6 : full === 'slide' ? 0.34 : 0.27), () => { taker.look = null; taker.act(P.GET_UP, 0.2); });
       }
       if (h.kind === 'fielded' && !keeper) this.comeUp(this.fielders[s.field.spots[1].playerId], tc + 0.15);
       if (h.dropped) { this.ev(tc + dropU, () => this.sfx('drop')); this.ev(tc + stopU - 0.25, () => taker.act(P.PICKUP, 0.2)); }
@@ -529,7 +533,7 @@ export class Director {
       // So near that they throw themselves at it, and it runs past their hands to the rope.
       if (late) { const a = this.fielders[late.p.playerId], { p, x, z, dir } = late, T0 = tc + CONFIG.fielding.reaction, T1 = tc + late.at, dd = Math.hypot(x - p.x, z - p.z), v = dd / (T1 - T0 - Math.min(0.5, (T1 - T0) * 0.25) / 2); let y0 = NaN;
         this.movers.push((t) => { if (t < T0 || t > T1 + 0.5) return; if (isNaN(y0)) { y0 = a.group.rotation.y; this.locomote(a, v, 0.15); } const q = travel(t - T0, T1 - T0, 1) * dd + brake(v, t - T1, 0.4); a.place(p.x + Math.sin(dir) * q, p.z + Math.cos(dir) * q, y0 + angle(dir - y0) * ease((t - T0) / 0.3)); });
-        this.ev(T1 - P.STRETCH.take, () => { a.look = null; a.act(P.DIVE_STOP(), 0.12); }); this.ev(T1 + 1.0, () => a.act(P.GET_UP, 0.25)); this.ev(T1 + 1.7, () => a.clip('idle2', 1, 0.4)); }
+        this.ev(T1 - P.STRETCH.take, () => { a.look = null; a.watch = null; a.act(P.DIVE_STOP(), 0.12); }); this.ev(T1 + 1.0, () => a.act(P.GET_UP, 0.25)); this.ev(T1 + 1.7, () => a.clip('idle2', 1, 0.4)); }
       const T = tc + h.t; this.ev(T, () => { this.sfx(h.kind === 'six' ? 'six' : 'four'); this.umpires[0].act(h.kind === 'six' ? P.UMP_SIX : P.UMP_FOUR, 0.3); });
       const settled = tc + u0 + over!.restAt; this.endAt = THREE.MathUtils.clamp(settled + 0.5, T + (h.kind === 'six' ? 1.9 : 1.7), T + (h.kind === 'six' ? 3.2 : 2.3));
     }
@@ -644,7 +648,7 @@ export class Director {
           if (b && t >= tc + b.u) {
             // Called back: brake, turn, and run for the crease this run started from.
             const me = isS ? b.striker : b.nonStriker, side = home * ((run.n - 1) % 2 ? -1 : 1), t1 = tc + b.u, wait = me.turning ? CONFIG.running.returnTurn : 0, u = t - t1;
-            if (!back) { back = { x: xx, z: a.group.position.z * side, v: this.velocity(a).vz * side, d: goal(side) * side - a.group.position.z * side < 0.3 ? 0 : me.dist, end: t1 + wait + me.dist / speed }; leg = 80; down = 0; end = null; late = 0; a.look = null; if (back.d) a.clip('run', 0.9, 0.14); else if (CREASE_Z - back.z > 0.1) a.act(P.SLIDE_BAT, 0.12); else a.clip(CREASE_Z + 0.3 - back.z > 0.2 ? 'walk' : 'idle1', 1, 0.2); }
+            if (!back) { back = { x: xx, z: a.group.position.z * side, v: this.velocity(a).vz * side, d: goal(side) * side - a.group.position.z * side < 0.3 ? 0 : me.dist, end: t1 + wait + me.dist / speed }; leg = 80; down = 0; end = null; late = 0; a.look = null; a.watch = null; if (back.d) a.clip('run', 0.9, 0.14); else if (CREASE_Z - back.z > 0.1) a.act(P.SLIDE_BAT, 0.12); else a.clip(CREASE_Z + 0.3 - back.z > 0.2 ? 'walk' : 'idle1', 1, 0.2); }
             const c = back;
             if (!c.d) {
               // Barely out of the ground: a step or two back in, with the bat grounded over the line first.
@@ -660,7 +664,7 @@ export class Director {
             runOn(t, side, c.x); return;
           }
           if (t < t0) return; const r = run, { k } = this.legOf(t, i, isS, r.to, t0), from = k === 1 ? t0 : arr(k - 1) + CONFIG.running.turnTime * 0.5, to = arr(k), dir = (k % 2 ? -1 : 1) * home;
-          if (k !== leg && leg < 80) { leg = k; down = 0; a.look = null; this.locomote(a, Math.min(7.4, 17.7 / (to - from)), k === 1 ? 0.3 : 0.16); } // Out of a stroke that has taken the body well back, a quick change would throw them forward.
+          if (k !== leg && leg < 80) { leg = k; down = 0; a.look = null; a.watch = null; this.locomote(a, Math.min(7.4, 17.7 / (to - from)), k === 1 ? 0.3 : 0.16); } // Out of a stroke that has taken the body well back, a quick change would throw them forward.
           reach(t, to, k === r.to);
           // Off from the crease, or from wherever they pulled up after the last run. The two overlap, so they never stand frozen at the turn.
           const e0 = end && end.k < k ? end : null, zA = e0 ? e0.z + e0.dir * brake(e0.v, 9, PULL_UP) : z0, run1 = down === 2 ? P.REACH.dive : P.REACH.run, zB = dir * (CREASE_Z + 0.15 - run1);
@@ -710,7 +714,7 @@ export class Director {
     if (!self) {
       this.ev(Math.max(now, tc + 0.6), () => { const rx = end === 'striker' ? 0.35 : 0.42, rz = stumpsZ + hz * near * 0.85, x0 = receiver.group.position.x, z0 = receiver.group.position.z, y0 = receiver.group.rotation.y, t0 = this.t - this.lastDt, far = Math.hypot(rx - x0, rz - z0), t1 = Math.max(t0 + 0.4, Math.min(arrive - (swept ? P.STUMP_T.hit : 0.35), t0 + 0.35 + far / 5.4)), { vx, vz } = this.velocity(receiver), step1 = arrive - 0.15, step0 = Math.max(relT + 0.12, step1 - 0.8); this.receiver = receiver; if (off) this.ev(Math.max(step0, t1), () => this.locomote(receiver, Math.abs(off) / (step1 - step0))); if (far > 0.3) this.locomote(receiver, Math.min(6.5, far / (t1 - t0))); this.movers.push((t) => { const q = travel(t - t0, t1 - t0, 0), on = brake(1, t - t0, 0.3), run = far > 0.6 ? Math.atan2(rx - x0, rz - z0) : y0, to = swept ? (hz * near > 0 ? Math.PI : 0) : Math.atan2(h.at.x - rx, h.at.z - rz); const y = y0 + angle(run - y0) * ease((t - t0) / turnFor(run - y0)); receiver.place(x0 + vx * on + (rx - x0 - vx * 0.15) * q + (off ? off * ease((t - step0) / (step1 - step0)) : 0), z0 + vz * on + (rz - z0 - vz * 0.15) * q, y + angle(to - y) * ease((t - t1 + 0.35) / Math.max(0.4, turnFor(to - y)))); }); if (swept) this.ev(arrive - P.STUMP_T.hit, () => { const k = receiver.scale, g = receiver.group.position, side = hz * near > 0 ? -1 : 1; receiver.look = this.ball.position; receiver.act(P.KEEPER_STUMP(((to.x - g.x) * side) / k, takeY / k, (-g.x * side) / k, Math.abs(g.z - stumpsZ) / k), 0.12); });
         else this.ev(arrive - 0.35, () => { receiver.look = this.ball.position; receiver.act(loose ? P.catchAt(takeY / receiver.scale) : P.CATCH_LOW, 0.2, 0.05); }); });
-      this.turn(taker, 0, stumpsZ, Math.max(gT + (this.stretch ? 0.32 : 0.1), armT - 0.22)); this.ev(armT, () => { taker.look = null; taker.act(P.THROW, 0.12); this.sfx('throw', 0.4); }); this.ev(armT + P.THROW.dur, () => { if (!('clip' in taker.playing)) { taker.look = this.ball.position; taker.clip('idle1', 1, 0.45); } });
+      if (this.stretch === 'slide') this.turn(taker, 0, stumpsZ, gT + 0.06, THREE.MathUtils.clamp(armT - gT, 0.45, 0.75)); /* Round on the slide and up facing the throw, not a spin on one knee. */ else this.turn(taker, 0, stumpsZ, Math.max(gT + (this.stretch ? 0.32 : 0.1), armT - 0.22)); this.ev(armT, () => { taker.look = null; taker.act(P.THROW, 0.12); this.sfx('throw', 0.4); }); this.ev(armT + P.THROW.dur, () => { if (!('clip' in taker.playing)) { taker.look = this.ball.position; taker.clip('idle1', 1, 0.45); } });
     } else { this.turn(taker, 0, stumpsZ, gT + 0.15); this.ev(gT + 0.4, () => { if (out || miss) taker.act(P.THROW, 0.12); else taker.clip('idle1', 1, 0.3); }); }
     // Too late to run anyone out alone, with nobody behind the stumps to throw to: they keep hold of it.
     if (miss === 'wide') {
@@ -779,8 +783,8 @@ export class Director {
     if (!s.out) { this.endAt = t + (s.how ? 1.5 : 0.95); if (s.delivery.wide && !s.hit) this.ev(t + 0.2, () => this.umpires[0].act(P.UMP_WIDE, 0.3)); else if (s.delivery.noBall) this.ev(t + 0.2, () => this.umpires[0].act(P.UMP_NOBALL, 0.3)); return; }
     const bowler = this.fielders[s.bowler], keeper = this.fielders[s.field.spots[1].playerId], ro = s.how === 'run out', star = this.star ?? (s.how === 'caught behind' || s.how === 'stumped' ? keeper : bowler);
     this.ev(t + 0.1, () => this.sfx('wicket')); this.ev(t + 0.5, () => { if (s.how !== 'bowled') this.umpires[0].act(P.UMP_OUT, 0.35); });
-    for (const f of s.field.spots) { const a = this.fielders[f.playerId]; this.ev(a === bowler && s.how === 'bowled' ? Math.max(t + 0.35, 1.35 - P.RELEASE_T + 0.8) : a === star && !ro && this.stretch === 'dive' ? t + 1.15 : t + 0.35 + a.phase * 0.03, () => { a.look = null; if (a === star || a === bowler) a.act(a === star && !ro ? P.APPEAL_BALL() : P.APPEAL, 0.25); else a.clip(['cheer1', 'cheer2', 'cheer3', 'clap'][Math.floor(a.phase) % 4], 1, 0.3); }); }
-    const v = s.run?.wicket ?? s.striker; this.ev(t + 1.0, () => { const b = this.batter(v); b.contact = null; b.look = null; b.clip('sad', 1, 0.5); });
+    for (const f of s.field.spots) { const a = this.fielders[f.playerId]; this.ev(a === bowler && s.how === 'bowled' ? Math.max(t + 0.35, 1.35 - P.RELEASE_T + 0.8) : a === star && !ro && this.stretch === 'dive' ? t + 1.15 : t + 0.35 + a.phase * 0.03, () => { a.look = null; a.watch = null; if (a === star || a === bowler) a.act(a === star && !ro ? P.APPEAL_BALL() : P.APPEAL, 0.25); else a.clip(['cheer1', 'cheer2', 'cheer3', 'clap'][Math.floor(a.phase) % 4], 1, 0.3); }); }
+    const v = s.run?.wicket ?? s.striker; this.ev(t + 1.0, () => { const b = this.batter(v); b.contact = null; b.look = null; b.watch = null; b.clip('sad', 1, 0.5); });
     if (s.wait) this.promptAt = t + 1.6;
     this.star = ro ? null : star; if (!ro) this.ev(t + (s.wait ? 1.9 : 1.05), () => { if (this.cam !== 'replay' && this.cam !== 'catch') this.setCam('celebrate'); }); this.endAt = t + (s.wait ? 3.9 : 3.4);
   }
@@ -918,7 +922,7 @@ export class Director {
   finale(result: 'win' | 'loss' | 'tie') {
     const won = result === 'win', tie = result === 'tie', s = this.s, taker = result === 'loss' && s?.out ? this.star : null; this.stop(); this.finishWalks(); this.speed = 1; this.ball.visible = false; this.stadium.setExcitement(won ? 1 : 0.4);
     const F = Object.values(this.fielders), B = Object.values(this.batters).filter((b) => b.group.visible), m = this.match()!, bowler = this.fielders[s?.bowler ?? m.bowlerId] ?? F[0], away = (a: Actor) => Math.hypot(a.group.position.x, a.group.position.z);
-    for (const a of [...F, ...B]) { a.contact = null; a.look = null; } this.stageZ = won || tie ? 0 : -3;
+    for (const a of [...F, ...B]) { a.contact = null; a.look = null; a.watch = null; } this.stageZ = won || tie ? 0 : -3;
     /** In from a few steps away to a place in the picture, then the reaction. */
     const come = (a: Actor, x: number, z: number, fx: number, fz: number, yaw: number, react: string | Action, secs = 1.1) => { a.place(fx, fz, Math.atan2(x - fx, z - fz)); this.walkTo(a, x, z, yaw, secs, () => (typeof react === 'string' ? a.clip(react, 1, 0.3) : a.act(react, 0.2)), false); };
     const cast: Actor[] = [];

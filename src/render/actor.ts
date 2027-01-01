@@ -103,11 +103,13 @@ export class Actor {
   private fade = 0; private fadeT = 1;
   private pose: Pose = clonePose(); private arms = { L: [0, 0, 0], R: [0, 0, 0] };
   /** World position the bat should meet, with the action time of contact. */
-  contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number } } | null = null;
+  contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number }; /** How near the ball has pitched: 1 for one a stride gets right to, 0 for one it never will. */ full?: number } | null = null;
   /** Worked out once for each ball. */
-  private across = { of: null as Actor['contact'], by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, reach: 0, line: 0, hands: undefined as Action['hands'] };
+  private across = { of: null as Actor['contact'], by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, reach: 0, line: 0, gone: 0, foot: null as { x: number; z: number } | null, hands: undefined as Action['hands'] };
   /** Keep the head turned to a world point. */
   look: THREE.Vector3 | null = null;
+  /** A batter's eyes, on the ball all the way from the hand on to the bat and for a moment where it was hit. */
+  watch: THREE.Vector3 | null = null; private gaze = new THREE.Quaternion(); private keen = 0;
   phase = Math.random() * 10;
   userX?: number; userZ?: number;
 
@@ -169,15 +171,15 @@ export class Actor {
     this.from.copy(this.cur); this.src = s; this.rate = 1; this.srcT = at; this.fade = fade; this.fadeT = 0;
   }
   clip(name: string, speed = 1, fade = 0.25, loop = true) { this.play({ clip: name, speed, loop }, fade, loop && !name.startsWith('cheer') ? this.phase : 0); }
-  act(action: Action, fade = 0.18, at = 0) { this.play({ act: action }, fade, at); }
+  act(action: Action, fade = 0.18, at = 0) { this.rig.strays.L.fill(NaN); this.rig.strays.R.fill(NaN); this.play({ act: action }, fade, at); }
   get playing() { return this.src; }
   get actTime() { return this.srcT; }
 
   update(dt: number) {
     this.time += dt; this.srcT += dt * ('clip' in this.src ? this.src.speed : this.rate); this.fadeT += dt;
-    this.evaluate(this.next);
+    this.rig.step = dt * 2.4; this.evaluate(this.next);
     if (this.fadeT < this.fade) { const s = this.fadeT / this.fade; Rig.mix(this.from, this.next, s * s * (3 - 2 * s), this.cur); } else this.cur.copy(this.next);
-    if (this.look) this.turnHead();
+    if (this.look) { this.turnHead(); this.keen = 0; } else this.eyes(dt);
     this.plant(dt);
     this.rig.apply(this.cur); this.flaps();
     if (this.bat) { this.bat.position.copy(this.cur.bat); this.bat.quaternion.copy(this.cur.batQ); }
@@ -190,7 +192,7 @@ export class Actor {
    * the player takes a step, one foot at a time, rather than sliding.
    */
   private plant(dt: number) {
-    const body = this.group.localToWorld(P1.copy(this.cur.hip)), vx = (body.x - this.body.x) / dt, vz = (body.z - this.body.z) / dt, v = Math.hypot(vx, vz), s = this.src, prone = 'act' in s && s.act.prone;
+    const body = this.group.localToWorld(P1.copy(this.cur.hip)), vx = (body.x - this.body.x) / dt, vz = (body.z - this.body.z) / dt, v = Math.hypot(vx, vz), s = this.src, prone = 'act' in s && s.act.prone, /** Getting into place for the ball: a foot carried back or across with the body is stepping, not standing. */ into = 'act' in s && !!s.act.usesBat && !!this.contact && this.srcT < this.contact.t - 0.05;
     if (dt <= 0 || !(v < 14) || prone) {
       const still = dt <= 0 && body.distanceToSquared(this.body) < 0.01; this.body.copy(body);
       for (const f of this.feet) { if (!still) { f.on = false; f.off.set(0, 0, 0); f.step = 1; f.lift = 0; } this.jointWorld(`${f.s} Toe0`, f.was); if (still) this.shift(f.s, f.off, f.lift); }
@@ -201,7 +203,7 @@ export class Actor {
     for (const f of this.feet) {
       const toe = this.jointWorld(`${f.s} Toe0`, P2), mx = toe.x - f.was.x, mz = toe.z - f.was.z, low = toe.y < (f.on ? 0.045 : 0.03) * this.scale, other = f === l ? r : l;
       // A foot swinging through close to the ground is moving faster than the body. One that is down is not.
-      const u = v > 0.2 ? (mx * vx + mz * vz) / dt / v - v : Math.hypot(mx, mz) / dt, down = low && (u < (f.on ? 1.2 : 0.5) || (fading && stand)); f.was.copy(toe);
+      const u = v > 0.2 && !into ? (mx * vx + mz * vz) / dt / v - v : Math.hypot(mx, mz) / dt, down = low && (u < (f.on ? 1.2 : 0.5) || (fading && stand)); f.was.copy(toe);
       if (f.step < 1) {
         // Part of a step: up, and down again a little ahead of the body.
         f.step = Math.min(1, f.step + dt / STEP); const e = f.step * f.step * (3 - 2 * f.step), lead = 'act' in s ? 0 : Math.min(0.24, v * 0.11) / Math.max(v, 0.01);
@@ -212,7 +214,7 @@ export class Actor {
         f.off.clampLength(0, 0.55);
       } else {
         // Changing stance, or stepping into a stroke: the foot is picked up to move, not pushed along the turf.
-        const up = low && (v < 2.5 || fading) ? Math.min(0.055, 0.015 + u * 0.04) : 0; f.on = false; f.off.multiplyScalar(Math.exp(-dt * 11)); f.lift += (up - f.lift) * (1 - Math.exp(-dt * (up > f.lift ? 25 : 11)));
+        const up = low && (v < 2.5 || fading || into) ? (into ? Math.min(0.09, 0.03 + u * 0.05) : Math.min(0.055, 0.015 + u * 0.04)) : 0; f.on = false; f.off.multiplyScalar(Math.exp(-dt * 11)); f.lift += (up - f.lift) * (1 - Math.exp(-dt * (up > f.lift ? (into ? 45 : 25) : into ? 18 : 11)));
       }
       // Never through the turf, whatever two half-mixed poses add up to.
       const got = this.shift(f.s, f.off, Math.max(f.lift, -toe.y));
@@ -247,12 +249,17 @@ export class Actor {
     let w = 0, move = 0;
     if (this.contact && s.act.usesBat) {
       // The bat meets the ball in an instant, but the body gets across to it in good time and comes back slowly.
-      const u = this.srcT - this.contact.t; w = Math.exp(-((u / this.contact.width) ** 2)); move = THREE.MathUtils.smoothstep(u, -0.34, -0.03) * (1 - THREE.MathUtils.smoothstep(u, 0.08, 0.5)); T4.copy(this.contact.at); this.group.worldToLocal(T4);
-      this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7)); this.across.slide = this.across.tread * (s.act.kneel ? 1 : s.act.drag ?? 0);
+      const u = this.srcT - this.contact.t; w = Math.exp(-((u / this.contact.width) ** 2)); move = THREE.MathUtils.smoothstep(u, -0.4, -0.1) * (1 - THREE.MathUtils.smoothstep(u, 0.08, 0.5)); T4.copy(this.contact.at); this.group.worldToLocal(T4);
+      this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7)); this.across.gone = THREE.MathUtils.smoothstep(u, -0.42, -0.1); this.across.slide = this.across.tread * (s.act.kneel ? 1 : s.act.drag ?? 0);
     }
     if (move && this.across.of !== this.contact) {
       const at = clonePose(), c = this.contact!; sampleAction(s.act, c.t, at); this.across.of = this.contact; this.across.hands = s.act.hands;
-      const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.line = T5.y < 0.6 ? T5.x : 9; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.reach = s.act.stride ? THREE.MathUtils.clamp(at.hip[2] + this.across.by.z + 0.34 - at.lf[2], 0, 0.42) : 0;
+      const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.line = T5.y < 0.6 ? T5.x : 9; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.foot = null;
+      if (s.act.stride && T5.y < 0.75 && T5.x < 0.24) {
+        // To the pitch of the ball: the foot lands beside its line, just inside it so the bat has room to come through, and short of the ball if it has not pitched near enough to get to.
+        const yaw = (at.lf[3] * Math.PI) / 180, x = T5.x + 0.19 - 0.134 * Math.sin(yaw), z = T5.z - 0.1 - 0.1 * (1 - (c.full ?? 0.5)); this.across.foot = { x: THREE.MathUtils.clamp(x - at.lf[0], -0.62, 0.24), z: THREE.MathUtils.clamp(z - at.lf[2], -0.25, 0.4) };
+      }
+      this.across.reach = s.act.stride ? THREE.MathUtils.clamp(at.hip[2] + this.across.by.z + 0.34 - at.lf[2], 0, 0.42) : 0;
     }
     if (move && this.across.of === this.contact) this.bend(p, this.across.fold * move);
     if (s.act.usesBat) { sampleArms(s.act, at, 'L', this.arms.L); sampleArms(s.act, at, 'R', this.arms.R); }
@@ -263,6 +270,19 @@ export class Actor {
 
   private bend(p: Pose, by: number) { if (by) { p.ch[1] += by; p.hr[1] += by * 0.35; } }
 
+  /** The head comes round to the ball smoothly and then stays with it, as far as a neck will go, whatever the body under it is doing. */
+  private eyes(dt: number) {
+    this.keen = THREE.MathUtils.clamp(this.keen + (this.watch ? dt / 0.22 : -dt / 0.3), 0, 1); if (!this.keen) return;
+    const i = this.rig.i('Head') * 4, cq = Q1.fromArray(this.cur.q, this.rig.i('Spine2') * 4);
+    if (this.watch) {
+      const h = this.rig.joint(this.cur, 'Head', T1); T2.copy(this.watch); this.group.worldToLocal(T2).sub(h); T2.z = Math.max(T2.z, 0.3); const far = Math.hypot(T2.x, T2.z); // One right under the nose is looked down at, not turned round after.
+      // Within half a turn of the chest and not so far down that the chin is through the collar. The eyes do the rest.
+      const f = T3.set(0, 0, 1).applyQuaternion(cq), cy = Math.atan2(f.x, f.z), down = Math.asin(THREE.MathUtils.clamp(-f.y, -1, 1)); let yaw = Math.atan2(T2.x, T2.z) - cy; yaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -1.35, 1.35) + cy;
+      Q2.setFromEuler(E.set(THREE.MathUtils.clamp(Math.atan2(-T2.y, far) - 0.1, -0.3, Math.min(0.95, down + 0.7)), yaw, 0, 'YXZ'));
+      if (this.keen - dt / 0.22 <= 0) this.gaze.copy(Q2); else this.gaze.slerp(Q2, 1 - Math.exp(-dt * 18));
+    }
+    const k = this.keen * this.keen * (3 - 2 * this.keen); Q3.fromArray(this.cur.q, i).slerp(this.gaze, k * 0.95).toArray(this.cur.q, i); const nk = this.rig.i('Neck') * 4; Q2.copy(cq).slerp(Q3, 0.5); Q3.fromArray(this.cur.q, nk).slerp(Q2, k).toArray(this.cur.q, nk);
+  }
   private turnHead() {
     const h = this.rig.joint(this.cur, 'Head', T1); T2.copy(this.look!); this.group.worldToLocal(T2).sub(h);
     const i = this.rig.i('Head') * 4, cq = Q1.fromArray(this.cur.q, this.rig.i('Spine2') * 4), f = T3.set(0, 0, 1).applyQuaternion(cq), cy = Math.atan2(f.x, f.z);

@@ -36,7 +36,7 @@ export interface Pose {
   sl: number[];       // the same for the left arm, out to the left
 }
 export interface Key { t: number; p: Partial<Pose>; ease?: 'linear' }
-export interface Action { /** A punch: the swing stops a little after the ball, at this many seconds into it. */ checked?: number; /** Moves through the keys without easing to a stop at each, and never past one: a foot that is down stays put. */ flow?: boolean; /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; /** How much of the way the back foot goes across with the body to a wide ball, 0 to 1. */ drag?: number; /** Degrees the chest bends over a ball at the feet, so the batter does not have to squat for it. */ fold?: number; /** The front foot strides out to the pitch of the ball with the body. */ stride?: boolean; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
+export interface Action { /** A punch: the swing stops a little after the ball, at this many seconds into it. */ checked?: number; /** Moves through the keys without easing to a stop at each, and never past one: a foot that is down stays put. */ flow?: boolean; /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number; /** How far from the shoulder the grip may be before the body has to follow it: more for the strokes hit with long arms. */ far?: number; /** On one knee, where the hands going up never lift the body off it. */ down?: boolean }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; /** How much of the way the back foot goes across with the body to a wide ball, 0 to 1. */ drag?: number; /** Degrees the chest bends over a ball at the feet, so the batter does not have to squat for it. */ fold?: number; /** The front foot strides out to the pitch of the ball with the body. */ stride?: boolean; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
 export const GRIP_STEP = 0.05;
 /** Where a checked stroke has got to: it runs as usual up to the ball and then comes gently to a stop, never going on into the big finish. */
 export const checkedAt = (a: Action, t: number) => (a.checked === undefined || t <= a.checked ? t : a.checked + 0.15 * (1 - Math.exp(-(t - a.checked) / 0.15)));
@@ -112,7 +112,7 @@ function basis(dir: THREE.Vector3, side: THREE.Vector3, m: THREE.Matrix4) {
 }
 
 /** What the body must do to reach a ball: how far the hips go from the stroke as authored, and which way the blade tilts. */
-export interface Across { /** Where a ball low enough to meet the front foot goes by, across the pitch from the batter's place. */ line?: number; /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; /** How much longer the stride is than drawn. */ reach?: number; by: THREE.Vector3; /** How far the back knee has gone across, 0 to 1. */ slide?: number; hands?: Action['hands']; /** What the ball changed about the stroke at contact: where the hands are and which way the blade points. */ grip: THREE.Vector3; turn: THREE.Quaternion }
+export interface Across { /** Where a ball low enough to meet the front foot goes by, across the pitch from the batter's place. */ line?: number; /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; /** A stride drawn from the ball: how far from where it is drawn the front foot lands, across and down the pitch, and how much of the way it has gone. */ foot?: { x: number; z: number } | null; gone?: number; /** How much longer the stride is than drawn. */ reach?: number; by: THREE.Vector3; /** How far the back knee has gone across, 0 to 1. */ slide?: number; hands?: Action['hands']; /** What the ball changed about the stroke at contact: where the hands are and which way the blade points. */ grip: THREE.Vector3; turn: THREE.Quaternion }
 export const BAT_SWEET = 0.66;
 /** Handle top to toe. */
 const BAT_TOE = 0.86;
@@ -211,12 +211,12 @@ export class Rig {
     };
     torso();
     // Lean in if the hands cannot reach the bat.
-    const lean = (grip: THREE.Vector3, dir: THREE.Vector3) => {
+    const far = (across ?? went)?.hands?.far ?? 0.52, down = (across ?? went)?.hands?.down, lean = (grip: THREE.Vector3, dir: THREE.Vector3) => {
       for (let k = 0; k < 2; k++) {
-        v3.copy(grip).addScaledVector(dir, 0.08).sub(this.pos[I['L UpperArm']]); const a = v3.length() - 0.52;
-        v4.copy(grip).addScaledVector(dir, 0.2).sub(this.pos[I['R UpperArm']]); const b = v4.length() - 0.52;
+        v3.copy(grip).addScaledVector(dir, 0.08).sub(this.pos[I['L UpperArm']]); const a = v3.length() - far;
+        v4.copy(grip).addScaledVector(dir, 0.2).sub(this.pos[I['R UpperArm']]); const b = v4.length() - far;
         const w = a > b ? v3 : v4, over = Math.max(a, b);
-        if (over > 0) { w.normalize(); hip.x += w.x * over * 0.8; hip.z += w.z * over * 0.8; hip.y = Math.max(0.42, hip.y + w.y * over * 0.5); torso(); }
+        if (over > 0) { w.normalize(); hip.x += w.x * over * 0.8; hip.z += w.z * over * 0.8; hip.y = Math.max(0.42, hip.y + (down ? Math.min(0, w.y) : w.y) * over * 0.5); torso(); }
       }
     };
     /**
@@ -253,11 +253,12 @@ export class Rig {
       if (now > far) { const k = (1 - far / now) * Math.min(1, (rf[4] - 2) / 14); p = { ...p, rf: [rf[0] - x * k, rf[1], rf[2] - z * k, rf[3], rf[4]] }; }
     }
     // To a wide ball off the front foot, that foot strides across with the body. Left behind, it had the batter toppling sideways over it.
-    if (grip && across?.tread && stride) { const by = Math.min(0, across.by.x + 0.06) * across.tread * stride; if (by) p = { ...p, lf: [p.lf[0] + by, p.lf[1], p.lf[2], p.lf[3], p.lf[4]] }; }
+    if (grip && across?.foot) { const k = across.gone ?? 0; p = { ...p, lf: [p.lf[0] + across.foot.x * k, p.lf[1], p.lf[2] + across.foot.z * k, p.lf[3], p.lf[4]] }; }
+    else if (grip && across?.tread && stride) { const by = Math.min(0, across.by.x + 0.06) * across.tread * stride; if (by) p = { ...p, lf: [p.lf[0] + by, p.lf[1], p.lf[2], p.lf[3], p.lf[4]] }; }
     // To one down the leg side both feet step across, the back one not quite so far. With the feet left on off stump the hips sagged out to leg over nothing. The front one lands inside the line, out of the way of the ball and the bat.
-    if (grip && across?.tread && across.by.x > 0.06) { const by = across.by.x - 0.06, k = across.tread, up = Math.sin(Math.PI * k) * Math.min(0.07, by * 0.25); p = { ...p, lf: [p.lf[0] + Math.max(0, Math.min(by, (across.line ?? 9) - 0.19 - p.lf[0])) * k, p.lf[1], p.lf[2], p.lf[3], p.lf[4]], rf: [p.rf[0] + by * 0.8 * k, p.rf[1] + up, p.rf[2], p.rf[3], p.rf[4]] }; }
+    if (grip && across?.tread && !across.foot && across.by.x > 0.06) { const by = across.by.x - 0.06, k = across.tread, up = Math.sin(Math.PI * k) * Math.min(0.07, by * 0.25); p = { ...p, lf: [p.lf[0] + Math.max(0, Math.min(by, (across.line ?? 9) - 0.19 - p.lf[0])) * k, p.lf[1], p.lf[2], p.lf[3], p.lf[4]], rf: [p.rf[0] + by * 0.8 * k, p.rf[1] + up, p.rf[2], p.rf[3], p.rf[4]] }; }
     // And as far down the pitch as the body goes, so the head and the front knee are over the foot. With the foot left at the crease the batter hung out over it from the waist.
-    if (grip && across?.reach) p = { ...p, lf: [p.lf[0], p.lf[1], p.lf[2] + across.reach * across.tread!, p.lf[3], p.lf[4]] };
+    if (grip && across?.reach && !across.foot) p = { ...p, lf: [p.lf[0], p.lf[1], p.lf[2] + across.reach * across.tread!, p.lf[3], p.lf[4]] };
     if (grip && across?.slide) { const by = Math.min(0, across.by.x + 0.06) * across.slide * 0.8; if (by) p = { ...p, rf: [p.rf[0] + by, p.rf[1], p.rf[2], p.rf[3], p.rf[4]] }; }
     // Keep the hips within reach of the feet.
     for (const [s, f] of [['L', p.lf], ['R', p.rf]] as const) {
@@ -279,7 +280,7 @@ export class Rig {
       for (const [s, along] of [['L', 0.08], ['R', 0.19]] as const) {
         const at = new THREE.Vector3().copy(grip).addScaledVector(dir, along), k = s === 'L' ? 1 : -1; this.shoulder(s, at, chQ, out);
         const goal: ArmGoal = (this.goals[s] = { side: k, shoulder: this.pos[I[`${s} UpperArm`]].clone(), at, dir: dir.clone().normalize(), face: nrm.clone(), chest: chQ, hint: new THREE.Vector3(0.5 * k, -0.9, -0.2).applyQuaternion(chQ) });
-        const u = I[`${s} UpperArm`], f = I[`${s} Forearm`], h = I[`${s} Hand`], a = settle(this.armRest(s), goal, arms?.[s] ?? [0, 0, 0.8], this.arm);
+        const u = I[`${s} UpperArm`], f = I[`${s} Forearm`], h = I[`${s} Hand`], a = settle(this.armRest(s), goal, arms?.[s] ?? [0, 0, 0.8], this.arm, arms && this.step > 0 ? { off: this.strays[s], step: this.step } : undefined);
         this.set(u, a.upperQ, out); this.pos[f].copy(a.elbow); this.set(f, a.foreQ, out); this.place(h); this.set(h, a.handQ, out); this.curl(s, 1, out);
         // The two bones of a forearm share the roll of the hand along their length, so the skin does not wring at the wrist.
         const w = new THREE.Vector3().copy(this.pos[h]).sub(this.pos[f]).normalize(); this.set(f, v0q.setFromAxisAngle(w, a.roll * D * 0.6).multiply(this.Q[f]), out);
@@ -304,6 +305,8 @@ export class Rig {
   private elbow(s: string, hint: THREE.Vector3, chQ: THREE.Quaternion, natural: number) {
     const n = new THREE.Vector3(s === 'L' ? 0.5 : -0.5, 0, -0.2).applyQuaternion(chQ); n.y -= 0.9; return hint.normalize().multiplyScalar(1 - natural).addScaledVector(n.normalize(), natural);
   }
+  /** How far each arm strayed from its plan in the last frame, and how much that may change in the next, in radians. */
+  readonly strays = { L: [NaN, NaN, NaN], R: [NaN, NaN, NaN] }; step = 0;
   /** What the arms were last asked to do, for the tool that plans them. */
   goals: Partial<Record<'L' | 'R', ArmGoal>> = {}; private arm = blank(); private rests: Partial<Record<'L' | 'R', ArmRest>> = {};
   armRest(s: 'L' | 'R'): ArmRest { return (this.rests[s] ??= (() => { const P = (n: string) => this.restP[this.idx[`${s} ${n}`]], h = this.handRest(s); return { upper: P('Forearm').clone().sub(P('UpperArm')), fore: P('Hand').clone().sub(P('Forearm')), finger: h.finger, across: h.across, palm: h.palm }; })()); }
