@@ -159,6 +159,10 @@ export const CONFIG = {
     autoStayRisk: 0.95,
     /** A fourth run is offered whenever the third is less risky than this. */
     fourthIfThird: 0.5,
+    /** Chance that a throw goes wild, hurried or not. Most of those are then backed up. */
+    wild: { hurried: 0.11, easy: 0.02 },
+    /** Seconds after a wild throw passes the stumps before the batters go again. */
+    wildCall: 0.6,
     /** Seconds after contact before which a catch or a boundary is over too soon to call a run. */
     doubtFrom: 1.4,
   },

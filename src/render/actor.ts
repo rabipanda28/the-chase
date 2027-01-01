@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import type { Fault } from '../engine/fault';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Player, Squad } from '../engine/types';
 import type { CharacterAssets } from './assets';
 import { gloveMaterial, makeBat, makeCap, makeHat, makeHelmet, makeNeck, makePad, segmentPad, type Pad } from './gear';
-import { batQuat, clonePose, PoseBuf, Rig, checkedAt, sampleAction, sampleArms, type Action, type Pose } from './rig';
+import { BAT_SWEET, batQuat, clonePose, PoseBuf, Rig, checkedAt, sampleAction, sampleArms, type Action, type Pose } from './rig';
 
 export type Role = 'batter' | 'fielder' | 'keeper' | 'umpire' | 'crowd';
 export interface KitColours { shirt: string; trim: string; trousers: string; accent: string }
@@ -103,7 +104,7 @@ export class Actor {
   private fade = 0; private fadeT = 1;
   private pose: Pose = clonePose(); private arms = { L: [0, 0, 0], R: [0, 0, 0] };
   /** World position the bat should meet, with the action time of contact. */
-  contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number }; /** How near the ball has pitched: 1 for one a stride gets right to, 0 for one it never will. */ full?: number } | null = null;
+  contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number }; /** How near the ball has pitched: 1 for one a stride gets right to, 0 for one it never will. */ full?: number; /** What went wrong with it, acted out. */ fault?: Fault | null } | null = null;
   /** Worked out once for each ball. */
   private across = { of: null as Actor['contact'], by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, reach: 0, line: 0, gone: 0, foot: null as { x: number; z: number } | null, hands: undefined as Action['hands'] };
   /** Keep the head turned to a world point. */
@@ -246,7 +247,7 @@ export class Actor {
       return;
     }
     const at = checkedAt(s.act, this.srcT), p = sampleAction(s.act, at, this.pose);
-    let w = 0, move = 0;
+    let w = 0, move = 0; this.tilt = 0;
     if (this.contact && s.act.usesBat) {
       // The bat meets the ball in an instant, but the body gets across to it in good time and comes back slowly.
       const u = this.srcT - this.contact.t; w = Math.exp(-((u / this.contact.width) ** 2)); move = THREE.MathUtils.smoothstep(u, -0.4, -0.1) * (1 - THREE.MathUtils.smoothstep(u, 0.08, 0.5)); T4.copy(this.contact.at); this.group.worldToLocal(T4);
@@ -257,10 +258,11 @@ export class Actor {
       const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.line = T5.y < 0.6 ? T5.x : 9; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.foot = null;
       if (s.act.stride && T5.y < 0.75 && T5.x < 0.24) {
         // To the pitch of the ball: the foot lands beside its line, just inside it so the bat has room to come through, and short of the ball if it has not pitched near enough to get to.
-        const yaw = (at.lf[3] * Math.PI) / 180, x = T5.x + 0.19 - 0.134 * Math.sin(yaw), z = T5.z - 0.1 - 0.1 * (1 - (c.full ?? 0.5)); this.across.foot = { x: THREE.MathUtils.clamp(x - at.lf[0], -0.62, 0.24), z: THREE.MathUtils.clamp(z - at.lf[2], -0.25, 0.4) };
-      }
-      this.across.reach = s.act.stride ? THREE.MathUtils.clamp(at.hip[2] + this.across.by.z + 0.34 - at.lf[2], 0, 0.42) : 0;
+        const yaw = (at.lf[3] * Math.PI) / 180, x = T5.x + 0.19 - 0.134 * Math.sin(yaw), z = T5.z - 0.1 - 0.1 * (1 - (c.full ?? 0.5)); this.across.foot = { x: THREE.MathUtils.clamp(x - at.lf[0], -0.62, 0.24), z: THREE.MathUtils.clamp(z - at.lf[2] - (c.fault === 'foot' ? 0.5 : 0), c.fault === 'foot' ? -0.54 : -0.25, 0.4) };
+      } else if (c.fault === 'foot') this.across.foot = { x: 0, z: -0.3 }; // Too high to reach for, and still caught short.
+      this.across.reach = s.act.stride ? THREE.MathUtils.clamp(at.hip[2] + this.across.by.z + 0.34 - at.lf[2], 0, 0.42) * (c.fault === 'foot' ? 0 : 1) : 0;
     }
+    if (this.contact?.fault && s.act.usesBat) this.slip(p, this.contact.fault, this.srcT - this.contact.t);
     if (move && this.across.of === this.contact) this.bend(p, this.across.fold * move);
     if (s.act.usesBat) { sampleArms(s.act, at, 'L', this.arms.L); sampleArms(s.act, at, 'R', this.arms.R); }
     this.rig.solve(p, !!s.act.usesBat, o, this.arms, w > 0.01 ? T4 : undefined, w, this.across.of === this.contact ? this.across : undefined, move);
@@ -268,6 +270,16 @@ export class Actor {
     else if (!s.act.usesBat && this.bat) { this.rig.joint(o, 'R Hand', o.bat); batQuat(T3.set(-0.2, -0.8, 0.4), T2.set(-1, 0, 0), o.batQ); }
   }
 
+  /** A mistake the eye can see: the head going over to the off side with the shoulders, or the bottom hand turning the face to leg before the ball is there. */
+  private tilt = 0;
+  private slip(p: Pose, fault: Fault, u: number) {
+    if (fault === 'head') { const k = THREE.MathUtils.smoothstep(u, -0.3, -0.03) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.8)); this.tilt = 0.5 * k; p.ch[2] += 20 * k; p.hr[2] += 8 * k; p.hip[0] -= 0.05 * k; }
+    if (fault === 'foot') { const k = THREE.MathUtils.smoothstep(u, -0.4, -0.1) * (1 - THREE.MathUtils.smoothstep(u, 0.3, 0.7)); p.hip[2] -= 0.13 * k; }
+    if (fault === 'hand') {
+      const k = THREE.MathUtils.smoothstep(u, -0.16, -0.01) * (1 - THREE.MathUtils.smoothstep(u, 0.2, 0.5)); if (!k) return; p.ch[0] += 7 * k;
+      const d = T1.set(p.bat[3], p.bat[4], p.bat[5]).normalize(), n = T2.set(p.bat[6], p.bat[7], p.bat[8]); n.addScaledVector(d, -n.dot(d)).normalize(); const way = T3.crossVectors(d, n).x >= 0 ? 1 : -1; n.applyAxisAngle(d, way * 1.25 * k); const was = T3.copy(d); d.z += 0.35 * k; d.normalize(); const g = was.sub(d).multiplyScalar(BAT_SWEET); n.addScaledVector(d, -n.dot(d)).normalize(); p.bat = [p.bat[0] + g.x, p.bat[1] + g.y, p.bat[2] + g.z, d.x, d.y, d.z, n.x, n.y, n.z] as Pose['bat'];
+    }
+  }
   private bend(p: Pose, by: number) { if (by) { p.ch[1] += by; p.hr[1] += by * 0.35; } }
 
   /** The head comes round to the ball smoothly and then stays with it, as far as a neck will go, whatever the body under it is doing. */
@@ -278,7 +290,7 @@ export class Actor {
       const h = this.rig.joint(this.cur, 'Head', T1); T2.copy(this.watch); this.group.worldToLocal(T2).sub(h); T2.z = Math.max(T2.z, 0.3); const far = Math.hypot(T2.x, T2.z); // One right under the nose is looked down at, not turned round after.
       // Within half a turn of the chest and not so far down that the chin is through the collar. The eyes do the rest.
       const f = T3.set(0, 0, 1).applyQuaternion(cq), cy = Math.atan2(f.x, f.z), down = Math.asin(THREE.MathUtils.clamp(-f.y, -1, 1)); let yaw = Math.atan2(T2.x, T2.z) - cy; yaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -1.35, 1.35) + cy;
-      Q2.setFromEuler(E.set(THREE.MathUtils.clamp(Math.atan2(-T2.y, far) - 0.1, -0.3, Math.min(0.95, down + 0.7)), yaw, 0, 'YXZ'));
+      Q2.setFromEuler(E.set(THREE.MathUtils.clamp(Math.atan2(-T2.y, far) - 0.1, -0.3, Math.min(0.95, down + 0.7)), yaw, 0, 'YXZ')); if (this.tilt) Q2.premultiply(Q3.setFromAxisAngle(T3.set(0, 0, 1), this.tilt));
       if (this.keen - dt / 0.22 <= 0) this.gaze.copy(Q2); else this.gaze.slerp(Q2, 1 - Math.exp(-dt * 18));
     }
     const k = this.keen * this.keen * (3 - 2 * this.keen); Q3.fromArray(this.cur.q, i).slerp(this.gaze, k * 0.95).toArray(this.cur.q, i); const nk = this.rig.i('Neck') * 4; Q2.copy(cq).slerp(Q3, 0.5); Q3.fromArray(this.cur.q, nk).slerp(Q2, k).toArray(this.cur.q, nk);

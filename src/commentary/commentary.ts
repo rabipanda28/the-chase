@@ -38,7 +38,7 @@ export class Commentary {
   /** The line for a finished ball. */
   ball(m: Match, r: BallRecord): string {
     const c = this.context(m, r), s = this.slots(m, r, c), put = (l: string) => this.fill(l, s), parts = [put(m.result && r.extraType === 'wide' && !r.wicket ? this.pick(L.WIDE_END) : this.choose(this.bank(r), c))];
-    const ran = !!r.reprieve && !r.wicket && !!r.batRuns; if (ran) parts.push(put(this.pick(L.RAN)));
+    const ran = !!r.reprieve && !r.wicket && !!r.batRuns; if (ran && !r.overthrow) parts.push(put(this.pick(L.RAN)));
     if (r.extraType === 'noBall') parts.push(put(this.pick(m.result ? L.NOBALL_END : L.NOBALL)));
     else if (r.reprieve && !r.wicket && !ran) parts.push(put(this.pick(L.SAVED)));
     if (!r.wicket && r.risk >= 0.4) parts.push(this.pick(L.LUCK));
@@ -52,6 +52,7 @@ export class Commentary {
   }
   private bank(r: BallRecord): [Bank, Told[]?] {
     const a = r.appeal, poor = r.contact === 'edge' || r.contact === 'mistimed'; if (a) return [!a.by ? (a.given ? L.GIVEN : L.TURNED) : a.out === a.given ? (a.out ? L.NO_USE : L.THEY_WASTE) : a.out ? L.FOUND_OUT : L.SAVED_BY];
+    const over = r.overthrow; if (over?.out) return [L.WILD_OUT]; if (over) return [over.saved ? L.WILD_SAVED : over.took ? L.WILD : L.WILD_STAY];
     if (r.wicket) return ({ bowled: [L.BOWLED, L.BOWLEDS], lbw: [L.LBW], caught: [L.CAUGHT, L.CAUGHTS], 'caught behind': [L.BEHIND], stumped: [L.STUMPED], 'run out': [L.RUNOUT] } as Record<string, [Bank, Told[]?]>)[r.wicket.how];
     if (r.reprieve) return [L.REPRIEVE[r.reprieve]];
     if (r.extraType === 'wide') return [L.WIDE];

@@ -1,4 +1,5 @@
 import { ALL_PLAYERS } from '../engine/players';
+import { costWords } from '../engine/fault';
 import { classify, SHOTS } from '../engine/shots';
 import type { BallRecord, FieldSetting } from '../engine/types';
 
@@ -28,12 +29,19 @@ function unblamed(r: BallRecord): string {
 }
 
 /** The second line after a ball. The full reason stays in the record; on screen it is there only when it tells the player something the picture did not. */
-export function brief(r: BallRecord, /** What the commentary has just said, so nothing is said twice. */ line = '', /** The game itself had marked this shot, so it has no business finding fault with it. */ marked = false): string {
-  if (marked) { const e = unblamed(r); if (e !== r.explain) return brief({ ...r, explain: e }, line); }
+export function brief(r: BallRecord, line = '', marked = false): string {
+  const s = told(r, line, marked), w = r.appeal?.by || r.wicket?.how === 'run out' || /umpire/i.test(r.explain) ? '' : costWords(r.cost, r.shot, r.delivery);
+  if (!w) return s; const W = w[0].toUpperCase() + w.slice(1); if (!s) return W;
+  // It belongs to the shot, so it goes before anything about the fielders or the running, or it would read as being about them.
+  const end = s.search(/\.(?= )/), shot = end < 0 ? s : s.slice(0, end), rest = end < 0 ? '' : s.slice(end);
+  return /drop|^(Lucky|Overthrow|Wild|Saved|Sent)/i.test(shot) ? `${W}. ${s}` : `${shot}. ${W}${rest}`;
+}
+function told(r: BallRecord, /** What the commentary has just said, so nothing is said twice. */ line = '', /** The game itself had marked this shot, so it has no business finding fault with it. */ marked = false): string {
+  if (marked) { const e = unblamed(r); if (e !== r.explain) return told({ ...r, explain: e }, line); }
   const good = /^Good (match|leave)/.test(r.explain), rest = r.explain.replace(/^Good (match|leave): [^,.]*(, )?/, '').replace(/^\. /, ''), up = (s: string) => s && s[0].toUpperCase() + s.slice(1);
   if (r.wicket || r.appeal?.by || !good) return up(r.explain.replace(/^Good match: [^,.]*[,.] ?/, ''));
   // More than the shot went into it: a run-out risk that came off, a ball saved by a free hit, an umpire's mistake.
-  const extra = /(Lucky: .*|Sent back .*|Saved by .*|The umpire got it wrong.*)$/.exec(rest)?.[1]; if (extra) return extra;
+  const extra = /(Lucky: .*|Sent back .*|Saved by .*|Overthrow.*|Wild throw.*|The umpire got it wrong.*)$/.exec(rest)?.[1]; if (extra) return extra;
   if (/fair bouncer/.test(r.explain)) return r.explain;
   if (!r.batRuns && !r.extras && r.hit?.kind === 'fielded' && !r.hit.dropped && SHOTS[r.shot].bat !== 'defence' && (r.options[0]?.risk ?? 1) > 0.5 && (r.contact === 'middled' || r.contact === 'good')) { const s = r.field.spots[r.hit.fielder]; return line.includes(surname(s.playerId)) && /straight|middled/i.test(line) ? '' : `Well hit, but straight to ${surname(s.playerId)} at ${s.label.toLowerCase()}`.replace(/ at (bowler|keeper)$/, ', the $1'); }
   return r.hit?.dropped ? 'Dropped' : '';

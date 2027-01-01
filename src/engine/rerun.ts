@@ -3,12 +3,12 @@ import type { Returning } from './outcome';
 import type { BallRecord, Difficulty, ShotId } from './types';
 
 /** Everything the player decided on one ball. With the seed, a list of these rebuilds a match exactly. */
-export interface Choice { shot: ShotId; lofted: boolean; /** Punched, along the ground. */ punch?: boolean; run?: number; /** They stayed at first, and set off at this many seconds after contact. */ late?: number; /** Given out, and asked for a review or did not. */ review?: boolean; change?: { to: 'stop' | 'back'; k: number; u: number; from: { striker: Returning; nonStriker: Returning } } }
+export interface Choice { shot: ShotId; lofted: boolean; /** Punched, along the ground. */ punch?: boolean; /** Took another on an overthrow. */ more?: boolean; run?: number; /** They stayed at first, and set off at this many seconds after contact. */ late?: number; /** Given out, and asked for a review or did not. */ review?: boolean; change?: { to: 'stop' | 'back'; k: number; u: number; from: { striker: Returning; nonStriker: Returning } } }
 
 /** Runs as the player called it, with any change of mind on the way. */
 export function finishCall(m: Match, c: Choice): BallRecord {
   if (c.late === undefined) m.call(c.run ?? 0); else { m.call(0); m.setOff(c.late); for (let n = 1; n < (c.run ?? 0); n++) m.oneMore(); }
-  if (c.change) { const { to, k, u, from } = c.change; if (to === 'stop') m.stopAt(k, u); else m.sendBack(k, u, from); } return m.complete();
+  if (c.change) { const { to, k, u, from } = c.change; if (to === 'stop') m.stopAt(k, u); else m.sendBack(k, u, from); } const w = m.wild(); if (w && !w.saved && c.more !== undefined) m.another(c.more); return m.complete();
 }
 
 /** Plays the choices again. Returns the match just after the last one, so a reported ball can be studied. */

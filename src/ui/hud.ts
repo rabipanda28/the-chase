@@ -8,7 +8,7 @@ import type { Match } from '../engine/match';
 import { ALL_PLAYERS, HALCYON } from '../engine/players';
 import { certainOut, type Direction, hasWays, isLofted, type Pick, riseOf, SHOT_IDS, SHOTS, SHOTS_BY_DIR } from '../engine/shots';
 import { CONTACT, dirOf, ropeDistance } from '../engine/trajectory';
-import type { Appeal, BallRecord, Delivery, FieldSetting, ShotId, Zone } from '../engine/types';
+import type { Appeal, BallRecord, Delivery, FieldSetting, Overthrow, ShotId, Zone } from '../engine/types';
 import type { RunAnalysis } from '../engine/outcome';
 
 export const DIRS: { dir: Direction; arrow: string; code: string; title: string }[] = [
@@ -39,7 +39,7 @@ export class Hud {
       <div id="review" class="p"><p></p><div class="opts"><button class="opt yes" data-act="review"><strong>Review<kbd>Y</kbd></strong><span></span></button><button class="opt" data-act="walk"><strong>Walk off<kbd>N</kbd></strong><span>Accept it</span></button></div></div>
       <div id="drs" class="p" aria-live="polite"></div><div id="snick" class="p" aria-hidden="true"></div>
       <div id="recall"></div><div id="tip" role="status" aria-live="polite"></div>
-      <div id="flash"></div><div id="replay" class="p"><i></i>Replay<button data-act="skip"><kbd>Enter</kbd> Skip</button></div><div id="skip"><button class="p" data-act="again"><kbd>R</kbd> Watch again</button><button class="p" data-act="skip"><kbd>Enter</kbd> Bowl</button></div>
+      <div id="flash"></div><div id="replay" class="p"><i></i>Replay<button data-act="skip"><kbd>Enter</kbd> <b>Skip</b></button></div><div id="marks"></div><div id="skip"><button class="p" data-act="again"><kbd>R</kbd> Watch again</button><button class="p" data-act="skip"><kbd>Enter</kbd> Bowl</button></div>
       <div id="board" class="p"></div>`;
     root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur();
@@ -161,9 +161,15 @@ export class Hud {
     const h = m.chased!, f = this.field!.spots[h.fielder], p = ALL_PLAYERS[f.playerId], arm = p.field.arm > 0.82 ? 'strong arm' : p.field.arm < 0.68 ? 'weak arm' : 'decent arm';
     this.drawRadar([], h.fielder, h.at); $('run').classList.add('on'); this.root.classList.add('running');
     $('run').querySelector('p')!.innerHTML = `<b>${surname(p.id)}</b>${h.fielder < 2 ? `, the ${f.label.toLowerCase()}` : ` at ${f.label.toLowerCase()}`}, ${Math.round(Math.hypot(h.at.x, h.at.z))} m out, ${arm}${h.path.hang < 1.2 ? '' : m.freeHit || m.delivery.noBall ? '. In the air, but a catch does not count' : '. In the air'}`;
-    $('run').querySelector('.opts')!.innerHTML = (options[3] ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((n) => { const o = options[n - 1], ok = n === 0 || !!o, r = o ? Math.round(o.risk * 100) : 0, c = r < 12 ? 'var(--green)' : r < 40 ? 'var(--gold)' : '#ff7a85'; const face = n >= m.runsNeeded && n > 0 ? 'Wins the match' : `${surname(m.player(m.facesNext(n)).id)}<i> faces next</i>`; return `<button class="opt" data-run="${n}" ${ok ? '' : 'disabled'} style="--c:${n ? c : 'var(--dim)'}"><strong>${n === 0 ? 'Stay' : n === 1 ? '1 run' : `${n} runs`}<kbd>${n}</kbd></strong><span>${n === 0 ? 'No risk' : ok ? r < 1 ? 'Safe' : `${r}%<i> run-out</i> risk` : 'Not on'}</span><small>${ok ? face : ''}</small></button>`; }).join('');
+    $('run').querySelector('.opts')!.innerHTML = (options[3] ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((n) => { const o = options[n - 1], ok = n === 0 || !!o, r = o ? Math.round(o.risk * 100) : 0, c = r < 12 ? 'var(--green)' : r < 40 ? 'var(--gold)' : '#ff7a85'; const nb = m.delivery.noBall ? 1 : 0, face = n + nb >= m.runsNeeded && n + nb > 0 ? 'Wins the match' : m.ballsLeft === 1 && !nb ? '' : `${surname(m.player(m.facesNext(n)).id)}<i> faces next</i>`; return `<button class="opt" data-run="${n}" ${ok ? '' : 'disabled'} style="--c:${n ? c : 'var(--dim)'}"><strong>${n === 0 ? 'Stay' : n === 1 ? '1 run' : `${n} runs`}<kbd>${n}</kbd></strong><span>${n === 0 ? 'No risk' : ok ? r < 1 ? 'Safe' : `${r}%<i> run-out</i> risk` : 'Not on'}</span><small>${ok ? face : ''}</small></button>`; }).join('');
   }
-  closeRun() { $('run').classList.remove('on'); this.root.classList.remove('running'); this.drawRadar(); }
+  /** A throw has run past the stumps: one more, or stay. */
+  openMore(m: Match, w: Overthrow, n: number) {
+    const s = this.field!.spots[w.by], r = Math.round(w.risk * 100), c = r < 12 ? 'var(--green)' : r < 40 ? 'var(--gold)' : '#ff7a85'; $('run').classList.add('on'); this.root.classList.add('running');
+    $('run').querySelector('p')!.innerHTML = `<b>Overthrow!</b> ${surname(s.playerId)} is after it`; const who = (k: number) => (k + (m.delivery.noBall ? 1 : 0) >= m.runsNeeded ? 'Wins the match' : m.ballsLeft === 1 && !m.delivery.noBall ? '' : `${surname(m.player(m.facesNext(k)).id)}<i> faces next</i>`);
+    $('run').classList.add('two'); $('run').querySelector('.opts')!.innerHTML = `<button class="opt" data-run="0" style="--c:var(--dim)"><strong>Stay<kbd>0</kbd></strong><span>No risk</span><small>${who(n)}</small></button><button class="opt" data-run="1" style="--c:${c}"><strong>1 more<kbd>1</kbd></strong><span>${r < 1 ? 'Safe' : `${r}%<i> run-out</i> risk`}</span><small>${who(n + 1)}</small></button>`;
+  }
+  closeRun() { $('run').classList.remove('on', 'two'); this.root.classList.remove('running'); this.drawRadar(); }
 
   /** The buttons for changing the call mid-run. Only rebuilt when the choices change, so a tap is never lost. */
   /** While they run, the field map makes way for a live picture of the batters. */
@@ -208,6 +214,13 @@ export class Hud {
   /** Without advice before the shot there is no Best button and nothing is lit. */
   advise(on: boolean) { $('shots').classList.toggle('noadvice', !on); }
   replay(on: boolean, what = 'Replay') { $('replay').classList.toggle('on', on); $('replay').childNodes[1].textContent = what; document.body.classList.toggle('replaying', on); if (on) $('flash').classList.remove('on'); }
+  private markKey = '';
+  /** The shot stopped at contact: a ring on each thing worth a look, its words beside it. Null plays on. */
+  marks(list: { ok: boolean; text: string; x: number; y: number }[] | null) {
+    const key = list ? `on${list.map((m) => m.text).join()}` : '', e = $('marks'); if (key !== this.markKey) { this.markKey = key; document.body.classList.toggle('stilled', !!list); e.innerHTML = (list ?? []).map((m) => `<i class="${m.ok ? 'ok' : 'no'}"></i><span class="${m.ok ? 'ok' : 'no'}">${m.text}</span>`).join(''); $('replay').querySelector('b')!.textContent = list ? 'Play on' : 'Skip'; }
+    // Words go to whichever side has room, and never on top of each other.
+    let low = -1; (list ?? []).map((m, i) => ({ m, i })).sort((a, b) => a.m.y - b.m.y).forEach(({ m, i }) => { const dot = e.children[i * 2] as HTMLElement, t = e.children[i * 2 + 1] as HTMLElement, x = m.x * innerWidth, y = m.y * innerHeight, w = t.offsetWidth; let ty = Math.max(low, y - t.offsetHeight / 2); dot.style.transform = `translate(${x}px,${y}px)`; const tx = x + 16 + w < innerWidth - 6 ? x + 16 : Math.max(6, x - 16 - w); if (tx < x + 12 && tx + w > x - 12) ty += t.offsetHeight / 2 + 14; /* No room either side: under it. */ low = ty + t.offsetHeight + 6; t.style.transform = `translate(${tx}px,${ty}px)`; });
+  }
   /** The Bowl button, with Watch again beside it once there is a ball to watch. */
   skip(on: boolean, again = false) { $('skip').classList.toggle('on', on); $('skip').querySelector<HTMLElement>('[data-act=again]')!.hidden = !again; }
 

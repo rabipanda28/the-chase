@@ -75,7 +75,7 @@ The pull, hook, sweep, reverse sweep and flick have one action each, lofted or n
 ## Everything else
 
 - **Eyes on the ball.** Nothing turns the head towards the ball from the start of the stroke until about half a second after contact. At contact the face points about 41 degrees away from it on the pull and 30 on the cut. Eyes can make up some of that, so it matters most in replays.
-- **Mistakes.** A mistimed ball is played with the same movement as a middled one.
+- **Mistakes.** A mistimed ball is played with the same movement as a middled one. *Changed in Update 47: see below.*
 - **Not in the manual:** the hook, flick, late cut, sweeps and ramp, so there is nothing to mark them against.
 
 ## The feet, in real matches
@@ -83,3 +83,10 @@ The pull, hook, sweep, reverse sweep and flick have one action each, lofted or n
 Pulls, hooks and back-foot blocks in three computer-played matches, replays left out: 16 of 26 were hit with the back foot still where it stood in the stance. It then went back 21 to 43 cm. The step back is in the drawn stroke. The rule in `plant()` in `src/render/actor.ts`, which stops feet sliding, holds the foot down until later.
 
 Ideas that follow from this are in `docs/ideas/index.html`, under "How each shot is played".
+
+## Since this was measured
+
+The tables above are the batter as first measured, before any of the work that followed.
+
+- **Update 46** closed the gaps in stance, backlift, the back foot, the arms, the head and the stride.
+- **Update 47.** The pull, hook, flick and both sweeps roll over and finish low along the ground, and finish high when lofted. The face of the ground cut is 7 degrees down (it pointed 18 up). A poor shot shows what cost it: `costOf()` in `src/engine/outcome.ts` reads the biggest part of the same sum that set its chance, `src/engine/fault.ts` turns that into a movement and a few words, and `slip()` in `src/render/actor.ts` draws it. When the biggest part was only the batter's lack of skill, nothing is said.

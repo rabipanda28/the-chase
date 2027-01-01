@@ -11,7 +11,7 @@ import { Match, type Fork } from './engine/match';
 import { rerun, type Choice } from './engine/rerun';
 import { SHOTS, SHOT_IDS, hasWays, isPunched, samePick, type Direction, type Pick } from './engine/shots';
 import { played, styleOf, withLook } from './engine/style';
-import type { BallRecord, Difficulty, ShotId } from './engine/types';
+import type { BallRecord, Difficulty, Overthrow, ShotId } from './engine/types';
 import type { Director } from './render/director';
 import type { Stage } from './render/stage';
 import type { Report, Reports } from './storage/reports';
@@ -41,6 +41,7 @@ export class Game {
     // A tap anywhere moves on from a replay or the celebration. The buttons underneath are out of reach meanwhile.
     document.addEventListener('click', (e) => { if (e.isTrusted && !(e.target as Element).closest('button') && (this.inReplay || this.ending)) this.skip(); });
     document.addEventListener('visibilitychange', () => { this.audio.leave(document.hidden); if (document.hidden && !dbg.auto) this.pause(); else if (!document.hidden && this.screens.current === 'title') this.toTitle(); });
+    dir.onThrow = () => this.match?.wild() ?? null; dir.onWild = (w) => this.pickMore(this.match!, w);
     dir.onSfx = (s, k = 1) => {
       // With an appeal on the ball the trace is the third umpire's to show.
       if (!this.inReplay && this.swing && !this.match?.appeal && (s === 'bat' || s === 'edge')) this.hud.snick(spike(this.swing.shot, this.swing.lofted, k * (this.swing.punch ? 0.6 : 1), s === 'edge'));
@@ -60,7 +61,7 @@ export class Game {
     // The front page covers the ground. A few frames are still drawn, to have everything ready for the first ball.
     if (this.screens.current !== 'title') this.unseen = 0; else if (++this.unseen > 40) return;
     document.body.classList.toggle('action', ['stumps', 'boundary', 'celebrate', 'leaving', 'finale'].includes(this.dir.view) && !!this.match && !this.shotDone);
-    this.hud.tags(this.showTags && !this.paused ? this.match!.field : null, (v) => this.dir.project(v)); this.stage.render(dt);
+    this.hud.tags(this.showTags && !this.paused ? this.match!.field : null, (v) => this.dir.project(v)); this.hud.marks(!this.paused && this.dir.still && this.inReplay ? this.dir.marked : null); this.stage.render(dt);
     const run = this.dir.showRun && !!this.match; this.hud.running(run); if (run) this.stage.inset(this.dir.runCam, this.hud.runBox(), this.dir.stadium.people);
   }
   private step(dt: number) {
@@ -124,7 +125,7 @@ export class Game {
     this.reports.complete(k.id, m.history.length, (x) => { x.record = m.history[m.history.length - 1]; x.choices = this.log.slice(); }); this.dir.newMatch(); this.board(); this.screens.hide();
     if (m.result) { void this.finish(m); return; } this.keep(); void this.playMatch(unseen);
   }
-  private stopMatch() { this.token++; this.calling = this.waiting = false; this.hud.skip(false); this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); this.dir.clearGuide(); this.dir.setCam('orbit'); this.voice.stop(); }
+  private stopMatch() { this.token++; this.calling = this.waiting = false; this.moreDone = null; this.hud.skip(false); this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); this.dir.clearGuide(); this.dir.setCam('orbit'); this.voice.stop(); }
   pause() { if (!this.match || this.match.result || this.screens.current || this.paused) return; this.paused = true; this.voice.stop(); this.screens.pause(!!this.daily); }
   private resume() { this.paused = false; this.screens.hide(); }
 
@@ -230,7 +231,7 @@ export class Game {
   private watchAgain() { if (this.paused || !this.waiting || !this.dir.canReplay) return; this.audio.click(); this.wantAgain = true; this.skip(); }
   /** Plays the last ball again, then checks the picture against the card once more. */
   private async showReplay(watch: boolean) {
-    const m = this.match!, r = m.history[m.history.length - 1], me = this.token; this.inReplay = true; this.hud.replay(true); this.skippable = () => this.dir.skip(); await this.dir.replay(watch); if (me !== this.token) return;
+    const m = this.match!, r = m.history[m.history.length - 1], me = this.token; this.inReplay = true; this.hud.replay(true); this.skippable = () => { if (this.dir.still) this.dir.playOn(); else this.dir.skip(); }; await this.dir.replay(watch); if (me !== this.token) return;
     this.skippable = null; this.hud.replay(false); this.inReplay = false; const e = this.dir.audit(m, r); if (e.length) this.audits.push(`replay of ball ${r.n}: ${e.join('; ')}`);
   }
   /* ---------- Going back ---------- */
@@ -306,6 +307,12 @@ export class Game {
     } else { const T = CONFIG.running.decisionSeconds; n = await new Promise<number>((res) => { const w = this.wait(T, (l) => this.hud.timer(l / T)); let done = false; const end = (k: number) => { if (done) return; done = true; this.runDone = null; w.finish(); res(k); }; this.runDone = end; void w.p.then(() => end(0)); }); }
     this.hud.closeRun(); return n;
   }
+  /** The throw has gone past the stumps. Everything waits for the answer. */
+  private moreDone: ((yes: boolean) => void) | null = null;
+  private pickMore(m: Match, w: Overthrow) {
+    const c = this.log[this.log.length - 1], t = this.token; this.hud.openMore(m, w, this.dir.goingFor);
+    const end = (yes: boolean) => { if (!this.moreDone || t !== this.token) return; this.moreDone = null; c.more = yes; this.hud.closeRun(); this.dir.another(m.another(yes)); this.keep(); }; this.moreDone = end; if (this.dbg.auto) void this.wait(0.3).p.then(() => end(w.risk <= 0.2));
+  }
   /** While the batters run, and until the fielder throws, the call can still be changed. */
   private calling = false; private changes: { runs: number; f: () => void }[] = [];
   private offer() {
@@ -326,7 +333,7 @@ export class Game {
   }
   private changeUp = false;
   private change(runs: number) { if (this.paused || !this.calling) return; const c = this.changes.find((x) => x.runs === runs); if (!c) return; this.audio.click(); c.f(); this.learnt('change'); this.keep(); this.changes = []; this.offer(); }
-  private chooseRun(n: number) { if (this.calling) { this.change(n); return; } if (this.paused || !this.runDone || n > this.match!.options.length) return; this.audio.click(); this.runDone(n); }
+  private chooseRun(n: number) { if (this.moreDone) { if (!this.paused && n < 2) { this.audio.click(); this.moreDone(n === 1); } return; } if (this.calling) { this.change(n); return; } if (this.paused || !this.runDone || n > this.match!.options.length) return; this.audio.click(); this.runDone(n); }
   private tapAt = -1e9;
   /** One tap, one step: the second half of a double tap does nothing. */
   private skip() { const now = performance.now(); if (this.paused || !this.skippable || now - this.tapAt < 350) return; this.tapAt = now; if (this.waiting) this.wantBall = !this.wantAgain; this.skippable(); }
@@ -338,7 +345,7 @@ export class Game {
     if (k === 'p' || k === 'P' || k === 'Escape') { this.pause(); return; } if (k === 'b' || k === 'B') { this.report(''); return; } if (k === 'm' || k === 'M') { this.toggle('muted'); return; }
     if (k === ' ') { e.preventDefault(); this.toggleLoft(); return; }
     if (this.reviewDone) { if (/^[yn]$/i.test(k)) this.chooseReview(k.toLowerCase() === 'y'); return; }
-    if (this.runDone || this.calling) { if (/^[0-4]$/.test(k)) this.chooseRun(Number(k)); return; }
+    if (this.runDone || this.calling || this.moreDone) { if (/^[0-4]$/.test(k)) this.chooseRun(Number(k)); return; }
     if (this.shotDone) {
       const d = DIRS.find((x) => x.code === k); if (d) { e.preventDefault(); this.hud.arrow(d.dir as Direction); return; }
       if (/^[1-5]$/.test(k)) { const s = this.hud.byNumber(Number(k)); if (s) this.choose(s); return; }

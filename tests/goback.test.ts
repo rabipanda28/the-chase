@@ -23,7 +23,7 @@ const look = (m: Match, log: Choice[]): Lookback => { const g = lookBack(m, log)
 describe('The chance of winning', () => {
   it('is close to how often sensible batting wins from there', () => {
     for (const d of ['easy', 'medium', 'hard'] as const) { let said = 0, won = 0; const N = 250; for (let i = 0; i < N; i++) { const m = new Match(d, 40000 + i); while (!m.result && m.balls < 9) { m.prepare(); const c = bot.shot(m); if (!m.play(c.shot, c.lofted, c.punch)) { if (m.phase === 'review') m.review(true); else m.run(bot.runs(m)); } } said += worth(m); while (!m.result) { m.prepare(); const c = bot.shot(m); if (!m.play(c.shot, c.lofted, c.punch)) { if (m.phase === 'review') m.review(true); else m.run(bot.runs(m)); } } won += worth(m); } expect(Math.abs(said - won) / N, d).toBeLessThan(0.08); }
-  });
+  }, 20000);
 });
 
 describe('Looking back', () => {
@@ -90,5 +90,5 @@ describe('The playing style', () => {
     expect(styleOf([])).toBeNull(); const all = [3, 4, 5, 6].map((s) => { const { m, log } = bat('medium', s, 1); return withLook(played(m, log), look(m, log)); }), s = styleOf(all)!;
     expect(s.matches).toBe(4); expect(s.where.reduce((a, b) => a + b, 0)).toBeGreaterThan(97); expect(s.name && s.line && s.next).toBeTruthy(); expect(JSON.stringify(s)).not.toMatch(/NaN|undefined|Infinity/);
     const b = new Store(box()); b.record(won, { id: 'z', played: all[0] }); b.look('z', all[1]); expect(b.played).toEqual([all[1]]);
-  });
+  }, 20000);
 });

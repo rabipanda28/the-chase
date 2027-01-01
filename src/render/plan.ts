@@ -9,11 +9,11 @@ import { GRIPS } from './grips';
 import { GRIP_STEP, type Action } from './rig';
 
 const D = Math.PI / 180, NT = 24, NR = 24, SL = [-15, 0, 15, 30, 45, 58], out = blank();
-const HEIGHT: Record<string, number> = { pull: 0.95, hook: 1.5, squareCut: 0.9, squareCutUp: 1, straightDriveUp: 0.55, offDriveUp: 0.55, coverDriveUp: 0.55, onDriveUp: 0.55, lateCut: 0.75, backFootDefence: 0.8, ramp: 0.55 };
+const HEIGHT: Record<string, number> = { pull: 0.95, pullUp: 0.95, hook: 1.5, hookUp: 1.5, squareCut: 0.9, squareCutUp: 1, straightDriveUp: 0.55, offDriveUp: 0.55, coverDriveUp: 0.55, onDriveUp: 0.55, lateCut: 0.75, backFootDefence: 0.8, ramp: 0.55 };
 const WIDE: Record<string, number> = { offDrive: 0.25, offDriveUp: 0.25, coverDrive: 0.4, coverDriveUp: 0.4, squareCutUp: 0.5, squareCut: 0.5, lateCut: 0.35 };
 
 /** Strokes that swing on through the ball. A front elbow that is up at contact would have to flip over just after it, so it stays under the shoulder. */
-const UNDER = ['offDriveUp', 'flick', 'sweep', 'straightDriveUp', 'coverDriveUp', 'onDriveUp'], under = (k: string, s: string, i: number, y: number) => (s === 'L' && UNDER.includes(k) && i * GRIP_STEP > 0.36 && i * GRIP_STEP < 0.78 ? Math.max(0, y + 0.12) ** 2 * 700 : 0);
+const UNDER = ['offDriveUp', 'flick', 'flickUp', 'sweep', 'sweepUp', 'straightDriveUp', 'coverDriveUp', 'onDriveUp'], under = (k: string, s: string, i: number, y: number) => (s === 'L' && UNDER.includes(k) && i * GRIP_STEP > 0.36 && i * GRIP_STEP < 0.78 ? Math.max(0, y + 0.12) ** 2 * 700 : 0);
 
 /** Along the ground the top hand leads, with the front elbow up in front of the face as the bat comes down the line, and it goes on up with the hands from there. */
 const LEADS = ['backFootDefence', 'straightDrive', 'offDrive', 'coverDrive', 'onDrive'], leads = (k: string, s: string, i: number, y: number) => { const t = i * GRIP_STEP; return s === 'L' && LEADS.includes(k) && t > 0.5 && t < 0.96 ? Math.max(0, 0.02 - Math.max(0, t - CONTACT_T) * 0.3 - y) ** 2 * 900 : 0; };

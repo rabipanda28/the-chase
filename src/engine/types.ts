@@ -138,6 +138,16 @@ export interface Appeal {
   out: boolean;
 }
 
+/** What a shot paid most for: the length or the line for that stroke, going in the air, a change of pace, sheer pace, the same shot too often, a new batter, the rate, or a stroke this batter plays badly. */
+export type Cost = 'length' | 'line' | 'loft' | 'slower' | 'pace' | 'repeat' | 'new' | 'rate' | 'weak';
+/** A throw that ran past the stumps, after the runs called for were safely made. Times are in seconds from when it went past. */
+export interface Overthrow {
+  /** The end it was thrown to. */ past: 'striker' | 'bowler';
+  /** Who got to it, where and when. */ by: number; at: { x: number; z: number }; t: number;
+  /** One more run: its risk, which end it would be lost at, and by whom. */ risk: number; end: 'striker' | 'bowler'; victim: 'striker' | 'nonStriker'; time: number; throwTime: number;
+  /** Someone was there so soon that there was no run in it. */ saved: boolean;
+  took?: boolean; out?: boolean;
+}
 export interface BallRecord {
   n: number;
   over: number;
@@ -157,6 +167,9 @@ export interface BallRecord {
   options: RunOption[];
   /** Runs they ran or hit. Credited to the bat, unless they are byes. */
   batRuns: number;
+  overthrow?: Overthrow;
+  /** On a poor contact, what took most from its chance, where something clearly did. */
+  cost?: Cost;
   /** The runs came off the stumps with no touch of the bat. */
   byes?: boolean;
   extras: number;

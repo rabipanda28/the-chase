@@ -272,3 +272,10 @@ body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5
 .rise { font:600 11.5px/1 var(--cond); font-style:normal; color:var(--green); } .rise.bad { color:#ffb673; } .rise:empty { display:none; } .shot.rec .rise { color:var(--ink); }
 .groups { grid-template-columns:5fr 4fr 5fr 2.1fr; } @media (max-width:1180px) { .groups { grid-template-columns:5fr 5fr; } }
 @media (max-height:520px) and (min-width:561px) { #shots .loft { max-width:none; } } @media (max-height:520px) and (min-width:561px) and (max-width:700px) { #card .note .far { display:none; } }
+/* An overthrow: two answers, and no clock. */
+#run.two .timer { display:none; } #run.two .opts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+/* The shot stopped at contact. */
+#marks { position:fixed; inset:0; pointer-events:none; overflow:hidden; } #marks i,#marks span { position:absolute; left:0; top:0; } #marks i { width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:50%; border:3px solid var(--green); box-shadow:0 0 0 1px rgba(9,18,32,.6); } #marks i.no { border-color:#ff7a85; }
+#marks span { font:600 17px/1.15 var(--cond); padding:5px 10px; background:rgba(9,18,32,.86); border-radius:5px; white-space:nowrap; } #marks span::before { content:'✓ '; color:var(--green); } #marks span.no::before { content:'✗ '; color:#ff7a85; } #replay b { font-weight:inherit; }
+body.stilled #snick { visibility:hidden; }
+@media (max-height:500px) { body.stilled #board { visibility:hidden; } }

@@ -2,7 +2,7 @@ import { CONFIG } from './config';
 import { clamp, Rng, sigmoid } from './rng';
 import { classify, hurry, isLofted, isPunched, SHOTS, type Classification } from './shots';
 import { along, angleDiff, ballAt, angleTo, CONTACT, dirOf, dist, ropeDistance, STUMPS_Z } from './trajectory';
-import type { Bowling, Contact, Delivery, Difficulty, FieldSetting, HitPath, HitResult, HowOut, Player, RunOption, ShotId, Tier } from './types';
+import type { Bowling, Contact, Cost, Delivery, Difficulty, FieldSetting, HitPath, HitResult, HowOut, Overthrow, Player, RunOption, ShotId, Tier } from './types';
 
 export interface ShotContext {
   striker: Player;
@@ -31,6 +31,7 @@ export interface ShotOutcome {
   punch?: boolean;
   hit: HitResult | null;
   out: { how: HowOut; fielder: number } | null;
+  cost?: Cost;
   /** The dismissal that a free hit or no-ball cancelled. */
   reprieve: HowOut | null;
   explain: string;
@@ -58,6 +59,21 @@ export function contactScore(c: ShotContext, cls: Classification, lofted: boolea
   if (isPunched(c.shot, c.punch)) x += B.punchBonus;
   if (c.freeHit) x += B.freeHitBonus;
   return x;
+}
+
+/** The biggest single thing the shot paid for, read from the same sum that set its chance. Nothing that cost little is ever named, and nothing at all when what cost most was simply the batter's lack of skill: that is not a mistake. */
+export function costOf(c: ShotContext, cls: Classification, lofted: boolean): Cost | undefined {
+  const B = CONFIG.batting, skill = skillAgainst(c.striker, c.delivery.kind), defence = SHOTS[c.shot!].bat === 'defence', t = c.delivery.type;
+  const fit = B.fitWeight * (1 - cls.fit) + (cls.tier === 'risky' ? B.riskyPenalty + B.riskySkillPenalty * (1 - skill) : 0);
+  const paid: [Cost | 'skill', number][] = [[cls.lengthFit <= cls.lineFit ? 'length' : 'line', fit],
+    ['loft', lofted ? B.loftPenalty + B.loftSkillPenalty * (1 - c.striker.bat.power) + B.loftRepeatPenalty * Math.max(0, c.recentLofts - 2) : 0],
+    ['slower', !defence && (t === 'slowerBall' || t === 'cutter' || t === 'variation') ? B.deceptionPenalty * (1.3 - skill) : 0],
+    ['pace', B.hurryPenalty * hurry(c.shot!, c.delivery)],
+    ['repeat', defence ? 0 : B.repeatPenalty * Math.max(0, Math.min(B.repeatMax, c.repeats) - 1)],
+    ['new', B.newBatterPenalty * clamp(1 - c.strikerBalls / B.settleBalls, 0, 1)],
+    ['rate', B.pressureWeight * (1 - c.striker.bat.composure) * clamp((c.requiredRate - 6) / B.pressureRate, 0, 1.5)],
+    ['weak', c.striker.bat.weak.includes(c.shot!) ? -B.weakShot : 0], ['skill', B.skillWeight * (0.6 - skill)]];
+  const most = paid.reduce((a, b) => (b[1] > a[1] ? b : a)); return most[1] >= 0.3 && most[0] !== 'skill' ? most[0] : undefined;
 }
 
 export function timeToCover(metres: number, i: number, p: Player): number {
@@ -118,7 +134,7 @@ const norm = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
 export function playShot(c: ShotContext, rng: Rng): ShotOutcome {
   const d = c.delivery, safe = c.freeHit || d.noBall;
   const punch = isPunched(c.shot, c.punch), finish = (r: Omit<ShotOutcome, 'reprieve' | 'punch'>): ShotOutcome => {
-    const o = { ...r, punch };
+    const poor = r.contact === 'mistimed' || r.contact === 'edge' || r.contact === 'miss', cost = poor && c.shot !== 'leave' ? costOf(c, cls, r.lofted) : undefined, o = { ...r, punch, ...(cost ? { cost } : {}) };
     // Free hits and no-balls: only a run out counts.
     if (o.out && safe) return { ...o, out: null, reprieve: o.out.how, explain: `${o.explain}. Saved by the ${d.noBall ? 'no-ball' : 'free hit'}` };
     return { ...o, reprieve: null };
@@ -291,6 +307,28 @@ export function runOptions(hit: HitResult, striker: Player, nonStriker: Player, 
   // A fourth comes into it only when the third is there to be run.
   if (out.length > 3 && out[2].risk >= R.fourthIfThird) out.pop();
   return out;
+}
+
+/** Seconds for a batter to be home on an overthrow, from when the throw went past. */
+export const againTime = (speed: number) => CONFIG.running.wildCall + CONFIG.running.turnTime + CONFIG.running.pitch / speed;
+/** How far a wild throw has run on, out of the distance it would roll. */
+export const rolled = (u: number) => 1 - Math.exp(-1.1 * u);
+
+/**
+ * A wild throw runs past the stumps until somebody gets to it. With a fielder behind the line of the throw it is backed up at once;
+ * with nobody there the one waiting at the stumps has to turn and chase, and there may be another run in it.
+ */
+export function wildThrow(hit: HitResult, done: number, past: 'striker' | 'bowler', field: FieldSetting, players: (id: string) => Player, striker: Player, nonStriker: Player, rng: Rng): Overthrow {
+  const F = CONFIG.fielding, R = CONFIG.running, z0 = past === 'striker' ? STUMPS_Z : -STUMPS_Z, way = Math.atan2(-hit.at.x, z0 - hit.at.z) + (rng.range(-14, 14) * Math.PI) / 180, far = rng.range(8, 22);
+  const at = (u: number) => ({ x: Math.sin(way) * far * rolled(u), z: z0 + Math.cos(way) * far * rolled(u) }), from = (i: number) => (i === 0 ? { x: 0, z: -STUMPS_Z } : i === 1 ? { x: 0, z: STUMPS_Z } : field.spots[i]);
+  let t = 0.8, by = -1; for (; by < 0; t += 0.05) field.spots.forEach((s, i) => { if (by < 0 && i !== hit.fielder && (t > 7 || timeToCover(Math.max(0, dist(from(i), at(t)) - 0.6), i, players(s.playerId)) <= t)) by = i; });
+  t -= 0.05; const p = at(t), arm = players(field.spots[by].playerId).field.arm, n = done + 1;
+  const o = worst((['striker', 'bowler'] as const).map((end) => {
+    const victim = (end === 'bowler') === (n % 2 === 1) ? 'striker' as const : 'nonStriker' as const, time = againTime((victim === 'striker' ? striker : nonStriker).bat.speed);
+    const throwTime = t + F.pickup + F.release + dist(p, { x: 0, z: end === 'striker' ? STUMPS_Z : -STUMPS_Z }) / (F.throwSpeed * (0.8 + 0.4 * arm)) + F.gather;
+    return { runs: n, end, victim, time, throwTime, risk: fair(sigmoid((time - throwTime - R.margin) / R.riskSpread) * 0.97) };
+  }));
+  return { past, by, at: p, t, risk: o.risk, end: o.end, victim: o.victim, time: o.time, throwTime: o.throwTime, saved: o.risk > 0.6 };
 }
 
 /** The soonest any throw not yet made at time u could break the wicket at that end. */

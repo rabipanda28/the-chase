@@ -2,12 +2,13 @@ import { Beyond, type Hit } from './beyond';
 import * as THREE from 'three';
 import { CONFIG } from '../engine/config';
 import { beaten, effort, type Effort } from '../engine/effort';
+import { costWords, faultOf, FRONT, type Fault } from '../engine/fault';
 import type { Match, RunPlan } from '../engine/match';
-import { arrival, throwTime, type Returning, type RunAnalysis } from '../engine/outcome';
+import { againTime, arrival, rolled, throwTime, type Returning, type RunAnalysis } from '../engine/outcome';
 import { ALL_PLAYERS, HALCYON, UMBRAL } from '../engine/players';
 import { isLofted, isPunched } from '../engine/shots';
 import { angleTo, ballAt, CREASE_Z, dirOf, ropeDistance, STUMPS_Z } from '../engine/trajectory';
-import type { Appeal, BallRecord, Delivery, FieldSetting, HitResult, HowOut, ShotId } from '../engine/types';
+import type { Appeal, BallRecord, Cost, Delivery, FieldSetting, HitResult, HowOut, Overthrow, ShotId } from '../engine/types';
 import { Actor } from './actor';
 import type { CharacterAssets } from './assets';
 import { Flight } from './flight';
@@ -20,12 +21,14 @@ import type { Stage } from './stage';
 
 /** Everything needed to perform one ball. The same object is used live and for the replay. */
 interface Script {
-  delivery: Delivery; field: FieldSetting; shot: ShotId; lofted: boolean; punch?: boolean; contact: BallRecord['contact']; hit: HitResult | null;
+  delivery: Delivery; field: FieldSetting; shot: ShotId; lofted: boolean; punch?: boolean; contact: BallRecord['contact']; /** How the body shows what went wrong. */ fault?: Fault | null; cost?: Cost; hit: HitResult | null;
   /** The dismissal to act out, including one cancelled by a free hit. */
   how: HowOut | null; out: boolean; /** What the umpire had to judge. */ appeal?: Appeal | null; /** Time stops once the finger is up, for the player to ask for a review. */ wait?: boolean; bowler: string; striker: number; nonStriker: number;
-  run: { n: number; /** Last run they set off on: the one the wicket falls on, or n. */ to: number; option: RunAnalysis | null; /** Index of the batter run out, or null. */ wicket: number | null; end: 'striker' | 'bowler'; back: RunPlan['back']; /** Set off this much later than usual, having first stayed. */ late: number } | null;
+  run: { n: number; /** Last run they set off on: the one the wicket falls on, or n. */ to: number; option: RunAnalysis | null; /** Index of the batter run out, or null. */ wicket: number | null; end: 'striker' | 'bowler'; back: RunPlan['back']; /** Set off this much later than usual, having first stayed. */ late: number; /** A throw that ran past the stumps, and what they did about it. */ loose?: Overthrow | null } | null;
 }
-type Cam = 'field' | 'bowl' | 'follow' | 'boundary' | 'side' | 'replay' | 'celebrate' | 'orbit' | 'stumps' | 'catch' | 'batter' | 'runs' | 'leaving' | 'finale' | 'tense' | 'track' | 'nick';
+/** Something the stopped picture shows, and whether it is as it should be. */
+export interface Mark { ok: boolean; text: string; p: THREE.Vector3 }
+type Cam = 'field' | 'bowl' | 'follow' | 'boundary' | 'side' | 'replay' | 'celebrate' | 'orbit' | 'stumps' | 'catch' | 'batter' | 'runs' | 'leaving' | 'finale' | 'tense' | 'track' | 'nick' | 'still';
 export type Sfx = 'rope' | 'boards' | 'stand' | 'bat' | 'edge' | 'pad' | 'stumps' | 'bounce' | 'catch' | 'four' | 'six' | 'wicket' | 'drop' | 'throw';
 
 const V = () => new THREE.Vector3(), tmp = V(), tmp2 = V();
@@ -233,6 +236,7 @@ export class Director {
     const o = m.inPlay, s = this.s!;
     s.shot = shot; s.punch = isPunched(shot, punch); s.lofted = rec ? rec.lofted : !s.punch && isLofted(shot, lofted);
     if (rec) { s.contact = rec.contact; s.hit = rec.hit; s.how = rec.wicket?.how ?? rec.reprieve; s.out = !!rec.wicket; } else { s.contact = o!.contact; s.hit = o!.hit; s.how = o!.out?.how ?? null; s.out = !!o!.out; }
+    s.cost = rec ? rec.cost : o!.cost; s.fault = faultOf(s.cost, shot, s.delivery);
     const a = (s.appeal = rec ? rec.appeal : m.appeal); s.wait = !rec && !!a; if (a) { s.how = a.how; s.out = a.given; }
     this.clearGuide(); this.build(s); if (rec?.hit?.kind === 'fielded') { s.run = { n: 0, to: 0, option: null, wicket: null, end: 'striker', back: null, late: 0 }; this.buildRunning(s, this.tc); } this.running = true; this.speed = 1;
     if (prompt && s.wait) this.onPrompt = prompt; else if (prompt) { this.promptAt = this.tc + CONFIG.presentation.runPromptAt; this.onPrompt = prompt; if (s.hit?.kind === 'fielded') this.endAt = Infinity; }
@@ -288,7 +292,7 @@ export class Director {
   get goingFor() { return this.s?.run?.n ?? 0; }
   get canReplay() { return !!this.s && !!this.flight; }
   /** A replay is on: true for one the player asked for, which also shows the running. */
-  private again: { watch: boolean } | null = null;
+  private again: { watch: boolean; /** Stopped at contact: null until then, true while it is, false once it plays on. */ stop?: boolean } | null = null;
   /** Same script, same clock, different camera. The strike and the catch are slow, the flight between them is cut. */
   replay(watch = false): Promise<void> {
     const s = this.s!; this.finishWalks(); this.silent = true; this.again = { watch }; this.events = []; this.movers = [];
@@ -299,15 +303,32 @@ export class Director {
     this.stadium.wickets.striker.reset(); this.stadium.wickets.bowler.reset(); this.broken = null; this.umpires[0].act(P.UMP_READY, 0); this.squareLeg(); this.ball.visible = true; this.star = null;
     this.t = 0; this.build(s); this.ball.position.copy(this.flight!.from); if (s.run) this.buildRunning(s, this.tc + CONFIG.presentation.runPromptAt);
     this.camSide = -this.camSide; this.running = true; this.speed = 1;
-    if (s.run && s.run.wicket !== null) { const from = this.throwArrive - 1.3; while (this.t < from) this.step(1 / 30, false); this.setCam('stumps'); } else this.setCam('replay');
+    if (this.lost(s)) { while (this.t < 60 && (this.t < this.throwArrive - 1.3 || (s.run!.loose?.out && !this.extra))) this.step(1 / 30, false); this.setCam('stumps'); } else this.setCam('replay');
     this.speed = CONFIG.presentation.replaySpeed; const whole = this.endAt;
     if (!(watch && s.run?.n && !s.out)) this.endAt = Math.min(this.endAt, this.replayEnd(s));
     // A six is left in the air to end on the batter. It still lands, unseen, so the picture agrees with the card. So does a four still on its way to the rope.
     return new Promise((res) => { this.onEnd = () => { if (s.hit?.kind === 'six' || s.hit?.kind === 'four') while (this.t < whole) this.step(1 / 20, false); this.silent = false; this.again = null; res(); }; });
   }
+  /** A replay the player asked for stops where the bat meets the ball, once, for them to look at the shot. */
+  private get stops() { return !!this.again!.watch && this.again!.stop === undefined && this.cam === 'replay' && this.s!.shot !== 'leave'; }
+  get still() { return !!this.again?.stop; }
+  playOn() { if (!this.again?.stop) return; this.again.stop = false; this.marks = []; this.setCam('replay'); }
+  /** What the stopped picture shows, each at a place on the body. */
+  marks: Mark[] = [];
+  /** Up to three things about the shot, measured on the picture itself. A fault is marked only when it is the one that cost the shot, and a good thing only when it is plainly there. */
+  private judge(): Mark[] {
+    const s = this.s!, a = this.batter(s.striker), b = this.ball.position, out: Mark[] = [], words = costWords(s.cost, s.shot, s.delivery), bad = (p: THREE.Vector3) => out.push({ ok: false, text: words[0].toUpperCase() + words.slice(1), p }), good = (text: string, p: THREE.Vector3) => out.push({ ok: true, text, p });
+    const head = a.jointWorld('Head').clone(), toe = a.jointWorld('L Toe0').clone(), top = a.batPoint(0).clone(), end = a.batPoint(0.86).clone(), mid = a.batPoint(0.5).clone(), side = Math.abs(top.x - end.x) / top.distanceTo(end), high = b.y > 0.85, front = FRONT.includes(s.shot), straight = front || s.shot === 'backFootDefence'; head.y += 0.08;
+    if (s.fault === 'head') bad(head); else if (straight && !high && b.x - head.x > -0.06 && b.x - head.x < 0.36 && b.z - head.z > -0.48) good('Head over the ball', head); else if (!straight && !s.cost) good('Head still', head);
+    if (s.fault === 'foot') bad(toe); else if (front && !high && b.z - toe.z > -0.16 && b.z - toe.z < 0.42 && Math.abs(b.x - toe.x) < 0.42) good('Foot to the ball', toe);
+    if (s.fault === 'hand') bad(mid); else if (straight && side < 0.2 && top.y - end.y > 0.75 * top.distanceTo(end)) good('Straight bat', mid);
+    return out;
+  }
+  /** Where each mark is on the screen, from 0 to 1. */
+  get marked() { const c = this.stage.camera; return this.marks.map((m) => { tmp.copy(m.p).project(c); return { ...m, x: (tmp.x + 1) / 2, y: (1 - tmp.y) / 2 }; }); }
   /** How fast the replay goes at this moment, and where it cuts to next. */
   private pace() {
-    const s = this.s!, hit = s.hit, t = this.t, slow = CONFIG.presentation.replaySpeed, P2 = this.again!; if (s.run && s.run.wicket !== null) { this.speed = slow; return; }
+    const s = this.s!, hit = s.hit, t = this.t, slow = CONFIG.presentation.replaySpeed, P2 = this.again!; if (this.lost(s)) { this.speed = slow; return; }
     if (this.cam === 'replay') {
       this.speed = t < this.tc - 0.4 ? 0.7 : !hit || t < this.tc + 0.3 ? slow : 1;
       if (hit && this.far(hit) && t > this.tc + 0.42) { const to = this.tc + this.gatherPoint(hit) - 0.6; while (this.t < to) this.step(1 / 30, false); this.setCam('catch'); }
@@ -318,11 +339,13 @@ export class Director {
   }
   /** Caught well away from the bat, so the replay goes to the catch. */
   private far(h: HitResult) { return h.kind === 'caught' && Math.hypot(h.at.x, h.at.z - CREASE_Z) > 7; }
+  /** Somebody was run out, on a run that was called or on an overthrow. */
+  private lost(s: Script) { return !!s.run && (s.run.wicket !== null || !!s.run.loose?.out); }
   private replayEnd(s: Script) { if (s.hit?.kind === 'six') return this.tc + 2.7; if (s.hit && this.far(s.hit)) return this.tc + this.gatherPoint(s.hit) + 0.75;
-     return s.run && s.run.wicket !== null ? this.throwArrive + 0.7 : s.hit?.kind === 'caught' ? this.tc + this.gatherPoint(s.hit) + 0.95 : s.hit ? this.tc + Math.min(s.hit.t + 0.5, 4.6) : this.tc + 1.1; }
+     return this.lost(s) ? this.throwArrive + 0.7 : s.hit?.kind === 'caught' ? this.tc + this.gatherPoint(s.hit) + 0.95 : s.hit ? this.tc + Math.min(s.hit.t + 0.5, 4.6) : this.tc + 1.1; }
   /** Ends a replay early. It still runs on to its last frame unseen, so a broken wicket is never left standing. */
   skip() { if (this.running) { const quiet = this.silent; this.silent = true; for (let i = 0; i < 400 && this.t < this.endAt - 0.05; i++) this.step(1 / 20, false); this.silent = quiet; this.running = false; const f = this.onEnd; this.onEnd = null; f?.(); } }
-  private stop() { this.running = false; this.again = null; this.silent = false; this.onEnd = null; this.events = []; this.movers = []; this.promptAt = Infinity; this.runup = null; this.ballMode = () => {}; this.trail.visible = false; }
+  private stop() { this.running = false; this.again = null; this.silent = false; this.marks = []; this.onEnd = null; this.events = []; this.movers = []; this.promptAt = Infinity; this.runup = null; this.ballMode = () => {}; this.trail.visible = false; }
 
   private throwArrive = 0; private faults: string[] = [];
   private ev(t: number, f: () => void) { this.events.push({ t, f }); }
@@ -345,7 +368,7 @@ export class Director {
     if (!touches && stroke !== 'leave') { const b = anim.act.keys.find((k) => k.t === P.CONTACT_T)?.p.bat; if (b) { const high = b[1] + (BAT_SWEET * b[4]) / Math.hypot(b[3], b[4], b[5]); target.y = THREE.MathUtils.clamp(target.y, high - 0.3, high + 0.3); } }
     // The pull towards the ball belongs to the stroke alone. Set any earlier it drags the waiting batter down the pitch.
     const stand = { x: st.group.position.x, z: st.group.position.z };
-    const begin = Math.max(0, tc - P.CONTACT_T); st.contact = null; this.ev(begin, () => { st.contact = stroke === 'leave' ? null : { at: target, t: P.CONTACT_T, width: 0.075, stand, full }; st.act(anim.act, 0.16, P.CONTACT_T - tc + this.t - this.lastDt); }); // On the ball's clock, not the frame's: a frame late and the bat has gone past.
+    const begin = Math.max(0, tc - P.CONTACT_T); st.contact = null; this.ev(begin, () => { st.contact = stroke === 'leave' ? null : { at: target, t: P.CONTACT_T, width: 0.075, stand, full, fault: s.fault }; st.act(anim.act, 0.16, P.CONTACT_T - tc + this.t - this.lastDt); }); // On the ball's clock, not the frame's: a frame late and the bat has gone past.
     // A cut needs the arms free. With the ball close to the body the batter steps away to leg to make the room, rather than playing it from behind the hip.
     if (s.shot === 'squareCut' || s.shot === 'lateCut') {
       const b = anim.act.keys.find((k) => k.t === P.CONTACT_T)!.p.bat!, reach = -(b[0] + (BAT_SWEET * b[3]) / Math.hypot(b[3], b[4], b[5])) * st.scale, x0 = st.group.position.x, by = THREE.MathUtils.clamp(cp.x - x0 - reach, -0.45, 0);
@@ -353,7 +376,7 @@ export class Director {
     }
     // A ball that beats the bat goes past the batter, not through them: they step just clear of its line.
     else if (!s.hit && s.how !== 'lbw' && s.how !== 'stumped' && !(s.contact === 'miss' && d.hitsStumps && !s.how)) {
-      const b = f.at(f.timeAt(0.1)), x0 = st.group.position.x, x = (b.x - x0) / st.scale, room = ROOM[stroke][Math.round((b.y / st.scale - 0.1) / 0.2)];
+      const b = f.at(f.timeAt(0.1)), x0 = st.group.position.x, x = (b.x - x0) / st.scale, room = ROOM[stroke]?.[Math.round((b.y / st.scale - 0.1) / 0.2)];
       if (room && x > room[0] && x < room[1]) { const off = x - room[0], leg = x - room[1], by = (off < -leg ? off : leg) * st.scale; stand.x += by; this.movers.push((t) => { if (t >= begin && t <= tc + 0.05) st.place(x0 + by * ease((t - begin) / (tc - begin - 0.06)), st.group.position.z); }); }
     }
     st.look = null;
@@ -508,7 +531,7 @@ export class Director {
           const dx = b.group.position.x - px, dz = b.group.position.z - pz, along = Math.abs(dx * ux + dz * uz), off = dx * uz - dz * ux; if (along > 2.4 || Math.abs(off) > 1.1) { if (along > 3) pass.delete(b); continue; }
           if (!pass.has(b)) pass.set(b, keeper && lane > 0 ? -this.keeperGo : off > 0 ? -1 : 1); const side = pass.get(b)!, push = Math.max(0, 0.95 + off * side) * (1 - ease((along - 0.3) / 2.1)) * Math.min(1, (t1 - t) / 0.2); if (push > 0) { want.x += uz * side * push; want.z -= ux * side * push; }
         }
-        aside.addScaledVector(want.sub(aside).multiplyScalar(Math.min(1, this.lastDt * 8)).clampLength(0, 2.5 * this.lastDt), 1); px += aside.x; pz += aside.z;
+        aside.addScaledVector(want.sub(aside).multiplyScalar(Math.min(1, this.lastDt * 8)).clampLength(0, 2.5 * this.lastDt), 1); const back = full ? 1 - ease((t - t1 + 0.4) / 0.4) : 1; /* Full length has to end at the ball, however far round they went. */ px += aside.x * back; pz += aside.z * back;
         taker.place(px, pz, yaw + angle(dir - yaw) * ease((t - t1 + 0.32) / 0.36)); taker.look = this.ball.position;
       });
       this.ev(tc + actT - lead, () => {
@@ -638,7 +661,17 @@ export class Director {
           if (leg === 90 && u >= 0.95 && down !== 2 && (!late || t - late > 0.65)) { leg = 91; if (run.wicket !== i) a.clip('idle1', 1, 0.35); }
         };
         const stopIn = (v: number) => THREE.MathUtils.clamp((2 * (down === 2 ? 2.1 : 2.8)) / v, 0.5, 1.1) * (v < 4 ? 0.5 : 1);
+        let xs: { x: number; z: number; v: number } | null = null, xd = 0;
         this.movers.push((t) => {
+          const X = this.extra; if (X && t >= X.from) {
+            // Off again on the overthrow, from wherever they had got to.
+            const dir = home * (X.n % 2 ? 1 : -1), due = X.home[isS ? 0 : 1], lost = !!run.loose?.out && (run.loose.victim === 'striker') === isS, zB = dir * (CREASE_Z + 0.15 - P.REACH.run); if (!xs) { xs = { x: a.group.position.x, z: a.group.position.z, v: this.velocity(a).vz }; a.look = null; a.watch = null; this.locomote(a, 6.4, 0.2); }
+            if (lost && t > this.throwArrive + 0.05) { beaten ??= { x: a.group.position.x, z: a.group.position.z, v: this.velocity(a).vz, t: t - this.lastDt }; this.run(a, beaten.x, beaten.z + brake(beaten.v, t - beaten.t, 1.1), side0, face(dir)); return; }
+            const T = due - X.from, q = THREE.MathUtils.clamp((t - X.from) / T, 0, 1), e = q < 0.2 ? (q * q) / 0.36 : (q - 0.1) / 0.9, xl = xs.x + (lane - xs.x) * ease((t - X.from) / 0.6), pace = Math.abs(zB - xs.z) / (0.9 * T);
+            if (!xd && due - t < 0.38) { xd = 1; a.act(P.SLIDE_BAT, 0.12, a.inStep(P.SLIDE_BAT)); }
+            if (t <= due) { this.run(a, xl, xs.z + (zB - xs.z) * e + brake(xs.v, t - X.from, 0.25) * (1 - e), side0, face(dir)); return; }
+            const secs = stopIn(pace), over = brake(pace, t - due, secs); if (xd === 1 && t - due > 0.2) { xd = 2; this.locomote(a, 4, 0.2); } this.run(a, xl, zB + dir * over, side0, face(dir)); if (xd === 2 && t - due > secs) { xd = 3; a.clip('idle1', 1, 0.35); } return;
+          }
           const b = run.back, xx = x0 + (lane - x0) * ease((t - t0) / 0.6);
           // Run out with yards to go: no use diving now, so they pull up.
           if (!beaten && run.wicket === i && !down && t > this.throwArrive + 0.05 && !end?.k) beaten = { x: a.group.position.x, z: a.group.position.z, v: this.velocity(a).vz, t: t - this.lastDt };
@@ -681,7 +714,7 @@ export class Director {
 
   /** Pick up, throw, gather. Built again if the batters change their minds before the throw. */
   private buildThrow(s: Script, now: number) {
-    this.events.length = this.runEvents; this.movers.length = this.runMovers; this.ballMode = this.inFlight;
+    this.events.length = this.runEvents; this.movers.length = this.runMovers; this.ballMode = this.inFlight; this.extra = null; this.chase = null; this.answer = null;
     if (s.hit!.kind !== 'fielded') { this.throwArrive = Infinity; this.armAt = this.deadAt - 0.25; return; } // No throw to come.
     const r = s.run!, h = s.hit!, tc = this.tc, S = this.batter(s.striker), N = this.batter(s.nonStriker), taker = this.gatherer!, arm = ALL_PLAYERS[s.field.spots[h.fielder].playerId].field.arm, end = r.n ? r.end : 'striker', out = r.wicket !== null;
     const sp = (i: number) => HALCYON.players[i].bat.speed; if (r.back) now = Math.max(now, tc + r.back.u);
@@ -694,7 +727,7 @@ export class Director {
           // The throw would have beaten them and luck saved them. It comes just when it would for a run-out, and misses or goes down. If it was that close anyway, they are home by a whisker.
           const early = show; if (early > vict - 0.3 || !r.option.risk) arrive = vict + 0.08; else { arrive = early; this.missed = taker === (end === 'striker' ? this.fielders[s.field.spots[1].playerId] : this.fielders[s.bowler]) || Math.floor(h.t * 1000) % 2 ? 'wide' : 'dropped'; }
         } }
-    const flat = throwM / 36, miss = this.missed, least = out || miss ? Math.min(gT + 0.75, tc + r.option!.time - 0.16) : 0; arrive = out || miss ? Math.max(arrive, least) : Math.max(arrive, gT + 0.75, now + 0.35 + flat); this.throwArrive = arrive;
+    let miss = this.missed; const flat = throwM / 36, miss0 = this.missed, least = out || miss0 ? Math.min(gT + 0.75, tc + r.option!.time - 0.16) : 0; arrive = out || miss0 ? Math.max(arrive, least) : Math.max(arrive, gT + 0.75, now + 0.35 + flat); this.throwArrive = arrive; let wild: Overthrow | null = null;
     const receiver = end === 'striker' ? this.fielders[s.field.spots[1].playerId] : this.fielders[s.bowler], self = receiver === taker, release = (at: number) => Math.max(gT + 0.12, Math.min(now + 0.3, at - 0.12), Math.min(Math.max(gT + 0.8, at - Math.max(0.35, throwM / 21, lob)), at - 0.12, at - throwM / 36)), wind = (rel: number) => Math.max(gT + 0.05, rel - 0.3, r.back ? Math.min(now, rel - 0.05) : 0), relT = release(arrive), armT = wind(relT), from = V(); let released = false;
     // The throw is shown a little later than the soonest it could come, so the batter is in sight of the line. That buys no extra time to change the call.
     // It closes at the same moment whether or not the throw will beat them, so the button never gives the result away.
@@ -713,7 +746,7 @@ export class Director {
     this.holdUp(taker, Math.max(gT + (this.stretch ? 0.95 : 0.4), this.t), armT - 0.2, stumpsZ);
     if (!self) {
       this.ev(Math.max(now, tc + 0.6), () => { const rx = end === 'striker' ? 0.35 : 0.42, rz = stumpsZ + hz * near * 0.85, x0 = receiver.group.position.x, z0 = receiver.group.position.z, y0 = receiver.group.rotation.y, t0 = this.t - this.lastDt, far = Math.hypot(rx - x0, rz - z0), t1 = Math.max(t0 + 0.4, Math.min(arrive - (swept ? P.STUMP_T.hit : 0.35), t0 + 0.35 + far / 5.4)), { vx, vz } = this.velocity(receiver), step1 = arrive - 0.15, step0 = Math.max(relT + 0.12, step1 - 0.8); this.receiver = receiver; if (off) this.ev(Math.max(step0, t1), () => this.locomote(receiver, Math.abs(off) / (step1 - step0))); if (far > 0.3) this.locomote(receiver, Math.min(6.5, far / (t1 - t0))); this.movers.push((t) => { const q = travel(t - t0, t1 - t0, 0), on = brake(1, t - t0, 0.3), run = far > 0.6 ? Math.atan2(rx - x0, rz - z0) : y0, to = swept ? (hz * near > 0 ? Math.PI : 0) : Math.atan2(h.at.x - rx, h.at.z - rz); const y = y0 + angle(run - y0) * ease((t - t0) / turnFor(run - y0)); receiver.place(x0 + vx * on + (rx - x0 - vx * 0.15) * q + (off ? off * ease((t - step0) / (step1 - step0)) : 0), z0 + vz * on + (rz - z0 - vz * 0.15) * q, y + angle(to - y) * ease((t - t1 + 0.35) / Math.max(0.4, turnFor(to - y)))); }); if (swept) this.ev(arrive - P.STUMP_T.hit, () => { const k = receiver.scale, g = receiver.group.position, side = hz * near > 0 ? -1 : 1; receiver.look = this.ball.position; receiver.act(P.KEEPER_STUMP(((to.x - g.x) * side) / k, takeY / k, (-g.x * side) / k, Math.abs(g.z - stumpsZ) / k), 0.12); });
-        else this.ev(arrive - 0.35, () => { receiver.look = this.ball.position; receiver.act(loose ? P.catchAt(takeY / receiver.scale) : P.CATCH_LOW, 0.2, 0.05); }); });
+        else this.ev(arrive - 0.35, () => { receiver.look = this.ball.position; if (!wild) receiver.act(loose ? P.catchAt(takeY / receiver.scale) : P.CATCH_LOW, 0.2, 0.05); }); });
       if (this.stretch === 'slide') this.turn(taker, 0, stumpsZ, gT + 0.06, THREE.MathUtils.clamp(armT - gT, 0.45, 0.75)); /* Round on the slide and up facing the throw, not a spin on one knee. */ else this.turn(taker, 0, stumpsZ, Math.max(gT + (this.stretch ? 0.32 : 0.1), armT - 0.22)); this.ev(armT, () => { taker.look = null; taker.act(P.THROW, 0.12); this.sfx('throw', 0.4); }); this.ev(armT + P.THROW.dur, () => { if (!('clip' in taker.playing)) { taker.look = this.ball.position; taker.clip('idle1', 1, 0.45); } });
     } else { this.turn(taker, 0, stumpsZ, gT + 0.15); this.ev(gT + 0.4, () => { if (out || miss) taker.act(P.THROW, 0.12); else taker.clip('idle1', 1, 0.3); }); }
     // Too late to run anyone out alone, with nobody behind the stumps to throw to: they keep hold of it.
@@ -721,6 +754,12 @@ export class Director {
       // A hand's width from the stumps, on the side away from whoever is waiting behind them.
       past.set(-h.at.x, 0, stumpsZ - h.at.z).normalize(); const w = 0.27 * (past.z * 0.38 - past.x * 0.85 * Math.sign(stumpsZ) > 0 ? -1 : 1); to.x += past.z * w; to.z -= past.x * w;
     }
+    // The call is final as the arm goes back, and only then is it known whether the throw goes wild.
+    if (!self && !out && r.n && !r.back) this.ev(armT, () => {
+      wild = r.loose === undefined ? (r.loose = this.again ? null : this.onThrow?.() ?? null) : r.loose; if (!wild) return;
+      const w = wild, dx = w.at.x, dz = w.at.z - stumpsZ, L = Math.hypot(dx, dz) || 1, wide = 0.75 * (Math.abs(dz) > Math.abs(dx) ? 1 : -Math.sign(stumpsZ) * Math.sign(dx)); miss = 'wide'; this.missed = null;
+      to.set((dz / L) * wide, 0.75, stumpsZ - (dx / L) * wide); this.endAt = Infinity; this.overrun(s, w, arrive, last, taker, receiver);
+    });
     let spill: THREE.Vector3 | null = null; const land = V(), sides = new Map<Actor, number>();
     if (self && !out && !miss) this.ballMode = prev; else
     this.ballMode = (t) => {
@@ -734,7 +773,7 @@ export class Director {
           // Into the hands, and over the bails on the way if the stumps are in between.
           const b = this.ball.position; b.addScaledVector(this.hands(receiver, H1, H2).sub(to), hop ? Math.max(0, u) ** 2 : q * q); const over = 0.84 - b.y; if (over > 0) b.y += over * Math.exp(-(((b.z - stumpsZ) / 0.2) ** 2) - (b.x / 0.25) ** 4);
         } }
-      else if (swept) this.hold(receiver); else if (out) { const u = t - arrive; this.ball.position.set(to.x + u, Math.max(0.036, 0.6 + u - 4.9 * u * u), to.z + Math.sign(stumpsZ) * Math.min(3, u * 4)); } else if (miss) {
+      else if (swept) this.hold(receiver); else if (out) { const u = t - arrive; this.ball.position.set(to.x + u, Math.max(0.036, 0.6 + u - 4.9 * u * u), to.z + Math.sign(stumpsZ) * Math.min(3, u * 4)); } else if (wild) { spill ??= this.ball.position.clone(); this.runaway(t, arrive, spill, wild); } else if (miss) {
         // On past the stumps and along the ground, or out of the hands and down by the feet.
         spill ??= this.ball.position.clone(); const u = t - arrive, far = miss === 'wide' ? 5.5 * (1 - Math.exp(-1.7 * u)) : 1.1 * (1 - Math.exp(-3 * u)), fall = spill.y + (miss === 'wide' ? 0 : 1.1 * u) - 4.9 * u * u, dir = miss === 'wide' ? past : H1.set(-0.8, 0, -Math.sign(stumpsZ) * 0.6);
         this.ball.position.set(spill.x + dir.x * far, Math.max(0.036, fall), spill.z + dir.z * far);
@@ -746,6 +785,53 @@ export class Director {
     // A tight one goes to the stumps, in or out, so the picture does not tell before the bails do.
     if (out || miss || (r.option!.risk > 0 && Math.abs(arrive - tc - r.option!.time) < 0.3)) this.ev(Math.max(now + 0.01, arrive - 1.4, armT), () => { if (this.cam !== 'replay' && this.cam !== 'stumps') this.setCam('stumps'); });
     this.breakEnd = end;
+  }
+  /** Asked as the ball leaves the hand: does the throw go wild? */
+  onThrow: (() => Overthrow | null) | null = null;
+  /** Asked once it is past the stumps and there may be another run in it. */
+  onWild: ((w: Overthrow) => void) | null = null;
+  /** The run on the overthrow: when they set off, when each is home, who has the ball and when it is at the stumps. */
+  private extra: { from: number; home: [number, number]; n: number } | null = null;
+  private chase: { a: Actor; got: number; rel: number; arrive: number; to: THREE.Vector3; from: THREE.Vector3; taker: Actor | null; out: boolean } | null = null;
+  /** The ball on its way past the stumps, in the hands of whoever got to it, and then thrown in. */
+  private runaway(t: number, arrive: number, spill: THREE.Vector3, w: Overthrow) {
+    const c = this.chase, b = this.ball.position, got = c?.got ?? arrive + w.t; if (!c || t < got) { const u = t - arrive, q = rolled(u) / rolled(got - arrive), y = spill.y + 1.2 * u - 4.9 * u * u; b.set(spill.x + (w.at.x - spill.x) * q, Math.max(0.036 + 0.05 * Math.abs(Math.sin(u * 9)) * Math.exp(-2 * u), y), spill.z + (w.at.z - spill.z) * q); const near = ease((t - got + 0.2) / 0.2); if (c && near > 0) b.lerp(this.hands(c.a, H1, H2), near); return; }
+    if (t < c.rel || (!c.taker && !c.out)) { this.hold(c.a); c.from.copy(b); return; } this.held = false;
+    if (t < c.arrive) { const q = (t - c.rel) / (c.arrive - c.rel), L = c.from.distanceTo(c.to); b.lerpVectors(c.from, c.to, q); b.y += L * 0.18 * q * (1 - q); if (c.taker) b.addScaledVector(this.hands(c.taker, H1, H2).sub(c.to), q * q); }
+    else if (c.out) { const u = t - c.arrive, e = Math.sign(c.to.z); b.set(c.to.x + u, Math.max(0.036, 0.6 + u - 4.9 * u * u), c.to.z + e * Math.min(3, u * 4)); } else if (c.taker) this.hold(c.taker);
+  }
+  /** What everyone does about a wild throw. */
+  private overrun(s: Script, w: Overthrow, arrive: number, last: number, thrower: Actor, receiver: Actor) {
+    const call = CONFIG.running.wildCall, base = Math.max(arrive + call - 0.15, last + 0.25), at = (u: number) => base + u - call, got = Math.max(at(w.t), arrive + 1), who = this.fielders[s.field.spots[w.by].playerId];
+    this.chase = { a: who, got, rel: Infinity, arrive: Infinity, to: V(), from: V(), taker: null, out: false };
+    this.ev(arrive + 0.02, () => { receiver.look = this.ball.position; if (who !== receiver) this.turn(receiver, w.at.x, w.at.z, this.t, 0.35); });
+    // Whoever is nearest gets to it, running on to the ball and not stopping dead at it.
+    this.ev(arrive + 0.15, () => {
+      this.movers.length = this.runMovers; // What they were doing about the throw is over.
+      const t0 = this.t - this.lastDt, x0 = who.group.position.x, z0 = who.group.position.z, d = Math.hypot(w.at.x - x0, w.at.z - z0), go = Math.max(0, d - 0.35), y0 = who.group.rotation.y, to = Math.atan2(w.at.x - x0, w.at.z - z0), { vx, vz } = this.velocity(who); who.look = null; who.watch = null; this.locomote(who, go / Math.max(0.5, got - t0), 0.18);
+      this.heading = { a: who, x: w.at.x, z: w.at.z, from: x0, until: got, at: (t, o) => { const q = go * travel(t - t0, got - t0, 0.15); return o.set(x0 + Math.sin(to) * q, 0, z0 + Math.cos(to) * q); } };
+      this.movers.push((t) => { const q = go * travel(t - t0, got - t0, 0.15), on = brake(1, t - t0, 0.3), past = brake(0.6, t - got, 0.45); who.place(x0 + Math.sin(to) * (q + past) + vx * on, z0 + Math.cos(to) * (q + past) + vz * on, t < got ? y0 + angle(to - y0) * ease((t - t0) / 0.3) : who.group.rotation.y); });
+    });
+    this.ev(got - 0.3, () => { who.act(P.CATCH_LOW, 0.2, 0.05); });
+    const done = (secs: number) => { this.endAt = Math.max(this.t + 0.1, secs); }, settle = () => { this.ev(got + 0.6, () => { if (!('clip' in who.playing)) who.clip('idle1', 1, 0.4); }); done(got + 0.7); };
+    const answer = (x: Overthrow) => { s.run!.loose = x; if (x.took) this.again1(s, x, at, got, who, done); else settle(); };
+    if (w.saved) { settle(); return; }
+    if (w.took !== undefined) { this.ev(base, () => answer(w)); return; } // Seen again.
+    this.ev(base, () => { this.speed = 0; this.answer = (x) => { this.answer = null; this.speed = 1; answer(x); }; this.onWild?.(w); });
+  }
+  private answer: ((w: Overthrow) => void) | null = null;
+  /** The player has said whether to take another. */
+  another(w: Overthrow) { this.answer?.(w); }
+  /** One more run, and the throw that follows it. */
+  private again1(s: Script, w: Overthrow, at: (u: number) => number, got: number, who: Actor, done: (t: number) => void) {
+    const home = (i: number) => at(againTime(HALCYON.players[i].bat.speed)), h: [number, number] = [home(s.striker), home(s.nonStriker)], out = !!w.out, due = w.victim === 'striker' ? h[0] : h[1], z = w.end === 'striker' ? STUMPS_Z : -STUMPS_Z;
+    const far = Math.hypot(w.at.x, w.at.z - z), least = got + 0.5 + far / 36, arrive = out ? Math.max(least, due - 0.3) : Math.max(at(w.throwTime), least, due + 0.1), rel = Math.max(got + 0.4, arrive - Math.max(0.3, far / 24)), c = this.chase!, mate = this.fielders[w.end === 'striker' ? s.field.spots[1].playerId : s.bowler], taker = mate === who || out ? null : mate;
+    this.extra = { from: this.t, home: h, n: s.run!.to }; Object.assign(c, { rel, arrive, out, taker }); c.to.set(out ? 0 : 0.4, out ? 0.6 : 0.95, z + (out ? 0 : Math.sign(z) * 0.4)); this.throwArrive = arrive;
+    // The one who chased it may be the one who would take the throw: then they keep hold of it, unless there is a wicket to throw down.
+    const wind = Math.max(got + 0.15, rel - 0.3); this.turn(who, 0, z, got + 0.05, 0.3); if (out || taker) this.ev(wind, () => { who.look = null; who.act(P.THROW, 0.12); this.sfx('throw', 0.4); }); this.ev(wind + P.THROW.dur + 0.1, () => { if (!('clip' in who.playing)) who.clip('idle1', 1, 0.45); });
+    if (mate !== who) { const g = mate.group.position, x0 = g.x, z0 = g.z, x1 = 0.4, z1 = z + Math.sign(z) * 0.85, d = Math.hypot(x1 - x0, z1 - z0), t0 = this.t, T = Math.min(arrive - 0.4 - t0, 0.5 + d / 5); if (d > 0.5 && T > 0.3) { this.locomote(mate, d / T); this.movers.push((t) => { const q = travel(t - t0, T, 0); mate.place(x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, t < t0 + T ? Math.atan2(x1 - x0, z1 - z0) : mate.group.rotation.y); }); } this.turn(mate, w.at.x, w.at.z, t0 + Math.max(0.1, T), 0.3); if (taker) this.ev(arrive - 0.35, () => { mate.look = this.ball.position; mate.act(P.CATCH_LOW, 0.2, 0.05); }); }
+    if (w.risk > 0) this.ev(Math.max(this.t + 0.5, arrive - 1.3), () => { this.breakEnd = w.end; if (this.cam !== 'replay' && this.cam !== 'stumps') this.setCam('stumps'); });
+    if (out) { s.out = true; s.how = 'run out'; this.breakEnd = w.end; this.ev(arrive, () => { this.break(w.end, 0, 1); this.sfx('stumps'); }); this.star = who; this.ending(s, arrive + 0.1); } else done(Math.max(arrive + 0.4, Math.max(...h) + 0.55));
   }
   /** A throw is aimed past whoever is in its way, not through them. Each is passed on one side all along. q is the share of the way it has come. */
   private pastBodies(from: THREE.Vector3, to: THREE.Vector3, q: number, who: Actor[], sides: Map<Actor, number>, secs: number) {
@@ -807,7 +893,7 @@ export class Director {
         a.place(w.x, w.z, y + THREE.MathUtils.clamp(angle(w.yaw - y), -turn, turn)); if (!w.there) { w.there = true; w.done(); } if (Math.abs(angle(w.yaw - y)) <= turn) this.walkers.delete(a);
       } else a.place(p.x + (dx / d) * st, p.z + (dz / d) * st, y + THREE.MathUtils.clamp(angle(Math.atan2(dx, dz) - y), -turn, turn)); }
     if (this.runup) { this.updateRunup(dt); if (this.runup) { this.actors(dt); this.inFingers(this.runup.bowler); } }
-    else if (this.running) { if (this.again) { this.pace(); this.step(dt * this.speed, true); } else this.step(sdt, true); }
+    else if (this.running) { if (this.again) { if (!this.again.stop) this.pace(); if (this.stops && this.t + dt * this.speed >= this.tc) { this.step(Math.max(1e-4, this.tc - this.t), true); this.again.stop = true; this.speed = 0; this.marks = this.judge(); this.setCam('still'); } else if (!this.again.stop) this.step(dt * this.speed, true); } else this.step(sdt, true); }
     else {
       // The ball is dead: whoever was still on the run stands up rather than running on the spot.
       if (this.speed) for (const a of [...Object.values(this.fielders), ...Object.values(this.batters)]) { const p = a.playing; if ('clip' in p && p.clip in PACE && !this.walkers.has(a)) a.clip('idle1', 1, 0.35); }
@@ -892,6 +978,7 @@ export class Director {
       case 'batter': { const g = this.batter(s!.striker).group, yaw = g.rotation.y + 0.45 * this.camSide; p.set(g.position.x + Math.sin(yaw) * 5, 1.5, g.position.z + Math.cos(yaw) * 5 + this.camT * 0.1); l.copy(g.position).setY(1.15); fov = 32; k = 6; break; }
       // Between balls in a tight last over: from the turf in front of the batter, with the crowd on its feet behind.
       case 'tense': { const q = ease(this.camT / 3), tall = this.stage.camera.aspect < 1; p.set(-1.9 + 0.5 * q, 0.35, CREASE_Z - 6.4 + 0.9 * q); l.set(0, tall ? 1.15 : 1.0, CREASE_Z); fov = tall ? 34 : 24; k = 8; break; }
+      case 'still': { const tall = this.stage.camera.aspect < 1, h = this.batter(s!.striker).jointWorld('Pelvis', H1), z = h.z * 0.6 + this.ball.position.z * 0.4; p.set(h.x + 3.9, 1.25, z - 1); l.set(h.x, tall ? 0.72 : 0.85, z); fov = tall ? 46 : 34; break; }
       case 'nick': { // Close on the bat as the ball goes past it, from down the pitch and a little to the off side.
         const at = this.flight!.at(this.tc), tall = this.stage.camera.aspect < 1; p.set(at.x + 1.1, at.y + 0.45, at.z - 3.4); l.set(at.x - 0.08, at.y + (tall ? 0.02 : 0), at.z); fov = tall ? 25 : 18; k = 7; break; }
       case 'track': { const tall = this.stage.camera.aspect < 1; p.set(0.12, 3.2, STUMPS_Z - 15); l.set(tall ? 0 : -0.5, tall ? -1.44 : -0.6, STUMPS_Z); fov = tall ? 24 : 17; k = 6; break; }
@@ -904,7 +991,7 @@ export class Director {
     const c = this.stage.camera; c.position.copy(this.camPos); c.lookAt(this.camLook); this.liftNow += ((this.cam === 'bowl' ? this.lift : 0) - this.liftNow) * (1 - Math.exp(-dt * 6)); c.fov = this.camFov; if (this.liftNow > 0.002) c.setViewOffset(1000 * c.aspect, 1000, 0, 1000 * this.liftNow, 1000 * c.aspect, 1000); else c.clearViewOffset(); c.updateProjectionMatrix();
     // Keep the ball readable at a distance, as a long broadcast lens would.
     const far = c.position.distanceTo(this.ball.position) * Math.tan((this.camFov * Math.PI) / 360); this.ball.scale.setScalar(this.held ? 1 : Math.max(1, (far * 0.0075) / 0.036)); this.trail.scale.x = this.trail.scale.y = this.ball.scale.x;
-    const tight = this.cam === 'bowl' || this.cam === 'side' || this.cam === 'replay' || this.cam === 'stumps' || this.cam === 'celebrate' || this.cam === 'catch' || this.cam === 'batter' || this.cam === 'leaving' || this.cam === 'finale' || this.cam === 'tense' || this.cam === 'track' || this.cam === 'nick';
+    const tight = this.cam === 'bowl' || this.cam === 'side' || this.cam === 'replay' || this.cam === 'stumps' || this.cam === 'celebrate' || this.cam === 'catch' || this.cam === 'batter' || this.cam === 'leaving' || this.cam === 'finale' || this.cam === 'tense' || this.cam === 'track' || this.cam === 'nick' || this.cam === 'still';
     focusShadows(this.stage.scene, this.cam === 'field' || this.cam === 'orbit' ? tmp.set(0, 0, 0) : this.cam === 'bowl' ? tmp.set(0, 0, 0) : this.camLook, this.cam === 'field' || this.cam === 'orbit' ? 68 : tight ? 17 : 30);
   }
 
@@ -914,7 +1001,7 @@ export class Director {
     const shouldFall = how === 'bowled' || how === 'stumped' || how === 'run out'; if (down !== shouldFall) e.push(`${id}: wicket ${down ? 'fell' : 'stood'} but the card says ${how ?? 'not out'}`);
     if (this.broken && how === 'run out' && this.broken.w !== w[r.throwEnd]) e.push(`${id}: wrong wicket broken`);
     const out = Math.hypot(bp.x, bp.z); if ((r.hit?.kind === 'four' || r.hit?.kind === 'six') && out < CONFIG.fielding.boundary - 6) e.push(`${id}: ${r.hit.kind} but the ball is ${out.toFixed(1)} m out`);
-    if (r.runsAttempted && r.hit?.kind === 'fielded') for (const [i, home] of [[r.striker, 1], [r.nonStriker, -1]] as const) { const z = this.batter(i).group.position.z, done = r.sentBack ? r.sentBack - 1 : r.runsAttempted, side = done % 2 ? -home : home; if (Math.sign(z) !== side) e.push(`${id}: ${r.runsAttempted} attempted but batter ${i} is at z ${z.toFixed(1)}`); else if (!r.wicket && Math.abs(z) < CREASE_Z) e.push(`${id}: batter ${i} never made the crease (${z.toFixed(1)})`); }
+    if (r.runsAttempted && r.hit?.kind === 'fielded') for (const [i, home] of [[r.striker, 1], [r.nonStriker, -1]] as const) { const z = this.batter(i).group.position.z, done = (r.sentBack ? r.sentBack - 1 : r.runsAttempted) + (r.overthrow?.took ? 1 : 0), side = done % 2 ? -home : home; if (Math.sign(z) !== side) e.push(`${id}: ${r.runsAttempted} attempted but batter ${i} is at z ${z.toFixed(1)}`); else if (!r.wicket && Math.abs(z) < CREASE_Z) e.push(`${id}: batter ${i} never made the crease (${z.toFixed(1)})`); }
     return e;
   }
   private stageZ = 0;

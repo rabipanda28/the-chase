@@ -95,7 +95,7 @@ export function playOut(m: Match, bot: Bot): Match {
   while (m.phase !== 'over') {
     m.prepare();
     const c = bot.shot(m);
-    if (m.play(c.shot, c.lofted, c.punch)) continue; if (m.phase === 'review') m.review(bot.review?.(m) ?? false); else m.run(bot.runs(m));
+    if (m.play(c.shot, c.lofted, c.punch)) continue; if (m.phase === 'review') m.review(bot.review?.(m) ?? false); else m.run(bot.runs(m), true);
   }
   return m;
 }

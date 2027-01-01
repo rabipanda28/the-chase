@@ -2,19 +2,20 @@ import { bowl, legalBowlers, overHead, reachOf } from './bowling';
 import { chooseBowler, setField, type CaptainView } from './captain';
 import { confidenceOf, controlFrom, moodOf, type Mood } from './confidence';
 import { CONFIG } from './config';
-import { playShot, quickestThrow, returnOption, runOptions, skillAgainst, type Returning, type RunAnalysis, type ShotOutcome, asFielded, inGloves, lateBy, offStumps, stillLive } from './outcome';
+import { playShot, quickestThrow, returnOption, runOptions, skillAgainst, type Returning, type RunAnalysis, type ShotOutcome, asFielded, inGloves, lateBy, offStumps, stillLive, wildThrow } from './outcome';
 import { ALL_PLAYERS, HALCYON, UMBRAL } from './players';
 import { appealFor, captainReviews, decide, reviewLost, story } from './review';
 import { Rng } from './rng';
 import { SHOTS } from './shots';
 import { createSetup, type MatchSetup } from './setup';
-import type { Appeal, BallRecord, HitResult, BatterInnings, BowlerFigures, Delivery, Difficulty, Dismissal, FieldSetting, Player, Result, ShotId } from './types';
+import { STUMPS_Z } from './trajectory';
+import type { Appeal, BallRecord, HitResult, BatterInnings, BowlerFigures, Delivery, Difficulty, Dismissal, FieldSetting, Overthrow, Player, Result, ShotId } from './types';
 
 /** What the batters are doing once the ball is in play. `out` is only revealed by the throw. */
 export interface RunPlan { n: number; /** The run on which the wicket falls, or 0. Never later than n. */ fall: number; option: RunAnalysis | null; out: boolean; back: { u: number; striker: Returning; nonStriker: Returning } | null; /** Seconds later than usual that they set off, having first stayed. */ late: number }
 
-/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. 6: before the height and pace of the ball changed the pull and the hook. A saved match keeps the rules it began with. */
-export const RULES = 7;
+/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. 6: before the height and pace of the ball changed the pull and the hook. 7: before a throw could go wild. A saved match keeps the rules it began with. */
+export const RULES = 8;
 
 /** A match gone back to: new luck from the ball after this many. */
 export interface Fork { after: number; seed: number }
@@ -54,6 +55,7 @@ export class Match {
   appeal: Appeal | null = null;
   /** The ball in play is out or a boundary whatever they run. This is how it looks until then. */
   private decoy: HitResult | null = null;
+  private loose: Overthrow | null | undefined;
   private pending: { outcome: ShotOutcome; shot: ShotId; lofted: boolean; punch: boolean } | null = null;
 
   /** `ballSeed` plays the same situation with other balls. Without it one seed settles both. */
@@ -175,7 +177,7 @@ export class Match {
   get chased(): HitResult | null { return this.decoy ?? this.inPlay?.hit ?? null; }
 
   /** Decides the whole run at once. Used by the bots. With no run to decide, a batter given out walks. */
-  run(n: number): BallRecord { if (this.phase === 'review') return this.review(false); this.call(n); return this.complete(); }
+  run(n: number, /** Take another on an overthrow when the risk is small. */ more = false): BallRecord { if (this.phase === 'review') return this.review(false); this.call(n); const w = this.wild(); if (more && w && !w.saved) this.another(w.risk <= 0.2); return this.complete(); }
 
   /**
    * Sets off for n runs. Nothing is scored until complete(), so the batters can still be stopped or sent back.
@@ -228,7 +230,16 @@ export class Match {
     const p = this.plan!; if (p.back || k < 1 || k > p.n) return p;
     const option = this.returnRisk(k, u, back); const out = !this.decoy && this.luck < option.risk; return (this.plan = { n: k, fall: out ? k : 0, option, out, back: { u, ...back }, late: this.late });
   }
-  complete(): BallRecord { if (!this.plan) throw new Error('complete() before call()'); const p = this.plan; this.plan = null; return this.decoy ? this.finish(0) : this.finish(p.fall || p.n, p); }
+  /** The throw has left the hand, so the call is final: does it go wild? Settled once, here. Null for a good one, and for one that comes too late to matter. */
+  wild(): Overthrow | null {
+    if (this.loose !== undefined) return this.loose; if (!this.plan) return null; const p = this.plan, h = this.pending?.outcome.hit; this.loose = null;
+    if (this.rules < 8 || !p || !h || !p.n || p.n > 3 || p.out || p.back || this.decoy || h.off || h.fielder < 2 || p.n + (this.delivery.noBall ? 1 : 0) >= this.runsNeeded) return null;
+    const W = CONFIG.running.wild; if (Math.hypot(h.at.x, h.at.z - (p.option!.end === 'striker' ? STUMPS_Z : -STUMPS_Z)) < 12 || !this.rng.chance(p.option!.risk > 0 ? W.hurried : W.easy)) return null;
+    return (this.loose = wildThrow(h, p.n, p.option!.end, this.field, (id) => ALL_PLAYERS[id], this.player(this.striker), this.player(this.nonStriker), this.rng));
+  }
+  /** Take another on the overthrow, or stay. */
+  another(yes: boolean): Overthrow { const w = this.loose!; if (w.saved || w.took !== undefined) return w; return (this.loose = { ...w, took: yes, ...(yes ? { out: this.rng.chance(w.risk) } : {}) }); }
+  complete(): BallRecord { if (!this.plan) throw new Error('complete() before call()'); this.wild(); const p = this.plan; this.plan = null; return this.decoy ? this.finish(0) : this.finish(p.fall || p.n, p); }
 
   private finish(attempt: number, plan: RunPlan | null = null): BallRecord {
     const { outcome: o, shot, lofted, punch } = this.pending!, d = this.delivery;
@@ -268,6 +279,13 @@ export class Match {
       } else {
         batRuns = back ? attempt - 1 : attempt;
         if (opt.risk >= 0.4) explain = `${explain}. Lucky: that was a ${Math.round(opt.risk * 100)}% risk`;
+        const w = this.loose, name = (i: string) => ALL_PLAYERS[i].name.split(' ')[1];
+        if (w?.saved) explain = `${explain}. Wild throw, backed up by ${name(this.field.spots[w.by].playerId)}`;
+        else if (w?.out) {
+          const victim = w.victim === 'striker' ? strikerIdx : nonIdx; throwEnd = w.end; newAtStriker = w.end === 'striker';
+          wicket = { how: 'run out', batter: victim, fielder: w.by, text: `run out (${name(this.field.spots[w.by].playerId)})` };
+          explain = `${explain}. ${name(this.batters[victim].playerId)} run out on the overthrow: it was a ${Math.round(w.risk * 100)}% risk`;
+        } else if (w) { if (w.took) batRuns++; explain = `${explain}. Overthrow${w.took ? ', and they took another' : ''}`; }
       }
     }
 
@@ -315,13 +333,13 @@ export class Match {
     const symbol = wicket ? (batRuns ? `${batRuns}W` : 'W') : wide ? 'wd' : d.noBall ? (batRuns ? `${batRuns}nb` : 'nb') : batRuns ? `${batRuns}${byes ? 'b' : ''}` : '•';
     const rec: BallRecord = {
       n: this.history.length + 1, over, ballInOver, striker: strikerIdx, nonStriker: nonIdx, bowlerId: this.bowlerId, delivery: d, field: this.field,
-      shot, lofted, ...(punch ? { punch } : {}), tier: o.tier, contact: o.contact, hit: o.hit, options: this.options, batRuns, ...(byes ? { byes } : {}), extras, extraType, legal, freeHit: wasFreeHit,
+      shot, lofted, ...(punch ? { punch } : {}), tier: o.tier, contact: o.contact, ...(o.cost ? { cost: o.cost } : {}), ...(this.loose ? { overthrow: this.loose } : {}), hit: o.hit, options: this.options, batRuns, ...(byes ? { byes } : {}), extras, extraType, legal, freeHit: wasFreeHit,
       reprieve: o.reprieve, wicket, appeal: this.appeal, runsAttempted: attempt, sentBack: plan?.back ? attempt : 0, throwEnd, risk: attempt ? (plan ? plan.option!.risk : this.options[attempt - 1].risk) : 0, explain, symbol,
       scoreAfter: { runs: this.runs, wickets: this.wickets, balls: this.balls }, endOfOver, strikerAfter: this.striker,
     };
    
     this.history.push(rec);
-    this.pending = null; this.appeal = null; this.decoy = null;
+    this.pending = null; this.loose = undefined; this.appeal = null; this.decoy = null;
     return rec;
   }
 
@@ -335,7 +353,7 @@ export class Match {
 
   /** Who faces the next ball if this one brings the given runs. Drives the "next on strike" hint. */
   facesNext(runs: number): number {
-    const swap = (runs % 2 === 1) !== (this.ballsLeftInOver === 1);
+    const swap = (runs % 2 === 1) !== (this.ballsLeftInOver === 1 && !this.delivery?.noBall);
     return swap ? this.nonStriker : this.striker;
   }
 }

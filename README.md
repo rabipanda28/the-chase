@@ -172,7 +172,7 @@ People load through one layer, `src/render/assets.ts`. Replace these files in `p
 - All batters are right-handed and all bowlers bowl right-arm, so the picture and the text always agree.
 - A ball over head high (1.75 m at the batter) is a wide, however straight. A bouncer below that is fair.
 - A fourth run is offered whenever the third is less than a 50% risk. It is usually a big gamble.
-- Byes and leg byes appear in the first 45 overs but not in the chase. Wides are always one run, with no overthrows.
+- Byes and leg byes appear in the first 45 overs but not in the chase. Wides are always one run. About one throw in every three matches goes wild and runs past the stumps: a fielder behind the line of it backs it up, or there may be another run in it. Wild throws only follow a run the batters have safely made, never a ball they stayed on. They never reach the rope.
 - Beyond the rope the ball is solid against everything (`src/render/beyond.ts`): it hops over the rope, comes back off the boards, wall and sight screens, and lands among the seats.
 - A run with less than a 5% chance of a run-out is shown as Safe, and is safe.
 - Batters look ahead and run round the bowler or anyone stopping in their path. A fielder who is only crossing checks or hurries, so the two miss each other. The keeper runs up to the stumps as soon as the ball is hit elsewhere.
@@ -185,6 +185,9 @@ People load through one layer, `src/render/assets.ts`. Replace these files in `p
 - Having chosen to stay, you can still set off until the ball is in a fielder's hands. They leave later, so the risk shown is higher.
 - On a second or third run the throw is timed so the batters have crossed when the wicket falls. Any sooner and, under the laws, the other batter would be out.
 - After calling a run you can change it until the fielder throws: get back to where that run began, or finish it and take no more. Completed runs count. A wicket falls on the first run that fails, so calling three never makes a dangerous single safe. The luck of the throw is drawn once when you call, so changing the call is never a free second chance.
+- About one match in three has a wild throw that misses the stumps. If nobody is backing up, the game waits while you choose to stay or take one more, with the real risk shown. If a reload comes before the choice, the batters stay.
+- A poor shot shows what really cost it: front foot short, head falling over, or the bottom hand too hard. The reason is the biggest part of the same sum that set the odds. If that was only the batter's lack of skill, no reason is given.
+- Watch again stops at contact, with up to three marks on the head, foot and bat. The replays that play by themselves do not stop, so no ball needs an extra tap.
 - If even a single would be suicidal, the batters stay put without asking.
 - There is no clock on choosing a shot. The ball is held at the point of release until you pick. On a phone held sideways the shot panel appears only then, so the run-up can be seen. Running between the wickets still has a short timer.
 - A match in progress is saved in the browser after every choice, as its seed and the choices so far, and rebuilt from them. A reload while choosing runs counts as no run, so it can never undo a bad call. Leaving the match drops it. If a later version of the game would rebuild it to a different score, it is dropped and the title says so.
