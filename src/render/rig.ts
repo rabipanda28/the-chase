@@ -33,6 +33,7 @@ export interface Pose {
   bat: number[];      // grip x y z, blade direction x y z, face normal x y z
   curl: number[];     // finger curl left, right (0 open, 1 fist)
   sw: number[];       // the right arm swung round the shoulder instead of sent to rh: how much, degrees round (0 up, 90 forward, 180 down, 270 back), out to the right, how straight
+  sl: number[];       // the same for the left arm, out to the left
 }
 export interface Key { t: number; p: Partial<Pose>; ease?: 'linear' }
 export interface Action { /** Moves through the keys without easing to a stop at each, and never past one: a foot that is down stays put. */ flow?: boolean; /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; /** How much of the way the back foot goes across with the body to a wide ball, 0 to 1. */ drag?: number; /** Degrees the chest bends over a ball at the feet, so the batter does not have to squat for it. */ fold?: number; /** The front foot strides out to the pitch of the ball with the body. */ stride?: boolean; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
@@ -48,7 +49,7 @@ export const NEUTRAL: Pose = {
   hip: [0, 0.89, 0], hr: [0, 0, 0], ch: [0, 4, 0], hd: [0, 4],
   lf: [0.12, 0, 0, 10, 0], rf: [-0.12, 0, 0, -10, 0],
   lh: [0.3, 0.86, 0.12], rh: [-0.3, 0.86, 0.12], le: [0.5, -0.3, -0.8], re: [-0.5, -0.3, -0.8],
-  bat: [0, 0.86, 0.2, 0, -1, 0, 0, 0, 1], curl: [0.35, 0.35], sw: [0, 0, 0, 0.98],
+  bat: [0, 0.86, 0.2, 0, -1, 0, 0, 0, 1], curl: [0.35, 0.35], sw: [0, 0, 0, 0.98], sl: [0, 0, 0, 0.98],
 };
 const KEYS = Object.keys(NEUTRAL) as (keyof Pose)[];
 
@@ -281,7 +282,7 @@ export class Rig {
       }
     } else {
       for (const [s, h, hint, c] of [['L', p.lh, p.le, p.curl[0]], ['R', p.rh, p.re, p.curl[1]]] as const) {
-        const to = v5.set(h[0], h[1], h[2]).clone(); if (s === 'R' && p.sw[0] > 0.001) { const [w, deg, out1, far] = p.sw, r = deg * D, at = new THREE.Vector3(-out1, Math.cos(r), Math.sin(r)).normalize(), u = I['R UpperArm'], len = (this.restP[I['R Forearm']].distanceTo(this.restP[u]) + this.restP[I['R Hand']].distanceTo(this.restP[I['R Forearm']])) * far; this.place(this.idx['R Clavicle']); this.place(u); const near = this.pos[u].clone().addScaledVector(at, len); this.shoulder(s, near, chQ, out); to.lerp(near.copy(this.pos[u]).addScaledVector(at, len), w); } else this.shoulder(s, to, chQ, out); this.limb(`${s} UpperArm`, `${s} Forearm`, `${s} Hand`, to, this.elbow(s, v4.fromArray(hint), chQ, 0.3), out);
+        const to = v5.set(h[0], h[1], h[2]).clone(), swing = s === 'R' ? p.sw : p.sl, loose = Math.min(1, Math.max(0, swing[0])); if (loose > 0.001) { const [w, deg, out1, far] = swing, r = deg * D, at = new THREE.Vector3(s === 'R' ? -out1 : out1, Math.cos(r), Math.sin(r)).normalize(), u = I[`${s} UpperArm`], f = I[`${s} Forearm`], len = (this.restP[f].distanceTo(this.restP[u]) + this.restP[I[`${s} Hand`]].distanceTo(this.restP[f])) * far; this.place(this.idx[`${s} Clavicle`]); this.place(u); const near = this.pos[u].clone().addScaledVector(at, len); this.shoulder(s, near, chQ, out); to.lerp(near.copy(this.pos[u]).addScaledVector(at, len), w); } else this.shoulder(s, to, chQ, out); this.limb(`${s} UpperArm`, `${s} Forearm`, `${s} Hand`, to, this.elbow(s, v4.fromArray(hint), chQ, 0.3), out, 0.004 - 0.0034 * loose, { chest: chQ, much: loose });
         const i = I[`${s} Hand`]; this.set(i, v0q.copy(this.Q[I[`${s} Forearm`]]), out); this.curl(s, c, out);
       }
     }
@@ -302,11 +303,11 @@ export class Rig {
   /** What the arms were last asked to do, for the tool that plans them. */
   goals: Partial<Record<'L' | 'R', ArmGoal>> = {}; private arm = blank(); private rests: Partial<Record<'L' | 'R', ArmRest>> = {};
   armRest(s: 'L' | 'R'): ArmRest { return (this.rests[s] ??= (() => { const P = (n: string) => this.restP[this.idx[`${s} ${n}`]], h = this.handRest(s); return { upper: P('Forearm').clone().sub(P('UpperArm')), fore: P('Hand').clone().sub(P('Forearm')), finger: h.finger, across: h.across, palm: h.palm }; })()); }
-  private limb(a: string, b: string, c: string, target: THREE.Vector3, hint: THREE.Vector3, out: PoseBuf) {
+  private limb(a: string, b: string, c: string, target: THREE.Vector3, hint: THREE.Vector3, out: PoseBuf, /** How far short of dead straight it stops. */ slack = 0.004, /** For an arm: it rolls in the shoulder only as far as a real one does. Always for one swung right round, and for any other before the sleeve would tear. */ free?: { chest: THREE.Quaternion; much: number }) {
     const I = this.idx, ia = I[a], ib = I[b], ic = I[c];
     this.place(ia);
     const A = this.pos[ia], rA = v1.copy(this.restP[ib]).sub(this.restP[ia]), rB = v2.copy(this.restP[ic]).sub(this.restP[ib]);
-    const la = rA.length(), lb = rB.length(), to = v3.copy(target).sub(A), dist = Math.min(Math.max(to.length(), Math.abs(la - lb) + 0.02), la + lb - 0.004);
+    const la = rA.length(), lb = rB.length(), to = v3.copy(target).sub(A), dist = Math.min(Math.max(to.length(), Math.abs(la - lb) + 0.02), la + lb - slack);
     to.normalize();
     const pole = new THREE.Vector3().copy(hint).addScaledVector(to, -hint.dot(to)); if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1); pole.normalize();
     const cosA = (la * la + dist * dist - lb * lb) / (2 * la * dist), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
@@ -315,7 +316,15 @@ export class Rig {
     const h0 = new THREE.Vector3().crossVectors(rA, rB).normalize(), u = new THREE.Vector3().copy(mid).sub(A), w = new THREE.Vector3().copy(end).sub(mid);
     const h1 = new THREE.Vector3().crossVectors(to, pole).negate(); // bends towards the pole
     h1.crossVectors(u, w); if (h1.lengthSq() < 1e-7) h1.crossVectors(pole, to); h1.normalize();
-    this.set(ia, frameQ(rA, h0, u, h1, v0q), out); this.pos[ib].copy(mid);
+    frameQ(rA, h0, u, h1, v0q);
+    if (free) {
+      // The roll that the bend of the elbow asks for, over and above just pointing the arm. On a straight arm that can be half a turn, which wrings the sleeve to a point.
+      const plain = new THREE.Quaternion().setFromUnitVectors(rA.clone().normalize(), u.clone().normalize().applyQuaternion(new THREE.Quaternion().copy(free.chest).invert())).premultiply(free.chest), ax = u.clone().normalize();
+      const d = new THREE.Quaternion().copy(v0q).multiply(plain.clone().invert()), turn = 2 * Math.atan2(d.x * ax.x + d.y * ax.y + d.z * ax.z, d.w), roll = Math.atan2(Math.sin(turn), Math.cos(turn)), much = Math.max(free.much, THREE.MathUtils.smoothstep(Math.abs(roll), 1.6, 2.4)), eased = new THREE.Quaternion().setFromAxisAngle(ax, Math.sin(roll) * 0.7).multiply(plain);
+      const upper = v0q.clone().slerp(eased, much), fore = frameQ(rB, h0, w, h1, new THREE.Quaternion()), from = rB.clone().normalize().applyQuaternion(upper), bent = new THREE.Quaternion().setFromUnitVectors(from, w.clone().normalize()).multiply(upper);
+      this.set(ia, upper, out); this.pos[ib].copy(mid); this.set(ib, fore.slerp(bent, much), out); this.pos[ic].copy(end); return;
+    }
+    this.set(ia, v0q, out); this.pos[ib].copy(mid);
     this.set(ib, frameQ(rB, h0, w, h1, v0q), out); this.pos[ic].copy(end);
   }
 

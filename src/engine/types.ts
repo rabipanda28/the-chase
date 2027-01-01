@@ -35,6 +35,8 @@ export interface Player {
 }
 
 export interface Bowling {
+  /** Low and slingy, or halfway to it. High when not given. Only for the eye: the ball does the same. */
+  action?: 'sling' | 'skid';
   kind: Kind;
   style: string;
   kph: number;

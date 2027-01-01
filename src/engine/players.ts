@@ -8,7 +8,7 @@ const mk = (prefix: string) => (p: P, i: number): Player => ({
   look: { head: p[8], height: p[9], build: p[10], sleeves: i % 3 === 1 ? 'long' : 'short' },
   story: p[11], bowl: p[12],
 });
-const pace = (style: string, kph: number, skill: number, control: number, types: Bowling['types']): Bowling => ({ kind: 'pace', style, kph, skill, control, types });
+const pace = (style: string, kph: number, skill: number, control: number, types: Bowling['types'], action?: Bowling['action']): Bowling => ({ kind: 'pace', style, kph, skill, control, types, ...(action ? { action } : {}) });
 const spin = (style: string, kph: number, skill: number, control: number, types: Bowling['types']): Bowling => ({ kind: 'spin', style, kph, skill, control, types });
 
 /** The batting side. bat = [v pace, v spin, power, composure, speed m/s]. Speed has nothing to do with batting order. */
@@ -45,13 +45,13 @@ export const UMBRAL: Squad = {
     ['Osric Fenn', 'Marchlight', 12, 'allrounder', [0.62, 0.6, 0.74, 0.6, 6.8], ['straightDrive'], [], [0.78, 0.85], 'Male_Adult_08', 1.03, 1.03, 'Led forty people out of a bog with one lantern and bad jokes.',
       pace('Right-arm fast-medium', 131, 0.66, 0.66, { goodLength: 34, fullBall: 14, yorker: 12, wideYorker: 6, bouncer: 10, slowerBall: 14, cutter: 10 })],
     ['Nikolai Sable', 'Gravewind', 9, 'bowler', [0.4, 0.42, 0.5, 0.5, 7.2], [], [], [0.75, 0.95], 'Police_Male_05', 1.06, 1.0, 'The temperature drops when the run-up starts.',
-      pace('Right-arm fast', 146, 0.88, 0.78, { goodLength: 26, fullBall: 8, yorker: 26, wideYorker: 10, bouncer: 16, slowerBall: 12, cutter: 2 })],
+      pace('Right-arm fast', 146, 0.88, 0.78, { goodLength: 26, fullBall: 8, yorker: 26, wideYorker: 10, bouncer: 16, slowerBall: 12, cutter: 2 }, 'sling')],
     ['Ansel Quickthorn', 'Bramble', 19, 'bowler', [0.36, 0.4, 0.4, 0.5, 6.4], [], [], [0.72, 0.65], 'Male_Adult_20', 0.98, 0.98, 'Every ball has a hook in it somewhere.',
       spin('Right-arm leg spin', 82, 0.78, 0.66, { stockSpin: 38, variation: 22, flighted: 22, quicker: 18 })],
     ['Malachi Drumgoole', 'Thunderhead', 34, 'bowler', [0.3, 0.3, 0.55, 0.45, 6.5], [], [], [0.7, 0.9], 'Construction_Male_03', 1.07, 1.08, 'Practises in the hills. Locals have stopped reporting the noise.',
       pace('Right-arm fast', 141, 0.8, 0.68, { goodLength: 30, fullBall: 10, yorker: 16, wideYorker: 6, bouncer: 22, slowerBall: 10, cutter: 6 })],
     ['Caspian Reedholm', 'Slow Dawn', 55, 'bowler', [0.28, 0.32, 0.35, 0.55, 6.9], [], [], [0.8, 0.75], 'Sports_Male_03', 1.01, 0.97, 'Has a slower ball so slow it once arrived the next morning.',
-      pace('Right-arm medium-fast', 134, 0.76, 0.8, { goodLength: 20, fullBall: 8, yorker: 18, wideYorker: 14, bouncer: 6, slowerBall: 22, cutter: 12 })],
+      pace('Right-arm medium-fast', 134, 0.76, 0.8, { goodLength: 20, fullBall: 8, yorker: 18, wideYorker: 14, bouncer: 6, slowerBall: 22, cutter: 12 }, 'skid')],
   ] as P[]).map(mk('u')),
 };
 

@@ -187,7 +187,7 @@ export class Director {
 
   /** Where the action is measured from: the front foot lands on the line, or over it for a no-ball. */
   private mark(b: Actor, d: Delivery) { return -CREASE_Z - 0.78 * b.scale - (d.noBall ? -0.22 : 0.08); }
-  private action(id: string) { const b = ALL_PLAYERS[id].bowl!; return b.kind === 'pace' ? P.BOWL_PACE : /leg/i.test(b.style) ? P.BOWL_LEG : /off/i.test(b.style) ? P.BOWL_OFF : P.BOWL_SPIN; }
+  private action(id: string) { const b = ALL_PLAYERS[id].bowl!; return b.kind === 'pace' ? (b.action === 'sling' ? P.BOWL_SLING : b.action === 'skid' ? P.BOWL_SKID : P.BOWL_PACE) : /leg/i.test(b.style) ? P.BOWL_LEG : /off/i.test(b.style) ? P.BOWL_OFF : P.BOWL_SPIN; }
   /** The ball rests on the fingers, a little beyond the last joint drawn. */
   private inFingers(a: Actor) { a.jointWorld('R Hand', H1); a.jointWorld('R Finger2', H2); this.ball.position.copy(H2).addScaledVector(H2.sub(H1).normalize(), 0.035); }
   private creep: { a: Actor; t: number }[] = [];
