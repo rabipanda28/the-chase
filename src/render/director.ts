@@ -103,7 +103,8 @@ export class Director {
 
   /* ---------- Between balls ---------- */
 
-  newMatch() { this.s = null; this.flight = null; this.star = null; for (const b of Object.values(this.batters)) b.group.visible = false; const m = this.match()!; const gone = m.history[m.history.length - 1]?.wicket?.batter ?? 0; this.placeBatters(m.striker < 0 ? gone : m.striker, m.nonStriker < 0 ? gone : m.nonStriker, true); } // All out: nobody is left to come in, so the last one stands there still.
+  /** Nothing of a ball that was still in play may carry on into the new match. */
+  newMatch() { this.stop(); this.onPrompt = null; this.endAt = Infinity; this.judged = false; this.walkers.clear(); this.speed = 1; this.held = false; this.ball.visible = false; this.s = null; this.flight = null; this.star = null; for (const b of Object.values(this.batters)) b.group.visible = false; const m = this.match()!; const gone = m.history[m.history.length - 1]?.wicket?.batter ?? 0; this.placeBatters(m.striker < 0 ? gone : m.striker, m.nonStriker < 0 ? gone : m.nonStriker, true); } // All out: nobody is left to come in, so the last one stands there still.
 
   /** Moves everyone into position and shows the field. */
   showField(field: FieldSetting, bowlerId: string, wide: boolean) {

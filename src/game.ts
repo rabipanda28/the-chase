@@ -120,7 +120,7 @@ export class Game {
     this.reports.complete(k.id, m.history.length, (x) => { x.record = m.history[m.history.length - 1]; x.choices = this.log.slice(); }); this.dir.newMatch(); this.board(); this.screens.hide();
     if (m.result) { void this.finish(m); return; } this.keep(); void this.playMatch(unseen);
   }
-  private stopMatch() { this.token++; this.calling = false; this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); this.dir.clearGuide(); this.dir.setCam('orbit'); this.voice.stop(); }
+  private stopMatch() { this.token++; this.calling = this.waiting = false; this.hud.skip(false); this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); this.dir.clearGuide(); this.dir.setCam('orbit'); this.voice.stop(); }
   pause() { if (!this.match || this.match.result || this.screens.current || this.paused) return; this.paused = true; this.voice.stop(); this.screens.pause(!!this.daily); }
   private resume() { this.paused = false; this.screens.hide(); }
 
