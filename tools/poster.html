@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf8"><title>Front page poster</title><style>body{margin:0;background:#000}svg{display:block}</style><body><script>
+// Draws the picture behind the loading page and the front page. tools/poster.cjs makes the cut-outs of the players, opens this and saves it.
+const W=innerWidth,H=innerHeight,tall=H>W,q=new URLSearchParams(location.search);let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647,f=n=>n.toFixed(1);
+const hz=tall?H*.475:H*.66,sun=tall?{x:W*.56,y:H*.27,r:W*.34}:{x:W*.68,y:H*.4,r:H*.31},u=tall?W/860:H/900;
+// Sky, in bands that burn out towards the sun.
+let s=`<defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#2a1463"/><stop offset=".26" stop-color="#8a2a8f"/><stop offset=".52" stop-color="#f0477f"/><stop offset=".76" stop-color="#ff8459"/><stop offset="1" stop-color="#ffd083"/></linearGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset=".55" stop-color="#ffc062"/><stop offset="1" stop-color="#ff6a6e"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".95"/><stop offset=".45" stop-color="#ff9a5c" stop-opacity=".45"/><stop offset="1" stop-color="#ff6a7a" stop-opacity="0"/></radialGradient>
+<radialGradient id="lamp"><stop offset="0" stop-color="#fffbe8"/><stop offset=".2" stop-color="#ffe9c0" stop-opacity=".65"/><stop offset="1" stop-color="#ffb0b0" stop-opacity="0"/></radialGradient>
+<linearGradient id="grass" x2="0" y2="1"><stop offset="0" stop-color="#f58a5e"/><stop offset=".12" stop-color="#9c6a63"/><stop offset=".4" stop-color="#3f4b5a"/><stop offset="1" stop-color="#1b1140"/></linearGradient>
+<linearGradient id="bowl" x2="0" y2="1"><stop offset="0" stop-color="#5b1f72"/><stop offset="1" stop-color="#a02e78"/></linearGradient>
+<filter id="soft" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="${14*u} ${3.5*u}"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .85 0 0 0 .55 -.2"/></filter></defs>
+<rect width="${W}" height="${hz+4}" fill="url(#sky)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r*2.3}" fill="url(#glow)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#sun)"/>`;
+// Long thin clouds, dark against the sun and lit from below away from it.
+for(let i=0;i<30;i++){const y=hz*(.04+.9*R()),w=(160+420*R())*u,x=R()*(W+200)-100,h=(5+13*R())*u,low=y/hz;s+=`<g filter="url(#soft)" opacity="${f(.35+.4*R())}"><ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(w)}" ry="${f(h)}" fill="${low<.35?'#6d2a8c':low<.65?'#c5377f':'#ff9a6b'}"/><ellipse cx="${f(x+w*.1)}" cy="${f(y+h*.9)}" rx="${f(w*.7)}" ry="${f(h*.35)}" fill="#ffc38a"/></g>`}
+// The ground: two tiers, a roof line and four towers of lights.
+const cx=W*.5,bw=W*(tall?.86:.6),t=hz-118*u*(tall?1:1.05);
+for(const k of [-.94,-.5,.5,.94]){const x=cx+bw*k*(tall?.5:.78),top=t-(Math.abs(k)>.7?190:150)*u,b=(Math.abs(k)>.7?46:36)*u;s+=`<path d="M${x-4*u} ${hz}L${x-2*u} ${top}h${4*u}L${x+4*u} ${hz}Z" fill="#4a1a66"/><circle cx="${x}" cy="${top}" r="${b*3.1}" fill="url(#lamp)" opacity=".8"/><rect x="${x-b}" y="${top-b*.55}" width="${b*2}" height="${b*1.1}" rx="${3*u}" fill="#4a1a66"/>`;for(let r=0;r<3;r++)for(let c=0;c<6;c++)s+=`<circle cx="${f(x-b*.8+c*b*.32)}" cy="${f(top-b*.33+r*b*.33)}" r="${f(b*.12)}" fill="#fff8e0"/>`}
+s+=`<path d="M${cx-bw} ${hz+2}L${cx-bw} ${hz-60*u}Q${cx} ${t-46*u} ${cx+bw} ${hz-60*u}V${hz+2}Z" fill="url(#bowl)"/><path d="M${cx-bw} ${hz-60*u}Q${cx} ${t-46*u} ${cx+bw} ${hz-60*u}" fill="none" stroke="#ffd9a8" stroke-width="${4*u}"/>`;
+for(let i=0;i<(tall?900:1500);i++){const x=R()*2-1,top=hz-60*u-(t*-1+hz-60*u+46*u-0)*0-((hz-60*u)-(t+30*u))*(1-x*x)*.62,y=top+10*u+R()*(hz-top-22*u);s+=`<circle cx="${f(cx+x*bw)}" cy="${f(y)}" r="${f((1.2+1.3*R())*u)}" fill="${['#ffb38a','#ff6f9a','#ffe2b8','#7d3a9a','#d94a8a'][i%5]}" opacity=".8"/>`}
+s+=`<rect x="0" y="${hz-9*u}" width="${W}" height="${11*u}" fill="#3a1560"/><rect x="0" y="${hz}" width="${W}" height="${H-hz}" fill="url(#grass)"/>`;
+// Mown stripes running to the far rope, and the sun lying along the pitch.
+for(let i=-9;i<9;i+=2)s+=`<path d="M${sun.x+i*26*u} ${hz}L${sun.x+i*190*u} ${H}H${sun.x+(i+1)*190*u}L${sun.x+(i+1)*26*u} ${hz}Z" fill="#ffb07a" opacity=".07"/>`;
+s+=`<ellipse cx="${sun.x}" cy="${hz+6*u}" rx="${sun.r*1.5}" ry="${46*u}" fill="url(#glow)" opacity=".8"/>`;
+// Palms, leaning in from the edges.
+const palm=(x,y,h,lean,k)=>{const tx=x+lean,ty=y-h;let p=`<path d="M${f(x-9*k)} ${f(y)}Q${f(x+lean*.15)} ${f(y-h*.55)} ${f(tx-3*k)} ${f(ty)}L${f(tx+3*k)} ${f(ty)}Q${f(x+lean*.15+12*k)} ${f(y-h*.5)} ${f(x+11*k)} ${f(y)}Z"/>`;
+for(let i=0;i<10;i++){const a=-Math.PI*(1.17-i*.149)+(R()-.5)*.1,L=(112+34*R())*k,ex=tx+Math.cos(a)*L*1.12,ey=ty+Math.sin(a)*L*.62+L*.5,mx=tx+Math.cos(a)*L*.62,my=ty+Math.sin(a)*L*.86;let d=`M${f(tx)} ${f(ty)}Q${f(mx)} ${f(my)} ${f(ex)} ${f(ey)}`,leaf='';for(let j=2;j<15;j++){const v=j/15,X=(1-v)*(1-v)*tx+2*v*(1-v)*mx+v*v*ex,Y=(1-v)*(1-v)*ty+2*v*(1-v)*my+v*v*ey,l=(34*Math.sin(Math.PI*Math.min(1,v*.9+.12))+5)*k,dir=Math.sign(Math.cos(a))||1;leaf+=`M${f(X-2.6*k)} ${f(Y)}L${f(X+dir*l*.45)} ${f(Y+l)}L${f(X+2.6*k)} ${f(Y)}Z`}p+=`<path d="${d}" fill="none" stroke="currentColor" stroke-width="${f(4*k)}"/><path d="${leaf}"/>`}return p};
+const P=tall?[[40,hz+30*u,430*u,46*u,1.25*u,'#3b1260'],[W-22*u,hz+40*u,560*u,-74*u,1.45*u,'#2f0f55'],[W-128*u,hz+16*u,330*u,26*u,.95*u,'#5a1c70']]:[[70*u,hz+60*u,560*u,80*u,1.6*u,'#2f0f55'],[250*u,hz+20*u,380*u,-40*u,1.05*u,'#54196c'],[W-60*u,hz+60*u,600*u,-90*u,1.7*u,'#2f0f55'],[W-250*u,hz+20*u,360*u,50*u,1*u,'#54196c']];
+for(const [x,y,h,l,k,c] of P)s+=`<g fill="${c}" style="color:${c}">${palm(x,y,h,l,k)}</g>`;
+// The ball, on its way out of the ground.
+const ball=(x,y)=>`<path d="M${x} ${y-11*u}L${x+230*u} ${y+150*u}L${x} ${y+11*u}Z" fill="#fff3d0" opacity=".28"/><circle cx="${x}" cy="${y}" r="${40*u}" fill="url(#lamp)"/><circle cx="${x}" cy="${y}" r="${15*u}" fill="#fffaf0"/><path d="M${x-6*u} ${y-13*u}Q${x+5*u} ${y} ${x-3*u} ${y+14*u}" fill="none" stroke="#d9577a" stroke-width="${2.4*u}"/>`;
+// The two of them.
+const fig=(src,x,y,h)=>`<image href="${src}" x="${f(x)}" y="${f(y)}" width="${f(h*1500/1700)}" height="${f(h)}"/>`;
+s+=tall?fig(q.get('bowl'),-262*u,H*.15,920*u)+ball(W*.2,H*.085)+fig(q.get('bat'),-262*u,H*.1,1560*u):fig(q.get('bowl'),W*.27,H*.1,800*u)+ball(W*.5,H*.12)+fig(q.get('bat'),W*.425,-H*.02,1300*u);
+// Where the words go.
+s+=`<defs><linearGradient id="low" ${tall?'x2="0" y2="1"':'x1="1" x2="0"'}><stop offset="${tall?.42:.42}" stop-color="#1a0b3a" stop-opacity="0"/><stop offset="${tall?.66:.86}" stop-color="#1a0b3a" stop-opacity="${tall?.86:.72}"/><stop offset="1" stop-color="#150830" stop-opacity="${tall?1:.85}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#low)"/><rect width="${W}" height="${H}" filter="url(#grain)" opacity=".1" style="mix-blend-mode:overlay"/>`;
+document.body.insertAdjacentHTML('beforeend',`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${s}</svg>`);
+</script>

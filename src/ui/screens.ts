@@ -3,6 +3,7 @@ import { deciding } from '../engine/decider';
 import type { Lookback } from '../engine/lookback';
 import type { Match } from '../engine/match';
 import type { Style } from '../engine/style';
+import { RELEASE } from '../version';
 import { ALL_PLAYERS, HALCYON, UMBRAL } from '../engine/players';
 import type { Difficulty } from '../engine/types';
 import { ISSUES, type Reports } from '../storage/reports';
@@ -60,6 +61,8 @@ export class Screens {
 
   /** The loading page is in index.html, so that it is up before this code is. */
   private cover = document.getElementById('cover');
+  /** The same picture stays up behind the front page. */
+  private art = this.cover?.querySelector('picture')?.outerHTML ?? '';
   loading(p: number) { const c = this.cover; if (!c) return; c.style.setProperty('--p', p.toFixed(3)); c.setAttribute('aria-valuenow', String(Math.round(p * 100))); const t = p < 0.4 ? 'Opening the gates' : p < 0.8 ? 'Your batter is padding up' : 'Floodlights on', e = c.querySelector('p')!; if (e.textContent !== t) e.textContent = t; }
   private uncover() { const c = this.cover; if (!c) return; this.loading(1); this.cover = null; c.classList.add('gone'); setTimeout(() => c.remove(), 700); }
   /** Given a reason, offers another try and resolves when it is asked for. */
@@ -68,7 +71,7 @@ export class Screens {
     if (why) document.getElementById('failed-why')!.textContent = why;
     return new Promise((res) => document.getElementById('failed-again')?.addEventListener('click', () => res()));
   }
-  title(kept: Resumed | 'changed' | null = null, today = '', week: Week | null = null) { const on = kept && kept !== 'changed' ? kept.match : null; this.show('title', `<h1>The Chase</h1><p class="lede">${kept === 'changed' ? 'The game has been updated since your last match, so that one could not be brought back.' : 'Five overs left. One set batter, and only the tail for company.'}</p>${week ? `<button class="weekly" data-go="today">${weekRow(week)}</button>` : ''}<div class="row-b">${on ? btn('carryon', resumeText(on), 'go') : ''}${btn('difficulty', on ? 'New match' : 'Play', on ? '' : 'go')}${btn('today', today)}${btn('howto', 'How to play')}${btn('teams', 'Teams')}${btn('career', 'Career')}${btn('settings', 'Settings')}${this.reportsBtn('title')}</div><div class="row-b share"><claude-share></claude-share><claude-comment></claude-comment></div>`, 'title'); }
+  title(kept: Resumed | 'changed' | null = null, today = '', week: Week | null = null) { const on = kept && kept !== 'changed' ? kept.match : null; this.show('title', `${this.art}<h1 class="logo"><span>The</span><span>Chase</span></h1>${kept === 'changed' ? '<p class="lede">The game has been updated since your last match, so that one could not be brought back.</p>' : ''}<div class="menu">${on ? btn('carryon', resumeText(on), 'go') : ''}${btn('difficulty', on ? 'New match' : 'Play', on ? '' : 'go')}${week ? `<button class="weekly" data-go="today"><span>${today}</span>${weekRow(week)}</button>` : btn('today', today)}</div><nav>${btn('howto', 'How to play')}${btn('teams', 'Teams')}${btn('career', 'Career')}${btn('settings', 'Settings')}${this.reportsBtn('title')}</nav><div class="row-b share"><claude-share></claude-share><claude-comment></claude-comment><small class="release">Update ${RELEASE}</small></div>`, 'title'); }
   /** A new match replaces the one in progress, so ask first. */
   askNew(k: Resumed, then = '') { const m = k.match; this.show('asknew', `<div class="sheet" style="max-width:560px;margin:auto"><h2>Leave the match you are in?</h2><p>${m.result ? 'It has finished, but you have not seen the result.' : `${HALCYON.name} need ${m.runsNeeded} from ${S(m.ballsLeft, 'ball')}, with ${S(m.wicketsInHand, 'wicket')} in hand.`} It is lost once a new one starts${k.daily ? ', and it is your one attempt at that day’s chase' : ''}.</p><div class="row-b">${btn('carryon', resumeText(m), 'go')}<button class="btn" data-go="fresh" data-v="${then}">${then ? 'Today’s chase' : 'New match'}</button>${btn('title', 'Back')}</div></div>`); }
   difficulty() {

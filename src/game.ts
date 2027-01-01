@@ -50,8 +50,11 @@ export class Game {
   }
 
   /* ---------- Clock ---------- */
+  private unseen = 0;
   frame(dt: number) {
     const steps = this.dbg.speed; for (let i = 0; i < steps; i++) this.step(steps > 1 ? 1 / 30 : dt); if (this.dbg.skipRender) return;
+    // The front page covers the ground. A few frames are still drawn, to have everything ready for the first ball.
+    if (this.screens.current !== 'title') this.unseen = 0; else if (++this.unseen > 40) return;
     document.body.classList.toggle('action', ['stumps', 'boundary', 'celebrate', 'leaving', 'finale'].includes(this.dir.view) && !!this.match && !this.shotDone);
     this.hud.tags(this.showTags && !this.paused ? this.match!.field : null, (v) => this.dir.project(v)); this.stage.render(dt);
     const run = this.dir.showRun && !!this.match; this.hud.running(run); if (run) this.stage.inset(this.dir.runCam, this.hud.runBox(), this.dir.stadium.people);

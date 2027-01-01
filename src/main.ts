@@ -3,6 +3,7 @@ import '@fontsource/barlow/500.css';
 import '@fontsource/barlow-condensed/500.css';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/barlow-condensed/900-italic.css';
 import './ui/style.css';
 import { GameAudio, Voice } from './audio/audio';
 import type { ShotId } from './engine/types';
