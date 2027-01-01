@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Player, Squad } from '../engine/types';
 import type { CharacterAssets } from './assets';
 import { gloveMaterial, makeBat, makeCap, makeHat, makeHelmet, makeNeck, makePad, segmentPad, type Pad } from './gear';
-import { batQuat, clonePose, PoseBuf, Rig, sampleAction, sampleArms, type Action, type Pose } from './rig';
+import { batQuat, clonePose, PoseBuf, Rig, checkedAt, sampleAction, sampleArms, type Action, type Pose } from './rig';
 
 export type Role = 'batter' | 'fielder' | 'keeper' | 'umpire' | 'crowd';
 export interface KitColours { shirt: string; trim: string; trousers: string; accent: string }
@@ -243,7 +243,7 @@ export class Actor {
       }
       return;
     }
-    const p = sampleAction(s.act, this.srcT, this.pose);
+    const at = checkedAt(s.act, this.srcT), p = sampleAction(s.act, at, this.pose);
     let w = 0, move = 0;
     if (this.contact && s.act.usesBat) {
       // The bat meets the ball in an instant, but the body gets across to it in good time and comes back slowly.
@@ -255,7 +255,7 @@ export class Actor {
       const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.line = T5.y < 0.6 ? T5.x : 9; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.reach = s.act.stride ? THREE.MathUtils.clamp(at.hip[2] + this.across.by.z + 0.34 - at.lf[2], 0, 0.42) : 0;
     }
     if (move && this.across.of === this.contact) this.bend(p, this.across.fold * move);
-    if (s.act.usesBat) { sampleArms(s.act, this.srcT, 'L', this.arms.L); sampleArms(s.act, this.srcT, 'R', this.arms.R); }
+    if (s.act.usesBat) { sampleArms(s.act, at, 'L', this.arms.L); sampleArms(s.act, at, 'R', this.arms.R); }
     this.rig.solve(p, !!s.act.usesBat, o, this.arms, w > 0.01 ? T4 : undefined, w, this.across.of === this.contact ? this.across : undefined, move);
     if (s.act.carry && this.bat) { T3.set(p.bat[3], p.bat[4], p.bat[5]).normalize(); this.rig.joint(o, 'R Hand', T1); this.rig.joint(o, 'R Finger2', o.bat).lerp(T1, 0.2).addScaledVector(T3, -0.13); batQuat(T3, T2.set(p.bat[6], p.bat[7], p.bat[8]), o.batQ); }
     else if (!s.act.usesBat && this.bat) { this.rig.joint(o, 'R Hand', o.bat); batQuat(T3.set(-0.2, -0.8, 0.4), T2.set(-1, 0, 0), o.batQ); }

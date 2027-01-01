@@ -50,6 +50,10 @@ export const CONFIG = {
     pressureWeight: 0.55,
     pressureRate: 9,
     deceptionPenalty: 0.35,
+    /** Cost of a pull or a hook to the very quickest balls. */
+    hurryPenalty: 0.7,
+    /** A punch is a short, checked stroke: surer contact, and fewer of its mistakes are edges or misses. */
+    punchBonus: 1.1, punchFail: 0.6, /** Degrees a punch can be steered to find a gap. */ punchPlace: 14,
     freeHitBonus: 0.3,
     /** Share of clean contacts that are out of the middle. */
     middledShare: 0.45,
@@ -70,6 +74,7 @@ export const CONFIG = {
     stumping: 0.3,
     /** Horizontal ground speeds in m/s, before power is applied. */
     groundSpeed: { middled: [26, 36], good: [17, 28], mistimed: [6, 14], defence: [1.5, 5] },
+    punchSpeed: { middled: [16, 21], good: [9, 13], mistimed: [3, 7] } as Record<'middled' | 'good' | 'mistimed', [number, number]>,
     /** Carry in metres for lofted shots, before power is applied. */
     loftCarry: { middled: [55, 87], good: [34, 58], mistimed: [16, 44] },
     /** Seconds in the air for lofted shots. More hang gives fielders longer to get underneath. */

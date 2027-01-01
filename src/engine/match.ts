@@ -1,4 +1,4 @@
-import { bowl, legalBowlers, overHead } from './bowling';
+import { bowl, legalBowlers, overHead, reachOf } from './bowling';
 import { chooseBowler, setField, type CaptainView } from './captain';
 import { confidenceOf, controlFrom, moodOf, type Mood } from './confidence';
 import { CONFIG } from './config';
@@ -13,8 +13,8 @@ import type { Appeal, BallRecord, HitResult, BatterInnings, BowlerFigures, Deliv
 /** What the batters are doing once the ball is in play. `out` is only revealed by the throw. */
 export interface RunPlan { n: number; /** The run on which the wicket falls, or 0. Never later than n. */ fall: number; option: RunAnalysis | null; out: boolean; back: { u: number; striker: Returning; nonStriker: Returning } | null; /** Seconds later than usual that they set off, having first stayed. */ late: number }
 
-/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. A saved match keeps the rules it began with. */
-export const RULES = 6;
+/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. 6: before the height and pace of the ball changed the pull and the hook. A saved match keeps the rules it began with. */
+export const RULES = 7;
 
 /** A match gone back to: new luck from the ball after this many. */
 export interface Fork { after: number; seed: number }
@@ -54,7 +54,7 @@ export class Match {
   appeal: Appeal | null = null;
   /** The ball in play is out or a boundary whatever they run. This is how it looks until then. */
   private decoy: HitResult | null = null;
-  private pending: { outcome: ShotOutcome; shot: ShotId; lofted: boolean } | null = null;
+  private pending: { outcome: ShotOutcome; shot: ShotId; lofted: boolean; punch: boolean } | null = null;
 
   /** `ballSeed` plays the same situation with other balls. Without it one seed settles both. */
   constructor(readonly difficulty: Difficulty, readonly seed: number, readonly ballSeed?: number, readonly rules = RULES, readonly forks: readonly Fork[] = []) {
@@ -118,6 +118,7 @@ export class Match {
     const last = recent.slice(-6), leg = last.length ? last.filter((r) => SHOTS[r.shot].angle < -40).length / last.length : 0;
     this.delivery = bowl(b.bowl!, { mode: this.field.mode, legBias: leg * D.fieldSmarts, striker: st, controlShift: D.bowlerControl + controlFrom(this.confidence()), freeHit: this.freeHit }, this.rng);
     if (this.rules > 5 && overHead(this.delivery.height)) this.delivery.wide = true;
+    if (this.rules > 6) this.delivery.reach = reachOf(this.delivery.height);
     // Gone back to this ball: the same ball to the same field, and new luck from here.
     const fork = this.forks.find((f) => f.after === this.history.length); if (fork) this.rng = new Rng(fork.seed);
     this.phase = 'select';
@@ -131,17 +132,17 @@ export class Match {
   get recentLofts(): number { return this.history.slice(-6).filter((h) => h.lofted).length; }
 
   /** Returns a finished ball, or null if the player now has to decide on running. */
-  play(shot: ShotId, lofted = false): BallRecord | null {
+  play(shot: ShotId, lofted = false, punch = false): BallRecord | null {
     if (this.phase !== 'select') throw new Error(`play() called while ${this.phase}`);
     const outcome = playShot({
       striker: this.player(this.striker), strikerBalls: this.batters[this.striker].balls, isSetBatter: this.striker === this.setup.setBatter,
-      bowler: this.bowler.bowl!, field: this.field, players: (id) => ALL_PLAYERS[id], delivery: this.delivery, shot, lofted,
+      bowler: this.bowler.bowl!, field: this.field, players: (id) => ALL_PLAYERS[id], delivery: this.delivery, shot, lofted, punch,
       difficulty: this.difficulty, repeats: this.repeatsOf(shot), recentLofts: this.recentLofts, requiredRate: this.requiredRate, freeHit: this.freeHit,
     }, this.rng);
     if (this.rules > 3 && outcome.reprieve && outcome.hit?.kind === 'caught') outcome.hit = stillLive(outcome.hit);
     // Bowled, or a thin nick, on a free hit: the ball is as live as any other.
     if (this.rules > 4 && !outcome.hit && (outcome.reprieve === 'bowled' || outcome.reprieve === 'caught behind')) outcome.hit = outcome.reprieve === 'bowled' ? offStumps(this.delivery, this.field, (id) => ALL_PLAYERS[id], this.rng) : inGloves(this.delivery, this.field);
-    this.pending = { outcome, shot, lofted: outcome.lofted };
+    this.pending = { outcome, shot, lofted: outcome.lofted, punch: !!outcome.punch };
     this.options = []; this.appeal = this.rules < 3 ? null : appealFor(outcome, this.delivery, shot, this.freeHit || this.delivery.noBall, this.rng);
     if (this.appeal) {
       if (this.appeal.given && this.reviews.batting) { this.phase = 'review'; return null; }
@@ -230,7 +231,7 @@ export class Match {
   complete(): BallRecord { if (!this.plan) throw new Error('complete() before call()'); const p = this.plan; this.plan = null; return this.decoy ? this.finish(0) : this.finish(p.fall || p.n, p); }
 
   private finish(attempt: number, plan: RunPlan | null = null): BallRecord {
-    const { outcome: o, shot, lofted } = this.pending!, d = this.delivery;
+    const { outcome: o, shot, lofted, punch } = this.pending!, d = this.delivery;
     const st = this.batters[this.striker], bf = this.bowlers.find((b) => b.playerId === this.bowlerId)!;
     const strikerIdx = this.striker, nonIdx = this.nonStriker;
     const touched = o.contact !== 'none' && o.contact !== 'miss';
@@ -314,7 +315,7 @@ export class Match {
     const symbol = wicket ? (batRuns ? `${batRuns}W` : 'W') : wide ? 'wd' : d.noBall ? (batRuns ? `${batRuns}nb` : 'nb') : batRuns ? `${batRuns}${byes ? 'b' : ''}` : '•';
     const rec: BallRecord = {
       n: this.history.length + 1, over, ballInOver, striker: strikerIdx, nonStriker: nonIdx, bowlerId: this.bowlerId, delivery: d, field: this.field,
-      shot, lofted, tier: o.tier, contact: o.contact, hit: o.hit, options: this.options, batRuns, ...(byes ? { byes } : {}), extras, extraType, legal, freeHit: wasFreeHit,
+      shot, lofted, ...(punch ? { punch } : {}), tier: o.tier, contact: o.contact, hit: o.hit, options: this.options, batRuns, ...(byes ? { byes } : {}), extras, extraType, legal, freeHit: wasFreeHit,
       reprieve: o.reprieve, wicket, appeal: this.appeal, runsAttempted: attempt, sentBack: plan?.back ? attempt : 0, throwEnd, risk: attempt ? (plan ? plan.option!.risk : this.options[attempt - 1].risk) : 0, explain, symbol,
       scoreAfter: { runs: this.runs, wickets: this.wickets, balls: this.balls }, endOfOver, strikerAfter: this.striker,
     };

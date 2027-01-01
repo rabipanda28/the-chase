@@ -25,8 +25,8 @@ Open the address it prints (normally http://localhost:5173). For a production co
 | ← ↓ → ↑ | Off side, straight, leg side, behind. The same arrow again moves along the row |
 | 1 to 5 | Play that shot from the chosen side |
 | Enter | Play the recommended shot, or the one the arrows are on. Between balls: skip ahead. In a replay: skip it |
-| Letters | Every shot has its own key, printed on it: Q W E R, A S D F, H J K L ; and T Y |
-| Space | Lofted on or off, from the run-up onwards. It resets each ball |
+| Letters | Every shot has its own key, printed on it: Q W E R, G A S D F, H J K L ; and T Y |
+| Space | Full, lofted or punched, one after the other, from the run-up onwards. It resets each ball |
 | X | Play the bold shot, when there is one |
 | 0 to 4 | Runs, once the ball is in play . During a run, a smaller number changes the call |
 | R | Between balls: watch the last ball again |
@@ -37,6 +37,13 @@ Everything can also be clicked or tapped. The arrows match the picture: the came
 ## The first over
 
 A new player is three taps from the first ball, with no page of rules. Four short tips come one at a time, when they are first of use: picking a shot, calling a run (that first question has no countdown), changing the call, and the gold dot. Each is given once, except the one about changing the call, which can show three times. Anyone with a finished match in their record, or who had already opened How to play, does not get them. How to play has a "Show tips again" button.
+
+## Reading the ball
+
+- **Height and pace.** Off the seamers the pull is for a ball between waist and chest, and the hook for one at the chest or the head. The wrong one of the two is a poor choice ("Too high to pull"). Both get harder as the bowling gets quicker, from nothing at 128 km/h to the most at 148. The two buttons show the height, and "too high", "too low" or "quick" in orange. Spinners do not bounce high enough for it to matter.
+- **Full, lofted or punched.** A punch is a short, checked stroke along the ground. Contact is surer, edges and misses are fewer, and the batter steers it up to 14 degrees into the widest gap in the ring. It almost never reaches the rope. Any shot that can be lofted can be punched. Played out on the computer, a punch is the best way on about one ball in seven, and punching everything loses nearly every match.
+- **The off drive** goes towards mid-off, between the straight drive and the cover drive, for a full ball on or just outside off stump.
+- With advice followed, the computer wins 73%, 58% and 37% of matches on the three levels. Before these changes it was 71%, 56% and 38%. Matches begun before them keep the older rules (`RULES` in `match.ts`).
 
 ## A safe shot or a bold one
 
@@ -183,7 +190,7 @@ People load through one layer, `src/render/assets.ts`. Replace these files in `p
 - A match in progress is saved in the browser after every choice, as its seed and the choices so far, and rebuilt from them. A reload while choosing runs counts as no run, so it can never undo a bad call. Leaving the match drops it. If a later version of the game would rebuild it to a different score, it is dropped and the title says so.
 - On a phone the off-side shots are on the left and the leg-side shots on the right, whoever is batting (all the batters are right-handed). Struck-through shots are out for certain to that ball and can still be played. None are struck through on a free hit or after a no-ball. A gold dot marks a shot the batter plays well.
 - "Get back" closes at the same moment whether or not the throw will beat the batters. It used to close sooner when they were going to be out, which gave the result away.
-- The recommended shot is marked in green. If it is best lofted, only that shot goes up (it carries an arrow); every other shot follows your own Lofted switch. It uses the engine's own odds for the ball, the field, the wickets left, the rate needed and the strike. It is good advice, not a guarantee.
+- The recommended shot is marked in green. If it is best lofted or punched, only that shot is hit that way; every other shot follows your own switch. It uses the engine's own odds for the ball, the field, the wickets left, the rate needed and the strike. It is good advice, not a guarantee.
 - A shot played over and over gets less effective, and the captain moves a fielder there.
 - Leaving a match early does not count in your career record. "Highest score" is a batter's full innings, including runs made before you took over.
 - The game is 30 legal balls from over 46, so bowlers' earlier overs, the scorecard and extras are generated to add up exactly.

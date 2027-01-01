@@ -5,7 +5,7 @@ import { beaten, effort, type Effort } from '../engine/effort';
 import type { Match, RunPlan } from '../engine/match';
 import { arrival, throwTime, type Returning, type RunAnalysis } from '../engine/outcome';
 import { ALL_PLAYERS, HALCYON, UMBRAL } from '../engine/players';
-import { isLofted } from '../engine/shots';
+import { isLofted, isPunched } from '../engine/shots';
 import { angleTo, ballAt, CREASE_Z, dirOf, ropeDistance, STUMPS_Z } from '../engine/trajectory';
 import type { Appeal, BallRecord, Delivery, FieldSetting, HitResult, HowOut, ShotId } from '../engine/types';
 import { Actor } from './actor';
@@ -20,7 +20,7 @@ import type { Stage } from './stage';
 
 /** Everything needed to perform one ball. The same object is used live and for the replay. */
 interface Script {
-  delivery: Delivery; field: FieldSetting; shot: ShotId; lofted: boolean; contact: BallRecord['contact']; hit: HitResult | null;
+  delivery: Delivery; field: FieldSetting; shot: ShotId; lofted: boolean; punch?: boolean; contact: BallRecord['contact']; hit: HitResult | null;
   /** The dismissal to act out, including one cancelled by a free hit. */
   how: HowOut | null; out: boolean; /** What the umpire had to judge. */ appeal?: Appeal | null; /** Time stops once the finger is up, for the player to ask for a review. */ wait?: boolean; bowler: string; striker: number; nonStriker: number;
   run: { n: number; /** Last run they set off on: the one the wicket falls on, or n. */ to: number; option: RunAnalysis | null; /** Index of the batter run out, or null. */ wicket: number | null; end: 'striker' | 'bowler'; back: RunPlan['back']; /** Set off this much later than usual, having first stayed. */ late: number } | null;
@@ -229,9 +229,9 @@ export class Director {
   /* ---------- Performing the outcome ---------- */
 
   /** Play from release. Calls prompt when the batters must decide on running, if the ball is in play. */
-  play(m: Match, rec: BallRecord | null, shot: ShotId, lofted: boolean, prompt: (() => void) | null): Promise<void> {
+  play(m: Match, rec: BallRecord | null, shot: ShotId, { lofted, punch }: { lofted: boolean; punch?: boolean }, prompt: (() => void) | null): Promise<void> {
     const o = m.inPlay, s = this.s!;
-    s.shot = shot; s.lofted = rec ? rec.lofted : isLofted(shot, lofted);
+    s.shot = shot; s.punch = isPunched(shot, punch); s.lofted = rec ? rec.lofted : !s.punch && isLofted(shot, lofted);
     if (rec) { s.contact = rec.contact; s.hit = rec.hit; s.how = rec.wicket?.how ?? rec.reprieve; s.out = !!rec.wicket; } else { s.contact = o!.contact; s.hit = o!.hit; s.how = o!.out?.how ?? null; s.out = !!o!.out; }
     const a = (s.appeal = rec ? rec.appeal : m.appeal); s.wait = !rec && !!a; if (a) { s.how = a.how; s.out = a.given; }
     this.clearGuide(); this.build(s); if (rec?.hit?.kind === 'fielded') { s.run = { n: 0, to: 0, option: null, wicket: null, end: 'striker', back: null, late: 0 }; this.buildRunning(s, this.tc); } this.running = true; this.speed = 1;
@@ -333,7 +333,7 @@ export class Director {
     this.events = []; this.movers = []; this.stretch = null; this.faults = []; this.promptAt = Infinity; this.star = null; this.offEarly = false; this.heading = null; this.keeperSide.clear(); this.keeperGo = 0; this.passing.clear(); this.receiver = null; this.deadAt = Infinity;
     // Which stroke to act out. A missed deadline shows an instinctive block or leave.
     const stroke = s.shot === 'leave' ? s.shot : P.strokeOf(s.shot, s.lofted, f.at(f.timeAt(P.SHOT_ANIMS[s.shot].z)).y / st.scale);
-    const anim = stroke === 'leave' ? { act: P.LEAVE, z: 0.3 } : P.SHOT_ANIMS[stroke];
+    const anim = stroke === 'leave' ? { act: P.LEAVE, z: 0.3 } : s.punch ? { ...P.SHOT_ANIMS[stroke], act: { ...P.SHOT_ANIMS[stroke].act, checked: P.CONTACT_T } } : P.SHOT_ANIMS[stroke];
     let depth = anim.z;
     if (f.pitch && d.kind === 'pace' && d.length === 'yorker') depth = Math.min(depth, 0.35);
     const tc = (this.tc = f.timeAt(depth)); const cp = f.at(tc, this.contactPos), touches = (!!s.hit && !s.hit.off) || s.contact === 'edge';

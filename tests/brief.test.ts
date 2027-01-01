@@ -12,7 +12,7 @@ describe('words after a ball, and the field', () => {
       const m = new Match('medium', i * 17 + 3), bot = new SensibleBot({ noise: 3 }); let was: FieldSetting | null = null;
       while (!m.result) {
         const { field } = m.prepare(), mv = moves(was, field); if (!was) expect(mv).toEqual([]); if (mv.length) moved++; expect(moves(field, field)).toEqual([]); expect(plan(field).split(' ').length).toBeLessThanOrEqual(5); was = field;
-        const c = bot.shot(m); if (!m.play(c.shot, c.lofted)) { if (m.phase === 'review') m.review(true); else m.run(bot.runs(m)); }
+        const c = bot.shot(m); if (!m.play(c.shot, c.lofted, c.punch)) { if (m.phase === 'review') m.review(true); else m.run(bot.runs(m)); }
         const r = m.history[m.history.length - 1], b = brief(r); balls++; if (!b) quiet++; seen.add(b.replace(/[A-Z][a-z]+/g, '')); expect(b).not.toMatch(/Good match/i); expect(b).not.toMatch(/^[a-z,. ]|\.\.|undefined/); if (r.wicket || r.tier !== 'sensible') expect(b.length, r.explain).toBeGreaterThan(5);
       }
     }

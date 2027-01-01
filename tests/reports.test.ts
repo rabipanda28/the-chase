@@ -14,7 +14,7 @@ describe('rebuilding a reported ball', () => {
     for (let s = 0; s < 40; s++) {
       const m = new Match('medium', s), b = new SensibleBot(), log: Choice[] = [];
       while (!m.result) {
-        m.prepare(); const c = b.shot(m), x: Choice = { shot: c.shot, lofted: c.lofted }; log.push(x); if (m.play(c.shot, c.lofted)) continue; if (m.phase === 'review') { x.review = b.review(m); m.review(x.review); continue; } 
+        m.prepare(); const c = b.shot(m), x: Choice = { ...c }; log.push(x); if (m.play(c.shot, c.lofted, c.punch)) continue; if (m.phase === 'review') { x.review = b.review(m); m.review(x.review); continue; } 
         x.run = b.runs(m); m.call(x.run);
         if (x.run && s % 2) { const from = { striker: { dist: 6, turning: true }, nonStriker: { dist: 5, turning: true } }; x.change = { to: 'back', k: x.run, u: 1, from }; m.sendBack(x.run, 1, from); changed++; }
         m.complete();
@@ -38,7 +38,7 @@ describe('reported balls', () => {
     const n = new Reports(b); await n.connect(db); expect(n.items.map((x) => [x.id, x.status])).toEqual([['a', 'fixed'], ['ccc', 'open']]); n.remove('a'); await new Promise((x) => setTimeout(x)); expect(d.has('a')).toBe(false);
   });
   it('copied as text, rebuild the same ball and say which release and phone it was', () => {
-    const m = new Match('hard', 7, 99), log: Choice[] = []; for (let i = 0; i < 4; i++) { m.prepare(); const x: Choice = { shot: 'straightDrive', lofted: false, run: 0 }; log.push(x); if (m.play(x.shot, x.lofted)) continue; if (m.phase === 'review') { x.review = false; m.review(false); continue; } m.call(0); m.complete(); }
+    const m = new Match('hard', 7, 99), log: Choice[] = []; for (let i = 0; i < 4; i++) { m.prepare(); const x: Choice = { shot: 'straightDrive', lofted: false, run: 0 }; log.push(x); if (m.play(x.shot, x.lofted, x.punch)) continue; if (m.phase === 'review') { x.review = false; m.review(false); continue; } m.call(0); m.complete(); }
     const last = m.history[3], r = new Reports(box()); r.put(rep('a', { difficulty: 'hard', seed: 7, balls: 99, rules: m.rules, ball: 4, choices: log, delivery: last.delivery, record: last, score: { runs: 1, wickets: 2, need: 3, left: 4 }, seen: { view: 'bowl', replay: true, checks: ['bat'] }, device: { w: 360, h: 640, dpr: 3, touch: true, quality: 'low', build: 'x.js', about: 'Update 43, Android 14', gpu: 'Mali' } }));
     const t = r.text(), f = /(\w+), seed (\d+), balls seed (\d+), rules (\d+), ball (\d+), choices (\[.*\])/.exec(t)!; expect(rerun(f[1] as 'hard', +f[2], JSON.parse(f[6]) as Choice[], +f[3], +f[4]).last).toEqual(last);
     for (const w of ['Update 43, Android 14', 'Mali', '360x640', 'in a replay', 'checks: bat', last.delivery.label, last.explain]) expect(t).toContain(w);

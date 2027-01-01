@@ -30,12 +30,16 @@ for (const d of levels) {
   const s = run(d, N, (i) => new SensibleBot({}, new Rng(i + 1)));
   const rec = run(d, N, (i) => new SensibleBot({ noise: 0 }, new Rng(i + 1)));
   const noFarm = run(d, N, (i) => new SensibleBot({ farm: false }, new Rng(i + 1)));
+  const noPunch = run(d, N, (i) => new SensibleBot({ noPunch: true }, new Rng(i + 1)));
+  const allPunch = run(d, N, (i) => new SensibleBot({ allPunch: true }, new Rng(i + 1)));
   const loft = run(d, N, (i) => new SensibleBot({ alwaysLoft: true }, new Rng(i + 1)));
   const rnd = run(d, N, (i) => new RandomBot(new Rng(i + 1)));
   say(`\n${d.toUpperCase()}`);
   say(`  sensible      win ${pc(s.win, N)}  tie ${pc(s.tie, N)}  all out ${pc(s.allOut, N)}  runs ${s.runs.toFixed(1)}  wkts ${s.wkts.toFixed(2)}  4s ${pc(s.four)}  6s ${pc(s.six)}  dots ${pc(s.dot)}`);
   say(`  recommended   win ${pc(rec.win, N)}`);
   say(`  no farming    win ${pc(noFarm.win, N)}`);
+  say(`  never punch   win ${pc(noPunch.win, N)}`);
+  say(`  always punch  win ${pc(allPunch.win, N)}`);
   say(`  always loft   win ${pc(loft.win, N)}`);
   say(`  random        win ${pc(rnd.win, N)}  runs ${rnd.runs.toFixed(1)}  wkts ${rnd.wkts.toFixed(2)}`);
   const t = Object.values(s.out).reduce((a, b) => a + b, 0);

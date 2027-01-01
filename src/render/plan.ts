@@ -9,11 +9,11 @@ import { GRIPS } from './grips';
 import { GRIP_STEP, type Action } from './rig';
 
 const D = Math.PI / 180, NT = 24, NR = 24, SL = [-15, 0, 15, 30, 45, 58], out = blank();
-const HEIGHT: Record<string, number> = { pull: 0.95, hook: 1.5, squareCut: 0.9, squareCutUp: 1, straightDriveUp: 0.55, coverDriveUp: 0.55, onDriveUp: 0.55, lateCut: 0.75, backFootDefence: 0.8, ramp: 0.55 };
-const WIDE: Record<string, number> = { coverDrive: 0.4, coverDriveUp: 0.4, squareCutUp: 0.5, squareCut: 0.5, lateCut: 0.35 };
+const HEIGHT: Record<string, number> = { pull: 0.95, hook: 1.5, squareCut: 0.9, squareCutUp: 1, straightDriveUp: 0.55, offDriveUp: 0.55, coverDriveUp: 0.55, onDriveUp: 0.55, lateCut: 0.75, backFootDefence: 0.8, ramp: 0.55 };
+const WIDE: Record<string, number> = { offDrive: 0.25, offDriveUp: 0.25, coverDrive: 0.4, coverDriveUp: 0.4, squareCutUp: 0.5, squareCut: 0.5, lateCut: 0.35 };
 
 /** Strokes that swing on through the ball. A front elbow that is up at contact would have to flip over just after it, so it stays under the shoulder. */
-const UNDER = ['straightDrive', 'coverDrive', 'onDrive', 'flick', 'straightDriveUp', 'coverDriveUp', 'onDriveUp'], under = (k: string, s: string, i: number, y: number) => (s === 'L' && UNDER.includes(k) && i * GRIP_STEP > 0.36 && i * GRIP_STEP < 0.78 ? Math.max(0, y + 0.12) ** 2 * 700 : 0);
+const UNDER = ['straightDrive', 'offDrive', 'offDriveUp', 'coverDrive', 'onDrive', 'flick', 'straightDriveUp', 'coverDriveUp', 'onDriveUp'], under = (k: string, s: string, i: number, y: number) => (s === 'L' && UNDER.includes(k) && i * GRIP_STEP > 0.36 && i * GRIP_STEP < 0.78 ? Math.max(0, y + 0.12) ** 2 * 700 : 0);
 
 /** With names given only those are planned again, on the backlift already saved. */
 export function plan(a: CharacterAssets, only?: string[]) {

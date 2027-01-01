@@ -16,7 +16,7 @@ if (what === 'join') {
     const m = new Match(what as Difficulty, 1e6 + i * 7919); (m.setup as { target: number }).target += rng.int(-22, 30);
     while (!m.result) {
       const b = m.ballsLeft, n = m.runsNeeded, w = m.wicketsInHand, c = cellOf(b, n, w, setOf(m)), was = m.runs; m.prepare(); const k = bot.shot(m);
-      const r = m.play(k.shot, k.lofted) ?? (m.phase === 'review' ? m.review(bot.review(m)) : m.run(bot.runs(m))); let s = setOf(m); if (r.endOfOver && s < 2) s = s ? 0 : 1;
+      const r = m.play(k.shot, k.lofted, k.punch) ?? (m.phase === 'review' ? m.review(bot.review(m)) : m.run(bot.runs(m))); let s = setOf(m); if (r.endOfOver && s < 2) s = s ? 0 : 1;
       const code = codeOf(Math.min(8, m.runs - was), r.legal, !!r.wicket, s); seen[c][code] = (seen[c][code] ?? 0) + 1;
     }
   }

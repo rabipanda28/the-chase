@@ -10,7 +10,7 @@ import { Store } from '../src/storage/store';
 function each(n: number, f: (m: Match, line: string) => void) {
   for (const d of ['easy', 'medium', 'hard'] as Difficulty[]) for (let s = 1; s <= n; s++) {
     const m = new Match(d, s), b = new SensibleBot({}, new Rng(s)), r = new Rng(s + 9), t = new Commentary(() => r.next());
-    while (!m.result) { m.prepare(); const c = b.shot(m); const x = m.play(c.shot, c.lofted) ?? m.run(b.runs(m)); f(m, t.ball(m, x)); }
+    while (!m.result) { m.prepare(); const c = b.shot(m); const x = m.play(c.shot, c.lofted, c.punch) ?? m.run(b.runs(m)); f(m, t.ball(m, x)); }
   }
 }
 

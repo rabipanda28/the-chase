@@ -28,6 +28,7 @@ export const FOURS: Told[] = [
   [len('full', 'fullToss'), ["Too full from {F}, and that's been put away.", "Overpitched, and {B} says thank you very much. Four."]],
   [type('yorker', 'wideYorker'), ["{F} went for the yorker, and {B} still found the rope. That's special."]],
   [type('slowerBall'), ["The slower ball, and {B} saw it coming. Four!"]],
+  [shot('offDrive'), ["Past mid-off, and not a soul moved. Four.", "A full face of the bat, and away past mid-off for four."]],
   [shot('coverDrive'), ["Oh, you could frame that cover drive. Four."]],
   [shot('straightDrive'), ["Straight back where it came from, only quicker. Four."]],
   [shot('squareCut'), ["Room to swing the arms, and {B} cuts it for four."]],

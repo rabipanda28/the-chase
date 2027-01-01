@@ -38,14 +38,16 @@ const lift = (o: { yaw: number; x: number; hip: number; foot: number[]; face: nu
 ], { hands: { top: 1.46 }, drag: 0.6, fold: 26, stride: true }); };
 const HIGH = [0.06, 1.22, 0.92, 0.1, 0.4, 0.9, -0.1, 0.86, -0.5], OVER = [0.12, 1.5, 0.82, 0.3, 0.78, -0.55, 0.1, 0.55, 0.83];
 
-type Stroke = Exclude<ShotId, 'leave'> | 'squareCutUp' | 'straightDriveUp' | 'coverDriveUp' | 'onDriveUp';
+type Stroke = Exclude<ShotId, 'leave'> | 'squareCutUp' | 'straightDriveUp' | 'offDriveUp' | 'coverDriveUp' | 'onDriveUp';
 /** How a shot is played: some have an action of their own in the air, and a drive at a waist-high ball is played the same tall way. y is the height of the ball in the batter's own scale. */
 export const strokeOf = (shot: Exclude<ShotId, 'leave'>, lofted: boolean, y: number): Stroke => { const up = (shot + 'Up') as Stroke; return up in SHOT_ANIMS && (lofted || (y > 0.6 && shot !== 'squareCut')) ? up : shot; };
 export const SHOT_ANIMS: Record<Stroke, ShotAnim> = {
   straightDriveUp: { z: 0.72, act: lift({ yaw: 0, x: 0, hip: 0.16, foot: [0.08, 0, 0.52, -30, 0], face: [0, 0.1, 1] }) },
+  offDriveUp: { z: 0.72, act: lift({ yaw: -26, x: -0.28, hip: 0.11, foot: [0, 0, 0.51, -41, 0], face: [-0.35, 0.1, 0.9] }) },
   coverDriveUp: { z: 0.72, act: lift({ yaw: -56, x: -0.6, hip: 0.06, foot: [-0.08, 0, 0.5, -52, 0], face: [-0.7, 0.1, 0.75] }) },
   onDriveUp: { z: 0.66, act: lift({ yaw: 30, x: 0.4, hip: 0.24, foot: [0.2, 0, 0.48, -8, 0], face: [0.5, 0.1, 0.9] }) },
   straightDrive: { z: 0.72, act: drive({ yaw: 0, b: [0, 0.94, 0.62, 0, -0.98, -0.12, 0, 0.1, 1], f1: HIGH, f2: OVER }) },
+  offDrive: { z: 0.72, act: drive({ yaw: -26, foot: [-0.06, 0, 0.71, -41, 0], hip: [0.08, 0.76, 0.32], b: [-0.1, 0.94, 0.61, -0.05, -0.97, -0.13, -0.36, 0.1, 0.9], f1: [-0.28, 1.19, 0.83, -0.32, 0.4, 0.78, -0.24, 0.76, -0.55], f2: [-0.16, 1.47, 0.72, 0.12, 0.84, -0.49, -0.18, 0.46, 0.78] }) },
   coverDrive: { z: 0.72, act: drive({ yaw: -56, foot: [-0.16, 0, 0.7, -52, 0], hip: [0.0, 0.76, 0.32], b: [-0.2, 0.94, 0.6, -0.1, -0.97, -0.14, -0.75, 0.1, 0.75], f1: [-0.62, 1.16, 0.72, -0.76, 0.36, 0.52, -0.4, 0.6, -0.6], f2: [-0.46, 1.44, 0.6, -0.1, 0.9, -0.42, -0.5, 0.35, 0.7] }) },
   onDrive: { z: 0.66, act: drive({ yaw: 30, foot: [0.2, 0, 0.66, -8, 0], hip: [0.26, 0.77, 0.3], b: [0.05, 0.95, 0.56, 0.02, -0.98, -0.12, 0.5, 0.1, 0.9], f1: [0.36, 1.22, 0.88, 0.45, 0.5, 0.6, 0, 0.7, -0.6], f2: [0.44, 1.46, 0.74, 0.5, 0.65, -0.55, 0.3, 0.55, 0.75] }) },
   forwardDefence: { z: 0.66, act: shot(1.5, [

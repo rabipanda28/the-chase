@@ -3,7 +3,7 @@ import type { Returning } from './outcome';
 import type { BallRecord, Difficulty, ShotId } from './types';
 
 /** Everything the player decided on one ball. With the seed, a list of these rebuilds a match exactly. */
-export interface Choice { shot: ShotId; lofted: boolean; run?: number; /** They stayed at first, and set off at this many seconds after contact. */ late?: number; /** Given out, and asked for a review or did not. */ review?: boolean; change?: { to: 'stop' | 'back'; k: number; u: number; from: { striker: Returning; nonStriker: Returning } } }
+export interface Choice { shot: ShotId; lofted: boolean; /** Punched, along the ground. */ punch?: boolean; run?: number; /** They stayed at first, and set off at this many seconds after contact. */ late?: number; /** Given out, and asked for a review or did not. */ review?: boolean; change?: { to: 'stop' | 'back'; k: number; u: number; from: { striker: Returning; nonStriker: Returning } } }
 
 /** Runs as the player called it, with any change of mind on the way. */
 export function finishCall(m: Match, c: Choice): BallRecord {
@@ -15,7 +15,7 @@ export function finishCall(m: Match, c: Choice): BallRecord {
 export function rerun(difficulty: Difficulty, seed: number, choices: Choice[], balls?: number, rules?: number, forks?: Fork[]): { match: Match; last: BallRecord | null } {
   const m = new Match(difficulty, seed, balls, rules, forks); let last: BallRecord | null = null;
   for (const c of choices) {
-    if (m.result) break; m.prepare(); last = m.play(c.shot, c.lofted);
+    if (m.result) break; m.prepare(); last = m.play(c.shot, c.lofted, c.punch);
     if (last) continue; if (m.phase === 'review') { if (c.review === undefined) break; last = m.review(c.review); continue; } if (c.run === undefined) break;
     last = finishCall(m, c);
   }

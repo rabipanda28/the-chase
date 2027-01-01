@@ -2,7 +2,7 @@ import { dilemma, recommend, SensibleBot } from './bots';
 import { Match, type Fork } from './match';
 import { finishCall, type Choice } from './rerun';
 import { Rng } from './rng';
-import { SHOTS } from './shots';
+import { hasWays, samePick as alike, SHOTS, type Pick } from './shots';
 import { worth } from './worth';
 
 /** A match looked back on. Everything is in points out of a hundred chances of winning. */
@@ -16,15 +16,13 @@ export interface Lookback {
 export interface Back { /** Which ball, from 1. */ n: number; /** Over and ball, as 47.3. */ at: string; why: 'shot' | 'run' | 'luck'; /** What they did, and what was better. Empty when it was luck. */ did: string; better: string; /** Chance of winning after each. For luck: before the ball, and after it. */ was: number; could: number }
 
 const bot = new SensibleBot({ noise: 0 }), TRIES = 260;
-interface Pick { shot: Choice['shot']; lofted: boolean }
-const alike = (a: Pick, b: Pick) => a.shot === b.shot && (SHOTS[a.shot].loft !== 'toggle' || a.lofted === b.lofted);
-const named = (c: Pick) => `${SHOTS[c.shot].name.toLowerCase()}${SHOTS[c.shot].loft === 'toggle' && c.lofted ? ', lofted' : ''}`;
+const named = (c: Pick) => `${SHOTS[c.shot].name.toLowerCase()}${!hasWays(c.shot) ? '' : c.punch ? ', punched' : c.lofted ? ', lofted' : ''}`;
 const ran = (n: number) => (n ? `run ${n}` : 'stay');
 
 /** The chance of winning after this shot, on average over many tries of it, running sensibly. */
 function shotWorth(m: Match, c: Pick, tries: number, seed: number): number {
   let sum = 0;
-  for (let i = 0; i < tries; i++) { const t = m.copy(new Rng(seed + i * 104729)); if (!t.play(c.shot, c.lofted)) { if (t.phase === 'review') t.review(bot.review(t)); else t.run(bot.runs(t)); } sum += worth(t); }
+  for (let i = 0; i < tries; i++) { const t = m.copy(new Rng(seed + i * 104729)); if (!t.play(c.shot, c.lofted, c.punch)) { if (t.phase === 'review') t.review(bot.review(t)); else t.run(bot.runs(t)); } sum += worth(t); }
   return (sum / tries) * 100;
 }
 function runWorth(m: Match, c: Choice, tries: number, seed: number): number {
@@ -43,7 +41,7 @@ export function* lookBack(from: Match, choices: Choice[]): Generator<void, Lookb
     const two = dilemma(m), marked = alike(c, best) || (!!two && (alike(c, two.safe) || alike(c, two.bold))); if (two) { bold.offered++; if (alike(c, two.bold)) bold.taken++; } yield;
     let shot = 0, run = 0, live: Match | null = null, runs = 0;
     if (!alike(c, best)) { const a = shotWorth(pos, c, TRIES, seed); yield; shot = a - shotWorth(pos, best, TRIES, seed); yield; }
-    if (!m.play(c.shot, c.lofted)) {
+    if (!m.play(c.shot, c.lofted, c.punch)) {
       if (m.phase === 'review') m.review(!!c.review);
       else { live = m.copy(new Rng(1)); runs = bot.runs(m); if (runs !== (c.run ?? 0) || c.change || c.late !== undefined) { run = runWorth(live, c, TRIES, seed) - runWorth(live, { ...c, run: runs, late: undefined, change: undefined }, TRIES, seed); yield; } finishCall(m, c); }
     }

@@ -2,11 +2,13 @@ export type Difficulty = 'easy' | 'medium' | 'hard';
 export type Kind = 'pace' | 'spin';
 
 export type ShotId =
-  | 'forwardDefence' | 'backFootDefence' | 'straightDrive' | 'coverDrive' | 'onDrive'
+  | 'forwardDefence' | 'backFootDefence' | 'straightDrive' | 'offDrive' | 'coverDrive' | 'onDrive'
   | 'squareCut' | 'lateCut' | 'pull' | 'hook' | 'flick' | 'sweep' | 'reverseSweep'
   | 'slogSweep' | 'ramp' | 'leave';
 
 export type Length = 'yorker' | 'fullToss' | 'full' | 'good' | 'back' | 'short';
+/** How high it reaches the batter. Matches begun before this mattered do not have it. */
+export type Reach = 'low' | 'waist' | 'chest' | 'head';
 export type Line = 'wideOff' | 'outsideOff' | 'offStump' | 'middle' | 'legStump' | 'downLeg';
 
 export type DeliveryType =
@@ -60,6 +62,7 @@ export interface Delivery {
   /** Pitching distance from the striker's stumps in metres. */
   pitchM: number;
   height: number;
+  reach?: Reach;
   kph: number;
   hitsStumps: boolean;
   wide: boolean;
@@ -146,6 +149,8 @@ export interface BallRecord {
   field: FieldSetting;
   shot: ShotId;
   lofted: boolean;
+  /** Punched: a short, checked stroke along the ground. */
+  punch?: boolean;
   tier: Tier;
   contact: Contact;
   hit: HitResult | null;

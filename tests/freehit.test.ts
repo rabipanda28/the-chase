@@ -21,7 +21,7 @@ it('gives the throw no head start: the ball is in the hands first', () => { for 
 it('leaves older matches as they were, and rebuilds new ones', () => {
   for (let s = 0; s < 200; s++) for (const h of playOut(new Match(LV[s % 3], s, undefined, 3), new SensibleBot()).history) expect(h.hit?.held).toBeUndefined();
   let held = 0; for (let s = 0; s < 400; s++) {
-    const m = new Match(LV[s % 3], s), b = new SensibleBot(), log: Choice[] = []; while (!m.result) { m.prepare(); const c = b.shot(m), x: Choice = { shot: c.shot, lofted: c.lofted }; log.push(x); if (m.play(c.shot, c.lofted)) continue; if ((m.phase as string) === 'review') { x.review = b.review(m); m.review(x.review); } else { x.run = b.runs(m); m.run(x.run); } }
+    const m = new Match(LV[s % 3], s), b = new SensibleBot(), log: Choice[] = []; while (!m.result) { m.prepare(); const c = b.shot(m), x: Choice = { ...c }; log.push(x); if (m.play(c.shot, c.lofted, c.punch)) continue; if ((m.phase as string) === 'review') { x.review = b.review(m); m.review(x.review); } else { x.run = b.runs(m); m.run(x.run); } }
     if (!m.history.some((h) => h.hit?.held)) continue; held++; expect(rerun(m.difficulty, s, log).match.history).toEqual(m.history);
   } expect(held).toBeGreaterThan(5);
 });

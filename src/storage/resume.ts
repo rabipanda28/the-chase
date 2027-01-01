@@ -11,7 +11,7 @@ const KEY = 'the-chase/match/v1';
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const side = (v: unknown) => { const o = v as { dist?: unknown; turning?: unknown } | null; return !!o && num(o.dist) && typeof o.turning === 'boolean'; };
 const choice = (v: unknown): v is Choice => {
-  const c = v as Choice | null; if (!c || typeof c !== 'object' || !Object.hasOwn(SHOTS, c.shot as ShotId) || typeof c.lofted !== 'boolean' || (c.run !== undefined && !num(c.run)) || (c.late !== undefined && !num(c.late)) || (c.review !== undefined && typeof c.review !== 'boolean')) return false;
+  const c = v as Choice | null; if (!c || typeof c !== 'object' || !Object.hasOwn(SHOTS, c.shot as ShotId) || typeof c.lofted !== 'boolean' || (c.punch !== undefined && typeof c.punch !== 'boolean') || (c.run !== undefined && !num(c.run)) || (c.late !== undefined && !num(c.late)) || (c.review !== undefined && typeof c.review !== 'boolean')) return false;
   const x = c.change; return x === undefined || (!!x && (x.to === 'stop' || x.to === 'back') && num(x.k) && num(x.u) && !!x.from && side(x.from.striker) && side(x.from.nonStriker));
 };
 const forks = (v: unknown): v is Fork[] => Array.isArray(v) && v.every((f) => !!f && num((f as Fork).after) && num((f as Fork).seed));

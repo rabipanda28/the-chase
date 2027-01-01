@@ -25,4 +25,4 @@ export function strip(d: Delivery, shot?: ShotId): string {
 }
 
 /** The length was what made it a poor choice, more than the line. */
-export function offLength(r: BallRecord): boolean { if (r.shot === 'leave' || r.tier === 'sensible') return false; const c = classify(r.shot, r.delivery); return c.lengthFit < 0.6 && c.lengthFit <= c.lineFit && wants(r.shot, r.delivery).length > 0; }
+export function offLength(r: BallRecord): boolean { if (r.shot === 'leave' || r.tier === 'sensible') return false; const c = classify(r.shot, r.delivery); return c.lengthFit < 0.6 && c.lengthFit <= c.lineFit && wants(r.shot, r.delivery).length > 0 && !wants(r.shot, r.delivery).includes(r.delivery.length); }

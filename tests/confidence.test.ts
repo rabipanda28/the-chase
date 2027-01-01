@@ -12,7 +12,7 @@ const mood = (...h: BallRecord[]) => moodOf(confidenceOf(h, 'a'));
 
 function play(seed: number, rules: number | undefined, stop = 99) {
   const m = new Match('medium', seed, undefined, rules), b = new SensibleBot(), log: Choice[] = [];
-  while (!m.result && log.length < stop) { m.prepare(); const c = b.shot(m), x: Choice = { shot: c.shot, lofted: c.lofted }; log.push(x); if (!m.play(c.shot, c.lofted)) { if ((m.phase as string) === 'review') { x.review = b.review(m); m.review(x.review); continue; } x.run = b.runs(m); m.run(x.run); } }
+  while (!m.result && log.length < stop) { m.prepare(); const c = b.shot(m), x: Choice = { ...c }; log.push(x); if (!m.play(c.shot, c.lofted, c.punch)) { if ((m.phase as string) === 'review') { x.review = b.review(m); m.review(x.review); continue; } x.run = b.runs(m); m.run(x.run); } }
   return { m, log };
 }
 

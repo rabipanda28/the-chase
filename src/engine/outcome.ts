@@ -1,6 +1,6 @@
 import { CONFIG } from './config';
 import { clamp, Rng, sigmoid } from './rng';
-import { classify, isLofted, SHOTS, type Classification } from './shots';
+import { classify, hurry, isLofted, isPunched, SHOTS, type Classification } from './shots';
 import { along, angleDiff, ballAt, angleTo, CONTACT, dirOf, dist, ropeDistance, STUMPS_Z } from './trajectory';
 import type { Bowling, Contact, Delivery, Difficulty, FieldSetting, HitPath, HitResult, HowOut, Player, RunOption, ShotId, Tier } from './types';
 
@@ -14,6 +14,7 @@ export interface ShotContext {
   delivery: Delivery;
   shot: ShotId;
   lofted: boolean;
+  punch?: boolean;
   difficulty: Difficulty;
   /** How many of the last few balls this pair have played this same shot. */
   repeats: number;
@@ -27,6 +28,7 @@ export interface ShotOutcome {
   tier: Tier;
   contact: Contact;
   lofted: boolean;
+  punch?: boolean;
   hit: HitResult | null;
   out: { how: HowOut; fielder: number } | null;
   /** The dismissal that a free hit or no-ball cancelled. */
@@ -52,6 +54,8 @@ export function contactScore(c: ShotContext, cls: Classification, lofted: boolea
   x -= B.newBatterPenalty * clamp(1 - c.strikerBalls / B.settleBalls, 0, 1);
   x -= B.pressureWeight * (1 - c.striker.bat.composure) * clamp((c.requiredRate - 6) / B.pressureRate, 0, 1.5);
   if ((c.delivery.type === 'slowerBall' || c.delivery.type === 'cutter' || c.delivery.type === 'variation') && s.bat !== 'defence') x -= B.deceptionPenalty * (1.3 - skill);
+  x -= B.hurryPenalty * hurry(c.shot, c.delivery);
+  if (isPunched(c.shot, c.punch)) x += B.punchBonus;
   if (c.freeHit) x += B.freeHitBonus;
   return x;
 }
@@ -113,13 +117,14 @@ const norm = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
 
 export function playShot(c: ShotContext, rng: Rng): ShotOutcome {
   const d = c.delivery, safe = c.freeHit || d.noBall;
-  const finish = (o: Omit<ShotOutcome, 'reprieve'>): ShotOutcome => {
+  const punch = isPunched(c.shot, c.punch), finish = (r: Omit<ShotOutcome, 'reprieve' | 'punch'>): ShotOutcome => {
+    const o = { ...r, punch };
     // Free hits and no-balls: only a run out counts.
     if (o.out && safe) return { ...o, out: null, reprieve: o.out.how, explain: `${o.explain}. Saved by the ${d.noBall ? 'no-ball' : 'free hit'}` };
     return { ...o, reprieve: null };
   };
 
-  const shot = SHOTS[c.shot], cls = classify(c.shot, d), lofted = isLofted(c.shot, c.lofted);
+  const shot = SHOTS[c.shot], cls = classify(c.shot, d), lofted = !punch && isLofted(c.shot, c.lofted);
   if (cls.tier === 'wrong') {
     const how = absurdDismissal(c, rng);
     return finish({ tier: 'wrong', contact: how === 'caught' || how === 'caught behind' ? 'edge' : 'miss', lofted, hit: null, out: { how, fielder: how === 'bowled' || how === 'lbw' ? 0 : 1 }, explain: cls.why });
@@ -133,7 +138,7 @@ export function playShot(c: ShotContext, rng: Rng): ShotOutcome {
   else {
     // A good batter's bad contact is usually a mistime. A tailender's is an edge or a miss.
     const f = B.fail[shot.bat], k = clamp(B.tailFailBase - B.tailFailSkill * skillAgainst(c.striker, d.kind), 0.2, 4);
-    contact = rng.weighted({ mistimed: f.mistimed, edge: f.edge * k, miss: f.miss * k });
+    const s = punch ? B.punchFail : 1; contact = rng.weighted({ mistimed: f.mistimed, edge: f.edge * k * s, miss: f.miss * k * s });
   }
 
   const jitter = (sd: number) => rng.gauss(sd);
@@ -182,7 +187,7 @@ export function playShot(c: ShotContext, rng: Rng): ShotOutcome {
   }
 
   const q = contact as 'middled' | 'good' | 'mistimed';
-  const angle = norm(base + jitter(B.angleSpread[q]));
+  const angle = norm((punch && q !== 'mistimed' ? gapNear(c.field, base, B.punchPlace) : base) + jitter(B.angleSpread[q] * (punch ? 0.8 : 1)));
   let path: HitPath;
   if (shot.bat === 'defence') {
     const [a, b] = B.groundSpeed.defence;
@@ -191,8 +196,8 @@ export function playShot(c: ShotContext, rng: Rng): ShotOutcome {
     const [a, b] = B.loftCarry[q];
     path = aerialPath(angle, rng.range(a, b) * power, (q === 'mistimed' ? rng.range(...B.loftHang.mistimed) : q === 'good' ? rng.range(...B.loftHang.good) : rng.range(...B.loftHang.middled)) * (c.shot === 'ramp' ? 0.75 : 1), 0.9);
   } else {
-    const [a, b] = B.groundSpeed[q];
-    const uppish = q === 'mistimed' ? (shot.bat === 'crossBat' ? 0.5 : 0.28) : c.shot === 'hook' ? 0.3 : 0.04;
+    const [a, b] = punch ? B.punchSpeed[q] : B.groundSpeed[q];
+    const uppish = punch ? (q === 'mistimed' ? 0.1 : 0.01) : q === 'mistimed' ? (shot.bat === 'crossBat' ? 0.5 : 0.28) : c.shot === 'hook' ? 0.3 : 0.04;
     const speed = rng.range(a, b) * power;
     path = rng.chance(uppish) ? aerialPath(angle, speed * rng.range(0.8, 1.8), rng.range(0.7, 1.7), 0.8) : groundPath(angle, speed, 0.55);
   }
@@ -305,6 +310,12 @@ export function returnOption(hit: HitResult, u: number, back: { striker: Returni
     const tt = Math.max(throwTime(hit, end, fielder.field.arm), u + 0.3 + len / (F.throwSpeed * (0.8 + 0.4 * fielder.field.arm)) + F.gather);
     return { runs: completed, end, victim, time, throwTime: tt, risk: b.dist === 0 || time - 0.12 <= quickestThrow(hit, u, end) ? 0 : fair(sigmoid((time - tt - R.margin) / R.riskSpread) * 0.97) };
   }));
+}
+
+/** A checked stroke can be placed: the angle within reach that is furthest from the men in the ring. */
+export function gapNear(field: FieldSetting, angle: number, reach: number): number {
+  const ring = field.spots.filter((s, i) => i > 1 && !s.deep).map(angleTo), room = (a: number) => Math.min(40, ...ring.map((r) => angleDiff(r, a)));
+  let best = angle, most = room(angle); for (let o = 2; o <= reach; o += 2) for (const a of [angle - o, angle + o]) if (room(a) > most + 0.5) { most = room(a); best = a; } return best;
 }
 
 /** How well covered an angle is by the field: 0 open, 1 straight at someone. Used by the UI, captain and bots. */

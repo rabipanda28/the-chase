@@ -153,18 +153,21 @@ body.pip #pip { display:block; } body.pip #radar svg,body.pip #radar .cap { disp
 /* Phones and tablets: every button at least 44 high, off side on the left and leg side on the right, as on the map */
 @media (pointer:coarse) { .loft,.best,.shot { min-height:44px!important; } }
 @media (max-width:760px),(max-height:520px) and (min-width:561px) {
-  .loft,.best,.shot { min-height:44px!important; } .groups { grid-template-columns:repeat(5,minmax(0,1fr)); } .group .shot { order:0!important; }
-  [data-shot=lateCut] { grid-area:1/1; } [data-shot=reverseSweep] { grid-area:1/2; } [data-shot=ramp] { grid-area:1/3; } [data-shot=sweep] { grid-area:1/4; } [data-shot=hook] { grid-area:1/5; }
-  [data-shot=squareCut] { grid-area:2/1; } [data-shot=backFootDefence] { grid-area:2/2; } [data-shot=leave] { grid-area:2/3; } [data-shot=flick] { grid-area:2/4; } [data-shot=pull] { grid-area:2/5; }
-  [data-shot=coverDrive] { grid-area:3/1; } [data-shot=straightDrive] { grid-area:3/2; } [data-shot=forwardDefence] { grid-area:3/3; } [data-shot=onDrive] { grid-area:3/4; } [data-shot=slogSweep] { grid-area:3/5; }
+  /* Five across, and six in the row of drives. */
+  .loft,.best,.shot { min-height:44px!important; } .groups { grid-template-columns:repeat(30,minmax(0,1fr))!important; } .group .shot { order:0!important; }
+  [data-shot=lateCut] { grid-area:1/1/2/7; } [data-shot=reverseSweep] { grid-area:1/7/2/13; } [data-shot=ramp] { grid-area:1/13/2/19; } [data-shot=sweep] { grid-area:1/19/2/25; } [data-shot=hook] { grid-area:1/25/2/31; }
+  [data-shot=squareCut] { grid-area:2/1/3/7; } [data-shot=backFootDefence] { grid-area:2/7/3/13; } [data-shot=leave] { grid-area:2/13/3/19; } [data-shot=flick] { grid-area:2/19/3/25; } [data-shot=pull] { grid-area:2/25/3/31; }
+  [data-shot=coverDrive] { grid-area:3/1/4/6; } [data-shot=offDrive] { grid-area:3/6/4/11; } [data-shot=straightDrive] { grid-area:3/11/4/16; } [data-shot=forwardDefence] { grid-area:3/16/4/21; } [data-shot=onDrive] { grid-area:3/21/4/26; } [data-shot=slogSweep] { grid-area:3/26/4/31; }
 }
 /* On its side: one block under each thumb, with the pitch in view between them */
 @media (max-height:520px) and (min-width:561px) {
-  #shots { --w:min(272px,calc(50vw - 88px)); display:grid; grid-template-columns:repeat(3,calc((var(--w) - 8px)/3)) minmax(0,1fr) repeat(3,calc((var(--w) - 8px)/3)); gap:4px; padding:0; background:none; backdrop-filter:none; pointer-events:none!important; } #shots .s-top,#shots .groups { display:contents; }
+  #shots { --w:min(272px,calc(50vw - 88px)); display:grid; grid-template-columns:repeat(12,calc((var(--w) - 44px)/12)) minmax(0,1fr) repeat(3,calc((var(--w) - 8px)/3)); gap:4px; padding:0; background:none; backdrop-filter:none; pointer-events:none!important; } #shots .s-top,#shots .groups { display:contents; }
   #shots button { background-color:var(--panel); pointer-events:auto; } #shots .loft.on { background:var(--gold); } #shots .best,#shots .shot.rec { background:var(--green); } #shots .best:disabled { background:var(--panel); } #shots .shot.doomed { background:rgba(9,20,36,.6); } #shots.idle button { pointer-events:none; }
-  .loft { grid-area:1/3; justify-content:center; padding:2px 4px; text-align:center; } .best { grid-area:1/5/2/7; padding:2px 8px; } [data-shot=hook] { grid-area:1/7; }
-  [data-shot=leave] { grid-area:2/3; } [data-shot=ramp] { grid-area:2/5; } [data-shot=sweep] { grid-area:2/6; } [data-shot=pull] { grid-area:2/7; }
-  [data-shot=onDrive] { grid-area:3/5; } [data-shot=slogSweep] { grid-area:3/6; } [data-shot=flick] { grid-area:3/7; }
+  .loft { grid-area:1/9/2/13; justify-content:center; padding:2px 4px; text-align:center; } .best { grid-area:1/14/2/16; padding:2px 8px; } [data-shot=hook] { grid-area:1/16; }
+  [data-shot=lateCut] { grid-area:1/1/2/5; } [data-shot=reverseSweep] { grid-area:1/5/2/9; } [data-shot=squareCut] { grid-area:2/1/3/5; } [data-shot=backFootDefence] { grid-area:2/5/3/9; }
+  [data-shot=coverDrive] { grid-area:3/1/4/4; } [data-shot=offDrive] { grid-area:3/4/4/7; } [data-shot=straightDrive] { grid-area:3/7/4/10; } [data-shot=forwardDefence] { grid-area:3/10/4/13; }
+  [data-shot=leave] { grid-area:2/9/3/13; } [data-shot=ramp] { grid-area:2/14; } [data-shot=sweep] { grid-area:2/15; } [data-shot=pull] { grid-area:2/16; }
+  [data-shot=onDrive] { grid-area:3/14; } [data-shot=slogSweep] { grid-area:3/15; } [data-shot=flick] { grid-area:3/16; }
 }
 @media (max-height:520px) and (min-width:561px) and (max-width:760px) { #tools { left:auto; right:calc(100% + 6px)!important; } #tools button { padding:6px 9px!important; } }
 /* How to play: one phone screen, and keys only where there is a keyboard */
@@ -220,7 +223,7 @@ body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5
 /* A safe shot or a bold one */
 .best[hidden] { display:none; } .best.bold,#shots .best.bold { background:#ff9a3d; } .best.bold kbd { color:#ff9a3d; } .shot.dare { box-shadow:inset 0 0 0 2px #ff9a3d; } .shot.dare strong { color:#ffb673; }
 @media (max-width:760px) { .pair .best { flex:1 1 0; min-width:0; font-size:15px; line-height:1.1; padding:5px 9px; } .pair .loft { font-size:14px; padding:5px 9px; max-width:84px; } }
-@media (max-height:520px) and (min-width:561px) { #shots.pair .best { grid-area:1/5; font-size:13.5px; line-height:1.05; padding:2px 6px; } #shots.pair .best.bold { grid-area:1/6; } }
+@media (max-height:520px) and (min-width:561px) { #shots.pair .best { grid-area:1/14; font-size:13.5px; line-height:1.05; padding:2px 6px; } #shots.pair .best.bold { grid-area:1/15; } }
 .marks .m-dare { background:#ff9a3d; }
 /* A fourth run */
 #run .opts:has([data-run="4"]) { grid-template-columns:repeat(5,minmax(0,1fr)); } @media (max-width:760px) { #run .opts:has([data-run="4"]) .opt { padding:8px 5px; } #run .opts:has([data-run="4"]) .opt strong { font-size:17px; } }
@@ -264,3 +267,8 @@ body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5
 /* The pitch from the side, on the ball card. */
 .len { display:block; width:100%; max-width:290px; margin-top:3px; } .len rect { fill:rgba(242,237,224,.2); } .len rect.on { fill:var(--c,var(--cream)); } .len rect.want { fill:var(--gold); } .len path { fill:none; stroke-linecap:round; } .len .man { fill:#8a9bb4; } .len .man path { stroke:#8a9bb4; stroke-width:2.6; } .len .st { stroke:var(--cream); stroke-width:1.3; } .len .way { stroke:var(--c,var(--cream)); stroke-width:1.5; } .len .spot { fill:var(--c,var(--cream)); } .len .ball { fill:#fff; } .len text { font:600 14px/1 var(--cond); fill:var(--c,var(--cream)); } .len text.want { fill:var(--gold); }
 @media (max-height:520px) and (min-width:561px) { .len { max-width:200px; } }
+/* The switch between full, lofted and punched, and how high the ball is for a pull or a hook */
+.loft span { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:44px; } .pips { display:flex; gap:4px; } .pips i { width:5px; height:5px; border-radius:50%; background:currentColor; opacity:.3; } .pips i.on { opacity:1; }
+.rise { font:600 11.5px/1 var(--cond); font-style:normal; color:var(--green); } .rise.bad { color:#ffb673; } .rise:empty { display:none; } .shot.rec .rise { color:var(--ink); }
+.groups { grid-template-columns:5fr 4fr 5fr 2.1fr; } @media (max-width:1180px) { .groups { grid-template-columns:5fr 5fr; } }
+@media (max-height:520px) and (min-width:561px) { #shots .loft { max-width:none; } } @media (max-height:520px) and (min-width:561px) and (max-width:700px) { #card .note .far { display:none; } }

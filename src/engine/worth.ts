@@ -13,7 +13,7 @@ export const cellOf = (left: number, need: number, wickets: number, set: Set) =>
 export const codeOf = (runs: number, legal: boolean, wicket: boolean, set: Set) => runs + 9 * (Number(legal) + 2 * (Number(wicket) + 2 * set));
 export const setOf = (m: Match): Set => (m.striker === m.setup.setBatter ? 0 : m.nonStriker === m.setup.setBatter ? 1 : 2);
 
-const LIFT: Record<Difficulty, number> = { easy: 0.22, medium: 0.24, hard: 0.42 };
+const LIFT: Record<Difficulty, number> = { easy: 0.22, medium: 0.24, hard: 0.2 };
 const NEED = 90, tables: Partial<Record<Difficulty, Float32Array>> = {}, at = (b: number, n: number, w: number, s: number) => ((b * (NEED + 1) + n) * 5 + w) * 3 + s;
 /** Works back from the last ball: the chance from every position, given how often each kind of ball happened in computer-played matches. */
 function table(d: Difficulty): Float32Array {
@@ -38,6 +38,6 @@ function table(d: Difficulty): Float32Array {
 export function worth(m: Match): number {
   if (m.result) return m.result === 'win' ? 1 : m.result === 'tie' ? 0.5 : 0;
   const v = (tables[m.difficulty] ??= table(m.difficulty))[at(m.ballsLeft, Math.min(NEED, m.runsNeeded), Math.min(4, m.wicketsInHand), setOf(m))];
-  // Checked against 4,000 matches a level, the early chances came out a little low.
+  // Checked against 4,000 matches a level, the early chances came out a little low (on Hard, 5,000).
   const z = LIFT[m.difficulty] * Math.min(1, Math.max(0, (m.ballsLeft - 4) / 10)); return v <= 0 || v >= 1 ? v : 1 / (1 + (1 / v - 1) * Math.exp(-z));
 }

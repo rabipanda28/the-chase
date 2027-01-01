@@ -14,7 +14,7 @@ const box = () => { const d = new Map<string, string>(); return { getItem: (k: s
 function given(seed: number, want: (a: Appeal) => boolean = () => true) {
   const m = new Match(LV[seed % 3], seed), b = new SensibleBot(), log: Choice[] = [];
   while (!m.result) {
-    m.prepare(); const c = b.shot(m), x: Choice = { shot: c.shot, lofted: c.lofted }; log.push(x); if (m.play(c.shot, c.lofted)) continue;
+    m.prepare(); const c = b.shot(m), x: Choice = { ...c }; log.push(x); if (m.play(c.shot, c.lofted, c.punch)) continue;
     if ((m.phase as string) === 'review') { if (want(m.appeal!)) return { m, log }; x.review = false; m.review(false); } else { x.run = b.runs(m); m.run(x.run); }
   }
   return null;
@@ -57,5 +57,5 @@ describe('reviews', () => {
     }
     expect(seen).toBeGreaterThan(15);
   });
-  it('leaves no gaps in the words', () => { const c = new Commentary(() => 0.4); for (let s = 0; s < 200; s++) { const m = new Match('hard', s), b = new SensibleBot(); while (!m.result) { m.prepare(); const x = b.shot(m); const r = m.play(x.shot, x.lofted) ?? ((m.phase as string) === 'review' ? m.review(b.review(m)) : m.run(b.runs(m))); const l = c.ball(m, r) + r.explain; if (r.appeal) expect(l).not.toMatch(/undefined|[{}]|\. \.|\.\./); } } });
+  it('leaves no gaps in the words', () => { const c = new Commentary(() => 0.4); for (let s = 0; s < 200; s++) { const m = new Match('hard', s), b = new SensibleBot(); while (!m.result) { m.prepare(); const x = b.shot(m); const r = m.play(x.shot, x.lofted, x.punch) ?? ((m.phase as string) === 'review' ? m.review(b.review(m)) : m.run(b.runs(m))); const l = c.ball(m, r) + r.explain; if (r.appeal) expect(l).not.toMatch(/undefined|[{}]|\. \.|\.\./); } } });
 });

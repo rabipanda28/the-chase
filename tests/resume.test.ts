@@ -14,7 +14,7 @@ const from = { striker: { dist: 5.123456789, turning: true }, nonStriker: { dist
 function playTo(m: Match, log: Choice[], stop: number, rng: Rng) {
   const bot = new SensibleBot();
   while (!m.result && m.history.length < stop) {
-    m.prepare(); const c: Choice = { ...bot.shot(m) }; log.push(c); if (m.play(c.shot, c.lofted)) continue; if (m.phase === 'review') { c.review = bot.review(m); m.review(c.review); continue; }
+    m.prepare(); const c: Choice = { ...bot.shot(m) }; log.push(c); if (m.play(c.shot, c.lofted, c.punch)) continue; if (m.phase === 'review') { c.review = bot.review(m); m.review(c.review); continue; }
     c.run = rng.int(0, m.options.length); m.call(c.run); if (c.run && rng.chance(0.4)) { c.change = { to: 'back', k: 1, u: 1.1, from }; m.sendBack(1, 1.1, from); } m.complete();
   }
 }

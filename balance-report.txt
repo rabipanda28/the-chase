@@ -1,27 +1,34 @@
+Matches per cell: 10000
 
 EASY
-  sensible      win  69.6%  tie   1.8%  all out  17.1%  runs 32.2  wkts 1.42  4s  12.8%  6s   5.8%  dots  44.0%
-  recommended   win  71.3%
-  no farming    win  64.3%
-  always loft   win  62.0%
-  random        win   0.0%  runs 4.6  wkts 4.00
-  dismissals    caught 38%, bowled 23%, caught behind 17%, run out 13%, lbw 8%, stumped 1%
-  one shot only best: sweep 40.6%, hook 40.5%, lofted hook 17.1%
+  sensible      win  69.6%  tie   1.9%  all out  12.6%  runs 32.7  wkts 1.28  4s  11.6%  6s   5.7%  dots  40.8%
+  recommended   win  72.8%
+  no farming    win  67.8%
+  never punch   win  68.3%
+  always punch  win   1.8%
+  always loft   win  61.9%
+  random        win   0.0%  runs 4.4  wkts 4.00
+  dismissals    caught 38%, run out 22%, bowled 19%, caught behind 15%, lbw 5%, stumped 1%
+  one shot only best: sweep 46.0%, hook 37.1%, pull 14.8%
 
 MEDIUM
-  sensible      win  54.8%  tie   1.7%  all out  19.8%  runs 39.3  wkts 1.65  4s  14.6%  6s   6.0%  dots  38.9%
-  recommended   win  56.2%
-  no farming    win  46.4%
-  always loft   win  48.5%
-  random        win   0.0%  runs 4.6  wkts 4.00
-  dismissals    caught 39%, bowled 20%, caught behind 18%, run out 14%, lbw 7%, stumped 1%
-  one shot only best: sweep 1.2%, lofted hook 1.1%, lofted pull 0.4%
+  sensible      win  52.2%  tie   1.3%  all out  15.5%  runs 39.3  wkts 1.55  4s  13.2%  6s   5.7%  dots  36.2%
+  recommended   win  57.7%
+  no farming    win  47.3%
+  never punch   win  52.3%
+  always punch  win   0.0%
+  always loft   win  45.4%
+  random        win   0.0%  runs 4.5  wkts 4.00
+  dismissals    caught 40%, run out 21%, caught behind 17%, bowled 17%, lbw 4%, stumped 1%
+  one shot only best: sweep 1.9%, lofted pull 0.5%, lofted hook 0.4%
 
 HARD
-  sensible      win  36.3%  tie   1.3%  all out  39.5%  runs 41.4  wkts 1.69  4s  14.6%  6s   6.3%  dots  33.8%
-  recommended   win  37.8%
-  no farming    win  24.5%
-  always loft   win  32.1%
-  random        win   0.0%  runs 3.6  wkts 3.00
-  dismissals    caught 37%, caught behind 20%, run out 19%, bowled 17%, lbw 6%, stumped 1%
-  one shot only best: lofted pull 0.1%, straightDrive 0.0%, lofted straightDrive 0.0%
+  sensible      win  33.4%  tie   1.4%  all out  33.7%  runs 41.9  wkts 1.61  4s  13.0%  6s   5.9%  dots  31.2%
+  recommended   win  37.3%
+  no farming    win  27.4%
+  never punch   win  33.9%
+  always punch  win   0.0%
+  always loft   win  29.8%
+  random        win   0.0%  runs 3.5  wkts 3.00
+  dismissals    caught 38%, run out 22%, caught behind 19%, bowled 16%, lbw 4%, stumped 1%
+  one shot only best: straightDrive 0.0%, lofted straightDrive 0.0%, onDrive 0.0%

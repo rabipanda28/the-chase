@@ -23,7 +23,7 @@ const valid = (r: unknown): r is Report => { const x = r as Report; return !!x &
 /** The ball in words, in case it cannot be played again, then the phone it was seen on. */
 function facts(r: Report): string {
   const d = r.delivery, s = r.score, v = r.seen, p = r.device, t: (string | false | undefined)[] = [
-    d && `${d.label}, ${d.kph} km/h, ${d.length}, ${d.line}`, s && `${s.runs}/${s.wickets}, need ${s.need} from ${s.left}`, r.record?.explain,
+    d && `${d.label}, ${d.kph} km/h, ${d.length}, ${d.line}${d.reach ? `, ${d.reach} height` : ''}`, r.record?.punch && 'punched', r.record?.lofted && 'lofted', s && `${s.runs}/${s.wickets}, need ${s.need} from ${s.left}`, r.record?.explain,
     v && `view ${v.view}${v.replay ? ', in a replay' : ''}`, !!v?.checks?.length && `checks: ${v.checks.join('; ')}`,
     p && [p.about ?? p.build, p.gpu, `${p.w}x${p.h} at ${p.dpr}`, p.drawn && `drawn ${p.drawn.join('x')}`, `${p.quality} quality`, p.sound && `sound ${p.sound}`].filter(Boolean).join(', '), r.at];
   return t.filter(Boolean).join(' | ');

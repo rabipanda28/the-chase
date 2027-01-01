@@ -15,14 +15,14 @@ import { brief } from '../src/ui/brief';
 const bot = new SensibleBot({ noise: 0 });
 function bat(d: 'easy' | 'medium' | 'hard', seed: number, noise = 0): { m: Match; log: Choice[] } {
   const m = new Match(d, seed), log: Choice[] = [], b = new SensibleBot({ noise }, new Rng(seed + 3));
-  while (!m.result) { m.prepare(); const c: Choice = { ...b.shot(m) }; log.push(c); if (m.play(c.shot, c.lofted)) continue; if (m.phase === 'review') m.review((c.review = b.review(m))); else { c.run = b.runs(m); m.run(c.run); } }
+  while (!m.result) { m.prepare(); const c: Choice = { ...b.shot(m) }; log.push(c); if (m.play(c.shot, c.lofted, c.punch)) continue; if (m.phase === 'review') m.review((c.review = b.review(m))); else { c.run = b.runs(m); m.run(c.run); } }
   return { m, log };
 }
 const look = (m: Match, log: Choice[]): Lookback => { const g = lookBack(m, log); let r = g.next(); while (!r.done) r = g.next(); return r.value; };
 
 describe('The chance of winning', () => {
   it('is close to how often sensible batting wins from there', () => {
-    for (const d of ['easy', 'medium', 'hard'] as const) { let said = 0, won = 0; const N = 250; for (let i = 0; i < N; i++) { const m = new Match(d, 40000 + i); while (!m.result && m.balls < 9) { m.prepare(); const c = bot.shot(m); if (!m.play(c.shot, c.lofted)) { if (m.phase === 'review') m.review(true); else m.run(bot.runs(m)); } } said += worth(m); while (!m.result) { m.prepare(); const c = bot.shot(m); if (!m.play(c.shot, c.lofted)) { if (m.phase === 'review') m.review(true); else m.run(bot.runs(m)); } } won += worth(m); } expect(Math.abs(said - won) / N, d).toBeLessThan(0.08); }
+    for (const d of ['easy', 'medium', 'hard'] as const) { let said = 0, won = 0; const N = 250; for (let i = 0; i < N; i++) { const m = new Match(d, 40000 + i); while (!m.result && m.balls < 9) { m.prepare(); const c = bot.shot(m); if (!m.play(c.shot, c.lofted, c.punch)) { if (m.phase === 'review') m.review(true); else m.run(bot.runs(m)); } } said += worth(m); while (!m.result) { m.prepare(); const c = bot.shot(m); if (!m.play(c.shot, c.lofted, c.punch)) { if (m.phase === 'review') m.review(true); else m.run(bot.runs(m)); } } won += worth(m); } expect(Math.abs(said - won) / N, d).toBeLessThan(0.08); }
   });
 });
 
@@ -46,7 +46,7 @@ describe('Going back', () => {
     for (let k = 0; k < 6; k++) {
       const { choices, forks } = goBackTo(m, log, n, 500 + k), b = rerun('medium', 77, choices, undefined, undefined, forks).match; expect(b.history).toEqual(m.history.slice(0, n - 1));
       const { delivery, field } = b.prepare(); expect(delivery).toEqual(m.history[n - 1].delivery); expect(field).toEqual(m.history[n - 1].field);
-      const all = choices.slice(); for (;;) { const c: Choice = { ...bot.shot(b) }; all.push(c); if (!b.play(c.shot, c.lofted)) { if (b.phase === 'review') b.review((c.review = true)); else b.run((c.run = bot.runs(b))); } if (b.result || b.history.length > n + 3) break; b.prepare(); }
+      const all = choices.slice(); for (;;) { const c: Choice = { ...bot.shot(b) }; all.push(c); if (!b.play(c.shot, c.lofted, c.punch)) { if (b.phase === 'review') b.review((c.review = true)); else b.run((c.run = bot.runs(b))); } if (b.result || b.history.length > n + 3) break; b.prepare(); }
       ends.add(JSON.stringify(b.history.slice(n - 1).map((r) => r.symbol))); let kept = ''; const r = new Resume({ getItem: () => kept, setItem: (_k, v) => { kept = v; }, removeItem: () => { kept = ''; } });
       r.keep('x', b, all, b.history.length, null, 'Lost by 3 runs'); const got = r.load(); expect(got).not.toBe('changed'); expect((got as { match: Match }).match.history).toEqual(b.history); expect((got as { real: string }).real).toBe('Lost by 3 runs');
     }

@@ -38,14 +38,14 @@ describe('commentary', () => {
   it('has a finished line for every ball of many matches, varied and without gaps', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const m = new Match((['easy', 'medium', 'hard'] as const)[seed % 3], seed), bot = new SensibleBot(), rng = new Rng(seed), c = new Commentary(() => rng.next()), lines: string[] = [];
-      while (!m.result) { m.prepare(); const s = bot.shot(m); const r = m.play(s.shot, s.lofted) ?? m.run(bot.runs(m)); lines.push(c.ball(m, r)); }
+      while (!m.result) { m.prepare(); const s = bot.shot(m); const r = m.play(s.shot, s.lofted, s.punch) ?? m.run(bot.runs(m)); lines.push(c.ball(m, r)); }
       for (const l of lines) { expect(l.length).toBeGreaterThan(8); expect(l).not.toMatch(/\{|\}|undefined|NaN| {2}/); }
       for (let i = 1; i < lines.length; i++) expect(lines[i]).not.toBe(lines[i - 1]);
     }
   });
   it('does not keep saying the same thing, or keep reading out the sum', () => {
     const rng = new Rng(5), c = new Commentary(() => rng.next()), heard: string[] = []; let sums = 0;
-    for (let seed = 0; seed < 60; seed++) { const m = new Match((['easy', 'medium', 'hard'] as const)[seed % 3], seed), bot = new SensibleBot(); const names = new RegExp(ALL.join('|'), 'g'); while (!m.result) { m.prepare(); const s = bot.shot(m); let r = m.play(s.shot, s.lofted); while (!r) r = (m.phase as string) === 'review' ? m.review(bot.review(m)) : m.run(bot.runs(m)); const l = c.ball(m, r); if (/\d+ (runs? )?(needed )?(from|off) \d+|\d+ to get/.test(l)) sums++; heard.push(l.replace(names, 'X').replace(/\d+/g, 'N')); } }
+    for (let seed = 0; seed < 60; seed++) { const m = new Match((['easy', 'medium', 'hard'] as const)[seed % 3], seed), bot = new SensibleBot(); const names = new RegExp(ALL.join('|'), 'g'); while (!m.result) { m.prepare(); const s = bot.shot(m); let r = m.play(s.shot, s.lofted, s.punch); while (!r) r = (m.phase as string) === 'review' ? m.review(bot.review(m)) : m.run(bot.runs(m)); const l = c.ball(m, r); if (/\d+ (runs? )?(needed )?(from|off) \d+|\d+ to get/.test(l)) sums++; heard.push(l.replace(names, 'X').replace(/\d+/g, 'N')); } }
     let again = 0; heard.forEach((l, i) => { if (heard.slice(Math.max(0, i - 25), i).includes(l)) again++; });
     expect(again / heard.length).toBeLessThan(0.03); expect(sums / heard.length).toBeLessThan(0.2);
   });
@@ -57,7 +57,7 @@ describe('commentary', () => {
     }
     expect(seen).toBeGreaterThan(50); expect(words.size).toBeGreaterThan(3);
   });
-  it('never touches the match random source', () => { const a = playOut(new Match('hard', 9), new SensibleBot()), b = new Match('hard', 9), bot = new SensibleBot(), c = new Commentary(); while (!b.result) { b.prepare(); const s = bot.shot(b); c.ball(b, b.play(s.shot, s.lofted) ?? (b.phase === 'review' ? b.review(bot.review(b)) : b.run(bot.runs(b)))); } expect(b.history.map((h) => h.symbol)).toEqual(a.history.map((h) => h.symbol)); });
+  it('never touches the match random source', () => { const a = playOut(new Match('hard', 9), new SensibleBot()), b = new Match('hard', 9), bot = new SensibleBot(), c = new Commentary(); while (!b.result) { b.prepare(); const s = bot.shot(b); c.ball(b, b.play(s.shot, s.lofted, s.punch) ?? (b.phase === 'review' ? b.review(bot.review(b)) : b.run(bot.runs(b)))); } expect(b.history.map((h) => h.symbol)).toEqual(a.history.map((h) => h.symbol)); });
 });
 
 describe('delivery flight in 3D', () => {

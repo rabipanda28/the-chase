@@ -38,6 +38,8 @@ export const SHOTS: Record<ShotId, ShotDef> = {
   backFootDefence: { id: 'backFootDefence', name: 'Back-foot defence', dir: 'straight', key: 'R', angle: 14, loft: 'never', bat: 'defence', power: 1,
     length: same([0.25, 0.4, 0.3, 0.7, 1, 0.75]), line: [0.5, 0.85, 1, 1, 0.95, 0.6], hint: 'Back of a length' },
 
+  offDrive: { id: 'offDrive', name: 'Off drive', dir: 'off', key: 'G', angle: 25, loft: 'toggle', bat: 'straightBat', power: 0.98,
+    length: { pace: [0.45, 0.95, 1, 0.62, 0.25, null], spin: [0.5, 1, 1, 0.75, 0.3, null] }, line: [0.4, 0.95, 1, 0.68, 0.35, null], hint: 'Full, on or just outside off' },
   coverDrive: { id: 'coverDrive', name: 'Cover drive', dir: 'off', key: 'A', angle: 52, loft: 'toggle', bat: 'straightBat', power: 0.97,
     length: { pace: [0.4, 0.95, 1, 0.62, 0.25, null], spin: [0.45, 1, 1, 0.75, 0.3, null] }, line: [0.65, 1, 0.85, 0.45, 0.2, null], hint: 'Full, outside off' },
   squareCut: { id: 'squareCut', name: 'Square cut', dir: 'off', key: 'S', angle: 86, loft: 'toggle', bat: 'crossBat', power: 0.98,
@@ -66,12 +68,22 @@ export const SHOTS: Record<ShotId, ShotDef> = {
 export const SHOT_IDS = Object.keys(SHOTS) as ShotId[];
 export const SHOTS_BY_DIR = (d: Direction) => SHOT_IDS.filter((s) => SHOTS[s].dir === d);
 
+/** A shot and how it is hit. Without `lofted` or `punch` it is hit full, along the ground. */
+export interface Pick { shot: ShotId; lofted: boolean; punch?: boolean }
+/** A shot that can be hit full, lofted or punched. */
+export const hasWays = (s: ShotId) => SHOTS[s].loft === 'toggle';
+export const samePick = (a: Pick, b: Pick) => a.shot === b.shot && (!hasWays(a.shot) || (a.lofted === b.lofted && !!a.punch === !!b.punch));
+export const isPunched = (shot: ShotId, punch?: boolean) => !!punch && hasWays(shot);
 export const isLofted = (shot: ShotId, toggle: boolean) => SHOTS[shot].loft === 'always' || (SHOTS[shot].loft === 'toggle' && toggle);
 
 export interface Classification { tier: Tier; fit: number; lengthFit: number; lineFit: number; why: string }
 
 const LEN_TEXT: Record<Length, string> = { yorker: 'a yorker', fullToss: 'a full toss', full: 'a full ball', good: 'a good-length ball', back: 'a ball back of a length', short: 'a bouncer' };
 const SENSIBLE = 0.6;
+/** Off the seamers the pull is for a ball between waist and chest, and the hook for one at the chest or the head. */
+const TALL: Partial<Record<ShotId, Record<'waist' | 'chest' | 'head', number>>> = { pull: { waist: 1, chest: 1, head: 0.42 }, hook: { waist: 0.35, chest: 0.85, head: 1 } };
+/** How much harder a quick ball makes the pull or the hook, 0 to 1. Nothing up to 128 km/h. */
+export const hurry = (shot: ShotId, d: Delivery) => (d.reach && d.reach !== 'low' && shot in TALL ? Math.min(1, Math.max(0, (d.kph - 128) / 20)) : 0);
 
 function lengthProblem(s: ShotDef, l: Length): string {
   const n = s.name.toLowerCase();
@@ -94,14 +106,14 @@ export function classify(shot: ShotId, d: Delivery): Classification {
       ? { tier: 'wrong', fit: 0, lengthFit: 0, lineFit: 0, why: 'Left a ball that was hitting the stumps' }
       : { tier: 'sensible', fit: 1, lengthFit: 1, lineFit: 1, why: d.wide ? 'Left alone, and it is a wide' : d.height > 1.45 ? 'Good leave: chest to head high, so a fair bouncer' : 'Good leave, missing the stumps' };
   }
-  const lf = s.length[d.kind][LENGTHS.indexOf(d.length)];
+  const tall = d.kind === 'pace' && d.reach && d.reach !== 'low' ? TALL[shot]?.[d.reach] : undefined, lf = tall ?? s.length[d.kind][LENGTHS.indexOf(d.length)];
   const nf = s.line[LINES.indexOf(d.line)];
   if (lf === null) return { tier: 'wrong', fit: 0, lengthFit: 0, lineFit: nf ?? 0, why: `You cannot ${verb(shot)} ${LEN_TEXT[d.length]}` };
   if (nf === null) return { tier: 'wrong', fit: 0, lengthFit: lf, lineFit: 0, why: `You cannot ${verb(shot)} a ball ${d.line === 'wideOff' ? 'that wide of off stump' : 'on that line'}` };
   const fit = Math.min(lf, nf) * 0.65 + lf * nf * 0.35;
   const tier: Tier = lf >= SENSIBLE && nf >= SENSIBLE ? 'sensible' : 'risky';
   const why = tier === 'sensible' ? `Good match: ${s.name.toLowerCase()} to ${LEN_TEXT[d.length]}`
-    : lf <= nf ? lengthProblem(s, d.length) : lineProblem(s, d.line);
+    : lf <= nf ? tall ? `Too ${d.reach === 'head' ? 'high' : 'low'} to ${s.name.toLowerCase()}` : lengthProblem(s, d.length) : lineProblem(s, d.line);
   return { tier, fit, lengthFit: lf, lineFit: nf, why };
 }
 
@@ -115,3 +127,9 @@ const VERBS: Partial<Record<ShotId, string>> = {
 export const verb = (s: ShotId) => VERBS[s] ?? SHOTS[s].name.toLowerCase();
 
 export const kindName = (k: Kind) => (k === 'pace' ? 'Pace' : 'Spin');
+
+/** What the height and pace of this ball mean for the pull or the hook, in two words for its button. Nothing for other shots or lower balls. */
+export function riseOf(shot: ShotId, d: Delivery): { text: string; bad: boolean } | null {
+  const t = TALL[shot]; if (!t || d.kind !== 'pace' || !d.reach || d.reach === 'low') return null;
+  return t[d.reach] < SENSIBLE ? { text: d.reach === 'head' ? 'too high' : 'too low', bad: true } : hurry(shot, d) >= 0.4 ? { text: `${d.reach}, quick`, bad: true } : { text: `${d.reach} high`, bad: false };
+}

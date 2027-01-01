@@ -1,6 +1,6 @@
 import { CONFIG } from './config';
 import { clamp, Rng } from './rng';
-import type { Bowling, Delivery, DeliveryType, FieldMode, Length, Line, Player } from './types';
+import type { Bowling, Delivery, DeliveryType, FieldMode, Length, Line, Player, Reach } from './types';
 
 const LABELS: Record<DeliveryType, string> = {
   goodLength: 'Hard length', fullBall: 'Full ball', yorker: 'Yorker', wideYorker: 'Wide yorker', bouncer: 'Bouncer', slowerBall: 'Slower ball', cutter: 'Off cutter',
@@ -17,6 +17,8 @@ export function lineOf(x: number): Line {
 }
 /** Over the head of a batter standing up: a wide, however straight. */
 export const overHead = (h: number) => h > 1.75;
+/** Against the body of a batter standing up. */
+export const reachOf = (h: number): Reach => (h < 0.75 ? 'low' : h < 1.15 ? 'waist' : h < 1.5 ? 'chest' : 'head');
 export const isWide = (x: number) => x > 0.92 || x < -0.3;
 /** 22.86 cm of stumps plus the ball either side. */
 export const onStumps = (x: number, h: number) => Math.abs(x) <= 0.15 && h <= 0.74;
@@ -101,6 +103,7 @@ export function bowl(b: Bowling, plan: BowlingPlan, rng: Rng): Delivery {
 
 export const LENGTH_NAMES: Record<Length, string> = { yorker: 'Yorker length', fullToss: 'Full toss', full: 'Full', good: 'Good length', back: 'Back of a length', short: 'Short' };
 export const LINE_NAMES: Record<Line, string> = { wideOff: 'Wide outside off', outsideOff: 'Outside off', offStump: 'Off stump', middle: 'Middle stump', legStump: 'Leg stump', downLeg: 'Down leg' };
+export const REACH_NAMES: Record<Reach, string> = { low: 'Low', waist: 'Waist high', chest: 'Chest high', head: 'Head high' };
 
 /* ---------- Overs ---------- */
 

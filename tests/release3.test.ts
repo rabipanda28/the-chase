@@ -27,7 +27,7 @@ describe('the risk of carrying on', () => {
 });
 describe('a tight last over', () => {
   it('builds only in the last over, while sixes could still win it', () => {
-    let on = 0; for (let i = 0; i < 300; i++) { const m = new Match(LV[i % 3], i), b = new SensibleBot(), c = new Commentary(); while (!m.result) { const t = m.tense; expect(t).toBe(m.ballsLeft <= 6 && m.runsNeeded <= m.ballsLeft * 6); if (t) { on++; expect(c.before(m, false)).toMatch(new RegExp(`^${m.runsNeeded} to win\\. (Last ball|${m.ballsLeft} balls left)(, free hit)?\\.$`)); } m.prepare(); const s = b.shot(m); if (!m.play(s.shot, s.lofted)) m.run(b.runs(m)); } expect(m.tense).toBe(false); } expect(on).toBeGreaterThan(200);
+    let on = 0; for (let i = 0; i < 300; i++) { const m = new Match(LV[i % 3], i), b = new SensibleBot(), c = new Commentary(); while (!m.result) { const t = m.tense; expect(t).toBe(m.ballsLeft <= 6 && m.runsNeeded <= m.ballsLeft * 6); if (t) { on++; expect(c.before(m, false)).toMatch(new RegExp(`^${m.runsNeeded} to win\\. (Last ball|${m.ballsLeft} balls left)(, free hit)?\\.$`)); } m.prepare(); const s = b.shot(m); if (!m.play(s.shot, s.lofted, s.punch)) m.run(b.runs(m)); } expect(m.tense).toBe(false); } expect(on).toBeGreaterThan(200);
   });
 });
 it('remembers when advice is wanted, and falls back to before the shot', () => { expect(sanitise({ settings: { advice: 'off' } }).settings.advice).toBe('off'); expect(sanitise({ settings: { advice: 'x' } }).settings.advice).toBe('before'); });

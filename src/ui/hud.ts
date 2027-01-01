@@ -1,12 +1,12 @@
 import { moves } from './brief';
 import { strip } from './length';
 import { trace } from './snick';
-import { LINE_NAMES } from '../engine/bowling';
+import { LINE_NAMES, REACH_NAMES } from '../engine/bowling';
 import { MOODS } from '../engine/confidence';
 import { CONFIG } from '../engine/config';
 import type { Match } from '../engine/match';
 import { ALL_PLAYERS, HALCYON } from '../engine/players';
-import { certainOut, SHOT_IDS, SHOTS, SHOTS_BY_DIR, type Direction } from '../engine/shots';
+import { certainOut, type Direction, hasWays, isLofted, type Pick, riseOf, SHOT_IDS, SHOTS, SHOTS_BY_DIR } from '../engine/shots';
 import { CONTACT, dirOf, ropeDistance } from '../engine/trajectory';
 import type { Appeal, BallRecord, Delivery, FieldSetting, ShotId, Zone } from '../engine/types';
 import type { RunAnalysis } from '../engine/outcome';
@@ -22,16 +22,19 @@ const S = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const ballClass = (r: BallRecord) => (r.wicket ? 'w' : r.extraType ? 'x' : r.hit?.kind === 'six' ? 'six' : r.hit?.kind === 'four' ? 'four' : '');
 
 /** Everything drawn over the 3D view during play. It only reads the match, never changes it. */
+export type Way = 'full' | 'lofted' | 'punch';
+const WAY: Record<Way, string> = { full: 'Full', lofted: 'Lofted', punch: 'Punch' };
+
 export class Hud {
   onShot: (s: ShotId) => void = () => {}; onLoft: () => void = () => {}; onBest: () => void = () => {}; onBold = () => {}; onRun: (n: number) => void = () => {}; onSkip: () => void = () => {}; onPause: () => void = () => {}; onMute: () => void = () => {}; onReport: () => void = () => {}; onAgain: () => void = () => {}; onReview: (yes: boolean) => void = () => {};
-  private field: FieldSetting | null = null; private dir: Direction | null = null; private cursor = 0; lofted = false; /** The player has used the Lofted switch for this ball. */ private loftSet = false;
+  private field: FieldSetting | null = null; private dir: Direction | null = null; private cursor = 0; /** How the switch is set: full along the ground, lofted, or punched. */ way: Way = 'full'; /** The player has used the switch for this ball. */ private waySet = false;
 
   constructor(private root: HTMLElement) {
     root.innerHTML = `
       <div id="left"><div id="free" class="p free" hidden>Free hit</div><div id="card" class="p" hidden></div><div id="bowlcard" class="p"></div><div id="talk" class="p" hidden><div class="why"></div><div class="far"></div><div class="line" aria-live="polite"></div></div></div>
       <div id="radar" class="p"><svg viewBox="-80 -80 160 160" role="img" aria-label="Field map, seen from the bowler's end"></svg><div id="pip"><span>Running</span></div><div class="cap"><span class="mode"></span><span class="key">Gold: on the rope</span></div><div id="tools"><button class="p" data-act="report">Report <kbd>B</kbd></button><button class="p" data-act="mute">Sound <kbd>M</kbd></button><button class="p" data-act="pause">Pause <kbd>P</kbd></button></div></div>
-      <div id="shots" class="p"><div class="s-top"><button class="loft" aria-pressed="false"><kbd>Space</kbd><span>Lofted: off</span></button><button class="best" data-act="best"><kbd>Enter</kbd><span></span></button><button class="best bold" data-act="bold" hidden><kbd>X</kbd><span></span></button><div class="next"></div></div>
-        <div class="groups">${DIRS.map((d) => `<section class="group" data-dir="${d.dir}"><h3><kbd>${d.arrow}</kbd>${d.title}</h3><div class="set" style="--n:${SHOTS_BY_DIR(d.dir).length}">${SHOTS_BY_DIR(d.dir).map((s, i) => `<button class="shot" data-shot="${s}"><span class="k"><kbd>${SHOTS[s].key}</kbd><em>${d.arrow} ${i + 1}</em></span><strong>${SHOTS[s].name}</strong><small>${SHOTS[s].hint}</small></button>`).join('')}</div></section>`).join('')}</div></div>
+      <div id="shots" class="p"><div class="s-top"><button class="loft"><kbd>Space</kbd><span>Full</span></button><button class="best" data-act="best"><kbd>Enter</kbd><span></span></button><button class="best bold" data-act="bold" hidden><kbd>X</kbd><span></span></button><div class="next"></div></div>
+        <div class="groups">${DIRS.map((d) => `<section class="group" data-dir="${d.dir}"><h3><kbd>${d.arrow}</kbd>${d.title}</h3><div class="set" style="--n:${SHOTS_BY_DIR(d.dir).length}">${SHOTS_BY_DIR(d.dir).map((s, i) => `<button class="shot" data-shot="${s}"><span class="k"><kbd>${SHOTS[s].key}</kbd><em>${d.arrow} ${i + 1}</em></span><strong>${SHOTS[s].name}</strong>${s === 'pull' || s === 'hook' ? '<i class="rise"></i>' : ''}<small>${SHOTS[s].hint}</small></button>`).join('')}</div></section>`).join('')}</div></div>
       <div id="run" class="p"><p></p><div class="timer"><i></i></div><div class="opts"></div></div>
       <div id="review" class="p"><p></p><div class="opts"><button class="opt yes" data-act="review"><strong>Review<kbd>Y</kbd></strong><span></span></button><button class="opt" data-act="walk"><strong>Walk off<kbd>N</kbd></strong><span>Accept it</span></button></div></div>
       <div id="drs" class="p" aria-live="polite"></div><div id="snick" class="p" aria-hidden="true"></div>
@@ -108,7 +111,7 @@ export class Hud {
 
   delivery(d: Delivery, m: Match) {
     const c = $('card'); c.hidden = false; $('bowlcard').hidden = true; $('talk').hidden = true; c.style.setProperty('--c', d.wide ? '#ffd23c' : d.hitsStumps ? '#ff7a5c' : '#5cd0ff');
-    c.innerHTML = `<h2>${d.label}</h2><div class="sum num">${LINE_NAMES[d.line]}, ${Math.round(d.kph)} km/h</div>${strip(d)}<div class="note">${d.noBall ? 'No-ball! Swing freely. ' : ''}${d.wide ? d.x > 0.92 || d.x < -0.3 ? 'Heading wide' : 'Over head high, a wide' : d.hitsStumps ? 'Hitting the stumps' : 'Missing the stumps'}</div>`;
+    c.innerHTML = `<h2>${d.label}</h2><div class="sum num">${LINE_NAMES[d.line]}, ${Math.round(d.kph)} km/h</div>${strip(d)}<div class="note">${d.noBall ? 'No-ball! Swing freely. ' : ''}${d.wide ? d.x > 0.92 || d.x < -0.3 ? 'Heading wide' : 'Over head high, a wide' : d.hitsStumps ? 'Hitting the stumps' : d.reach && d.reach !== 'low' ? `${REACH_NAMES[d.reach]}<span class="far">, missing the stumps</span>` : 'Missing the stumps'}</div>`;
   }
   clearDelivery() { $('card').hidden = true; }
 
@@ -121,27 +124,29 @@ export class Hud {
   private mark(m: Match, active: boolean) {
     const strong = m.player(m.striker).bat.strong; for (const s of SHOT_IDS) {
       const e = this.root.querySelector<HTMLElement>(`[data-shot=${s}]`)!, out = active && certainOut(s, m.delivery, m.freeHit), fav = strong.includes(s); e.classList.toggle('doomed', out); e.classList.toggle('strong', fav);
-      const name = `${SHOTS[s].name}${out ? ', certain wicket' : fav ? ', a strong shot for this batter' : ''}`; e.setAttribute('aria-label', name);
+      const name = `${SHOTS[s].name}${out ? ', certain wicket' : fav ? ', a strong shot for this batter' : ''}`; const rise = active && !out ? riseOf(s, m.delivery) : null, i = e.querySelector('.rise'); if (i) { i.textContent = rise?.text ?? ''; i.classList.toggle('bad', !!rise?.bad); } e.setAttribute('aria-label', rise ? `${name}, ${rise.text}` : name);
     }
   }
-  /** Marks the recommended shot. Lofted advice belongs to that shot alone: the Lofted switch is the player's. */
-  best: { shot: ShotId; lofted: boolean } | null = null;
+  /** Marks the recommended shot. Lofted advice belongs to that shot alone: the switch is the player's. */
+  best: Pick | null = null;
   /** Set when the ball offers a choice: then the recommended shot is the safe one, and this is the other. */
-  bold: { shot: ShotId; lofted: boolean } | null = null;
-  suggest(b: { shot: ShotId; lofted: boolean } | null, bold: { shot: ShotId; lofted: boolean } | null = null) {
+  bold: Pick | null = null;
+  suggest(b: Pick | null, bold: Pick | null = null) {
     this.best = b; this.bold = bold; ($('shots').querySelector('.bold') as HTMLElement).hidden = !bold; $('shots').classList.toggle('pair', !!bold); this.root.querySelectorAll<HTMLElement>('.shot').forEach((e) => { const on = e.dataset.shot === b?.shot, big = !on && e.dataset.shot === bold?.shot; e.classList.toggle('rec', on); e.classList.toggle('dare', big); if (on || big) e.setAttribute('aria-description', big ? 'Bold choice' : bold ? 'Safe choice' : 'Recommended'); else e.removeAttribute('aria-description'); });
     ($('shots').querySelector('.best') as HTMLButtonElement).disabled = !b;
-    this.showLoft(); if (b) this.rest();
+    this.showWay(); if (b) this.rest();
   }
   get panelShare() { return $('shots').offsetHeight / innerHeight; }
   closeShots() { $('shots').classList.remove('on'); this.root.classList.remove('picking'); this.setDir(null); }
   timer(frac: number) { const t = $('run').querySelector<HTMLElement>('.timer')!; (t.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.max(0, frac)})`; t.className = `timer ${frac < 0.3 ? 'low' : frac < 0.6 ? 'mid' : ''}`; }
-  setLoft(on: boolean, chosen = true) { this.lofted = on; this.loftSet = chosen; this.showLoft(); }
-  /** Whether tapping this shot now sends it in the air. */
-  loftOf(s: ShotId): boolean { const a = this.best?.shot === s ? this.best : this.bold?.shot === s ? this.bold : null; return !this.loftSet && a ? a.lofted : this.lofted; }
-  private showLoft() { const on = this.lofted, best = this.best; const b = $('shots').querySelector('.loft')!; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('span')!.textContent = `Lofted: ${on ? 'on' : 'off'}`; this.root.querySelectorAll<HTMLElement>('.shot').forEach((e) => { const l = SHOTS[e.dataset.shot as ShotId].loft; e.classList.toggle('up', l === 'always' || (l === 'toggle' && this.loftOf(e.dataset.shot as ShotId))); });
+  setWay(way: Way, chosen = true) { this.way = way; this.waySet = chosen; this.showWay(); }
+  /** One tap on the switch: full, lofted, punched, and round again. */
+  nextWay() { this.setWay(this.way === 'full' ? 'lofted' : this.way === 'lofted' ? 'punch' : 'full'); }
+  /** How tapping this shot now would hit it: as marked, unless the switch has been used. */
+  pickOf(s: ShotId): Pick { const a = this.best?.shot === s ? this.best : this.bold?.shot === s ? this.bold : null; return !this.waySet && a ? a : { shot: s, lofted: this.way === 'lofted', ...(this.way === 'punch' && hasWays(s) ? { punch: true } : {}) }; }
+  private showWay() { const best = this.best, b = $('shots').querySelector<HTMLElement>('.loft')!; b.classList.toggle('on', this.way !== 'full'); b.setAttribute('aria-label', `How to hit it: ${WAY[this.way]}. Tap to change`); b.querySelector('span')!.innerHTML = `${WAY[this.way]}<i class="pips">${(Object.keys(WAY) as Way[]).map((w) => `<i${w === this.way ? ' class="on"' : ''}></i>`).join('')}</i>`; this.root.querySelectorAll<HTMLElement>('.shot').forEach((e) => { const id = e.dataset.shot as ShotId; e.classList.toggle('up', isLofted(id, this.pickOf(id).lofted)); });
     // The advice says so when it differs from the switch the player has set.
-    const bold = this.bold, say = (b: { shot: ShotId; lofted: boolean }) => `${SHOTS[b.shot].name.toLowerCase()}${b.lofted ? ', lofted' : on && SHOTS[b.shot].loft === 'toggle' ? ', not lofted' : ''}`;
+    const bold = this.bold, say = (b: Pick) => `${SHOTS[b.shot].name.toLowerCase()}${!hasWays(b.shot) ? '' : b.punch ? ', punched' : b.lofted ? ', lofted' : this.way !== 'full' ? ', full' : ''}`;
     $('shots').querySelector('.best span')!.textContent = best ? `${bold ? 'Safe' : 'Best'}: ${say(best)}` : 'Watch the ball'; if (bold) $('shots').querySelector('.bold span')!.textContent = `Bold: ${say(bold)}`;
   }
 

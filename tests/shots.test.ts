@@ -47,7 +47,7 @@ describe('shot tiers', () => {
   it('recommends a shot for every ball that is never out by rule, and never sweeps a bouncer', () => {
     for (let seed = 1; seed <= 60; seed++) { const m = new Match((['easy', 'medium', 'hard'] as const)[seed % 3], seed); while (m.phase !== 'over') {
       m.prepare(); const r = recommend(m), again = recommend(m); expect(again).toEqual(r);
-      expect(classify(r.shot, m.delivery).tier).not.toBe('wrong'); if (!m.play(r.shot, r.lofted)) m.run(m.options.length ? 1 : 0);
+      expect(classify(r.shot, m.delivery).tier).not.toBe('wrong'); if (!m.play(r.shot, r.lofted, r.punch)) m.run(m.options.length ? 1 : 0);
     } }
   });
 });

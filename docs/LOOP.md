@@ -73,3 +73,4 @@ Focus by round:
 - Update 43: a player whose reports cannot reach the database sends them as text. `Reports.text()` now carries the rules version, the ball in words, view, checks, release, phone software and graphics chip (`Stage.chip`); a test rebuilds the ball from the text. If the clipboard is refused, `copyBox` tries the old way, then leaves the text up
 - The board can start builds (not a game update): see "Building from the board" in README.md. Keep the `BUILD` code and the cards' fourth value when editing the board
 - Update 44: See the length (from the ideas form). `src/ui/length.ts` draws the pitch from the side on the ball card, and on the talk card after a shot whose length was wrong. Display only, no odds changed
+- Update 45: Read the bounce, Punch and The off drive (from the ideas form), all under `RULES = 7`. Older matches rebuild as before (900 checked). Sensible/advised wins per level: 70/73, 52/58, 33/37 (were 70/71, 55/56, 36/38)

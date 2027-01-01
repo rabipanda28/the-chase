@@ -27,14 +27,15 @@ const weekRow = (w: Week) => `<div class="week" role="img" aria-label="Your week
 const HOWTO = `
   <div class="how"><p><b>Pick a shot.</b> The game stops as the ball leaves the hand. Take as long as you like.</p>
   <ul class="marks"><li><i class="m-best"></i>The best shot for this ball, or the safe one</li><li><i class="m-dare"></i>The bold one: more boundaries, more wickets</li><li><i class="m-fav"></i>A shot this batter plays well</li><li><i class="m-out"></i>Out for certain</li></ul>
-  <p><b>Lofted</b> hits it in the air: more runs, more risk.</p>
+  <p><b>Full, Lofted, Punch.</b> Tap the switch to change how you hit it. Lofted goes in the air: more runs, more risk. A punch is steered into a gap along the ground: safer, for ones and twos.</p>
+  <p><b>Pull or hook?</b> Pull a ball at the waist or chest, hook one at the head. The button says which. Both are harder against quick bowling.</p>
   <p><b>Run.</b> Each button shows the risk of a run-out. You are asked before anyone knows if it will be caught or reach the rope. While they run, <b>Get back</b> turns them round and <b>Go for 2</b> takes one more, until the fielder throws.</p>
   <p><b>Keep the set batter facing.</b> Only one of the two is well set. Take a single late in the over, not early.</p>
   <p><b>Free hit.</b> After a no-ball you can only be run out, so swing hard. If you are caught, you can still run.</p>
   <p><b>Bowlers have confidence.</b> Fours and sixes rattle them, and they bowl more loose balls. Wickets lift them.</p>
   <p><b>Umpires make mistakes.</b> Given out lbw or caught behind, you can ask for a review. You keep it if you were right, or if it is umpire’s call. The other side has one too.</p>
   <p><b>Report</b> flags a ball that looked wrong.</p></div>
-  <div class="kb"><h3>On a keyboard</h3><div class="keys"><span><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> <kbd>↑</kbd></span><span>Off side, straight, leg side, behind</span><span><kbd>1</kbd> to <kbd>5</kbd></span><span>Play that shot from the chosen side</span><span><kbd>Enter</kbd></span><span>Play the best shot, or the one you moved to. Also skips ahead</span><span><kbd>X</kbd></span><span>Play the bold shot</span><span><kbd>Q</kbd> to <kbd>;</kbd></span><span>Every shot also has its own key, shown on it</span><span><kbd>Space</kbd></span><span>Lofted on or off</span><span><kbd>0</kbd> to <kbd>4</kbd></span><span>Runs. Press a smaller number to change the call</span><span><kbd>R</kbd></span><span>Watch the last ball again</span><span><kbd>P</kbd> <kbd>M</kbd> <kbd>B</kbd></span><span>Pause, mute, report a ball</span></div></div>`;
+  <div class="kb"><h3>On a keyboard</h3><div class="keys"><span><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> <kbd>↑</kbd></span><span>Off side, straight, leg side, behind</span><span><kbd>1</kbd> to <kbd>5</kbd></span><span>Play that shot from the chosen side</span><span><kbd>Enter</kbd></span><span>Play the best shot, or the one you moved to. Also skips ahead</span><span><kbd>X</kbd></span><span>Play the bold shot</span><span><kbd>Q</kbd> to <kbd>;</kbd></span><span>Every shot also has its own key, shown on it</span><span><kbd>Space</kbd></span><span>Full, lofted or punched</span><span><kbd>0</kbd> to <kbd>4</kbd></span><span>Runs. Press a smaller number to change the call</span><span><kbd>R</kbd></span><span>Watch the last ball again</span><span><kbd>P</kbd> <kbd>M</kbd> <kbd>B</kbd></span><span>Pause, mute, report a ball</span></div></div>`;
 
 export class Screens {
   onGo: (action: string, value?: string) => void = () => {};

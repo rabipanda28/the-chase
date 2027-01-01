@@ -14,7 +14,7 @@ describe('release 4: fielders at full stretch', () => {
   for (let s = 1; s <= 150; s++) {
     const m = new Match(s % 2 ? 'medium' : 'hard', s), b = new SensibleBot();
     while (!m.result) {
-      m.prepare(); const c = b.shot(m); if (!m.play(c.shot, c.lofted)) { if ((m.phase as string) === 'review') { m.review(true); continue; } m.call(b.runs(m)); m.complete(); }
+      m.prepare(); const c = b.shot(m); if (!m.play(c.shot, c.lofted, c.punch)) { if ((m.phase as string) === 'review') { m.review(true); continue; } m.call(b.runs(m)); m.complete(); }
       const r = m.history[m.history.length - 1], h = r.hit; if (!h) continue; seen.balls++; const before = JSON.stringify(h), e = effort(h, r.field), late = beaten(h, r.field);
       if (JSON.stringify(h) !== before) throw new Error('the picture changed the result');
       if (e) { seen[e]++; if (h.kind === 'four' || h.kind === 'six' || h.dropped || h.fielder < 2) throw new Error(`${e} for ${h.kind}`); } else seen.still++;
