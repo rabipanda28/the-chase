@@ -7,7 +7,6 @@
 <title>The Chase</title>
 <meta name="claude:search" content="A 3D cricket run-chase game played in the browser. You bat through the last five overs of a one-day match: read each delivery, pick one of fifteen shots, choose runs and farm the strike. Floodlit stadium, broadcast cameras, three difficulties, commentary and replays." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23a51d22'/%3E%3Cpath d='M12 3c5 8 5 18 0 26M20 3c-5 8-5 18 0 26' fill='none' stroke='%23f2ede0' stroke-width='1.6' stroke-dasharray='2 1.6'/%3E%3C/svg%3E" />
-<link rel="preload" href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin />
 <style>
 /* The loading page. It is written here so that it shows before the game's own files arrive. */
 body { margin:0; background:#170934; }
@@ -18,6 +17,7 @@ body { margin:0; background:#170934; }
 .logo { margin:0; color:#ffd9b0; font:italic 900 min(41vw,230px)/.74 'Barlow Condensed','Arial Narrow',sans-serif; letter-spacing:-.03em; filter:drop-shadow(0 3px 0 #5a1173) drop-shadow(0 10px 26px rgba(20,4,50,.7)); }
 .logo span { display:block; width:max-content; padding:.04em .12em .07em 0; background:linear-gradient(174deg,#fff6cf 12%,#ffbd6b 42%,#ff5d85 72%,#c23bb4); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; } .logo span:first-child { font-size:.42em; margin:0 0 -.1em .06em; }
 #cover p { margin:18px 0 20px; font-size:23px; font-weight:500; line-height:1.2; }
+#stuck { font-size:15px; opacity:.9; margin:16px 0 0; overflow-wrap:anywhere; }
 /* The ball runs along the grass to the rope as the game loads. */
 .run { position:relative; height:24px; }
 .run::before { content:''; position:absolute; left:0; right:26px; bottom:0; height:3px; border-radius:2px; background:rgba(242,237,224,.28); }
@@ -29,6 +29,22 @@ body { margin:0; background:#170934; }
 @media (orientation:landscape) and (max-height:480px) { #cover > div { width:min(400px,52%); padding-bottom:26px; } #cover p { margin:12px 0 12px; font-size:19px; } }
 @media (prefers-reduced-motion:reduce) { #cover img, .run b svg { animation:none; } }
 </style>
+<script>
+/* If the game never starts, the loading page says why, so that a picture of it is enough to go on. Plain script: it must run where the game's own may not. */
+(function () {
+  var ua = navigator.userAgent, why = '', t0 = Date.now(), bit = function (r) { var m = r.exec(ua); return m ? m[0].replace('/', ' ') : ''; };
+  self.about = function () { return ['Update %RELEASE%', bit(/Android [\d.]+|iPhone OS [\d_]+/), bit(/Chrome\/\d+/), /; wv\)/.test(ua) ? 'in an app' : ''].filter(Boolean).join(', '); };
+  function tell() {
+    var c = document.getElementById('cover'); if (!c || c.className === 'gone') return;
+    var p = document.getElementById('stuck'); if (!p) { p = document.createElement('p'); p.id = 'stuck'; c.lastElementChild.appendChild(p); }
+    p.textContent = (why ? 'The game could not start: ' + why : 'This is taking longer than it should') + '. Close it and open it again. If it stays here, send a picture of this page. ' + self.about() + ', ' + c.getAttribute('aria-valuenow') + '% after ' + Math.round((Date.now() - t0) / 1000) + 's.';
+  }
+  function seen(m) { why = why || String(m).slice(0, 200); setTimeout(tell, 1500); }
+  addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') seen('its main file did not arrive'); else if (e.message) seen(e.message); }, true);
+  addEventListener('unhandledrejection', function (e) { seen((e.reason && e.reason.message) || e.reason); });
+  setTimeout(tell, 45000);
+})();
+</script>
 </head>
 <body>
 <canvas id="view" aria-label="3D view of the match"></canvas>

@@ -19,9 +19,11 @@ export interface CharacterAssets extends ClipBank {
 
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 
-/** A picture that is asked for twice more if it does not arrive. */
+/** A picture that is asked for twice more if it does not arrive, and then taken from the copy packed as a script. */
 export function picture(url: string, manager?: THREE.LoadingManager): THREE.Texture {
-  const again = (n: number) => () => { if (n < 3) setTimeout(() => new THREE.ImageLoader().load(url, (i) => { t.image = i; t.needsUpdate = true; }, undefined, again(n + 1)), 800 * n); };
+  const put = (i: HTMLImageElement) => { t.image = i; t.needsUpdate = true; };
+  const packed = async () => { try { new THREE.ImageLoader().load(`data:image/webp;base64,${(await import('virtual:pictures')).default[url.split('/').pop()!]}`, put); } catch { /* it stays plain */ } };
+  const again = (n: number) => () => { if (n < 3) setTimeout(() => new THREE.ImageLoader().load(url, put, undefined, again(n + 1)), 800 * n); else void packed(); };
   const t = new THREE.TextureLoader(manager).load(url, undefined, undefined, again(1)); return t;
 }
 

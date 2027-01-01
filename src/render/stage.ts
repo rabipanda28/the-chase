@@ -32,8 +32,19 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.environment(); this.setQuality(quality);
+    this.fine = this.works(4) ? 4 : this.works(2) ? 2 : this.works(0) ? 0 : -1;
+    if (this.fine < 0) this.scene.add(new THREE.AmbientLight('#aab6cc', 1.1)); else this.environment();
+    this.setQuality(quality);
     addEventListener('resize', () => this.resize());
+  }
+
+  /** The most samples a pixel can have in the pictures the game draws into before the screen, or -1 if this graphics chip cannot draw into them at all. Some Android chips cannot, and the ground came out black. */
+  private fine = 4;
+  /** Draws a plain colour into one and looks whether it is there. */
+  private works(samples: number): boolean {
+    const R = this.renderer, x = R.extensions; if (!x.has('EXT_color_buffer_float') && !x.has('EXT_color_buffer_half_float')) return false;
+    const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples }), s = new THREE.Scene(), px = new Uint16Array(4); s.background = new THREE.Color(1, 1, 1);
+    try { R.setRenderTarget(t); R.render(s, this.camera); R.readRenderTargetPixels(t, 1, 1, 1, 1, px); return px[0] > 0x3000; } catch { return false; } finally { R.setRenderTarget(null); t.dispose(); }
   }
 
   /** Image-based light built from a simple model of the ground: four lamp banks over dark stands and lit grass. */
@@ -49,7 +60,7 @@ export class Stage {
   setQuality(q: Quality) {
     this.quality = q; const high = q === 'high';
     this.composer?.dispose();
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: high ? 4 : 2 });
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Math.max(0, Math.min(this.fine, high ? 4 : 2)) });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     if (high) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.6, 1.3));
@@ -67,7 +78,8 @@ export class Stage {
   /** Draws a second view into a part of the screen, given in CSS pixels. Call after render(). */
   inset(cam: THREE.PerspectiveCamera, r: { x: number; y: number; w: number; h: number }, hide: THREE.Object3D[]) {
     const R = this.renderer, k = R.getPixelRatio(), w = Math.round(r.w * k), h = Math.round(r.h * k); if (w < 8 || h < 8) return;
-    if (!this.small) { this.small = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 }); this.smallOut.renderToScreen = true; } else if (this.small.width !== w || this.small.height !== h) this.small.setSize(w, h);
+    if (this.fine < 0) { const y = this.canvas.clientHeight - r.y - r.h; cam.aspect = w / h; cam.updateProjectionMatrix(); for (const o of hide) o.visible = false; R.setViewport(r.x, y, r.w, r.h); R.setScissor(r.x, y, r.w, r.h); R.setScissorTest(true); R.render(this.scene, cam); R.setScissorTest(false); R.setViewport(0, 0, this.canvas.clientWidth, this.canvas.clientHeight); for (const o of hide) o.visible = true; return; }
+    if (!this.small) { this.small = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: Math.max(0, this.fine) }); this.smallOut.renderToScreen = true; } else if (this.small.width !== w || this.small.height !== h) this.small.setSize(w, h);
     cam.aspect = w / h; cam.updateProjectionMatrix(); for (const o of hide) o.visible = false; R.shadowMap.autoUpdate = false;
     R.setRenderTarget(this.small); R.clear(); R.render(this.scene, cam); R.shadowMap.autoUpdate = true; for (const o of hide) o.visible = true;
     R.setRenderTarget(null); const y = this.canvas.clientHeight - r.y - r.h; R.setViewport(r.x, y, r.w, r.h); R.setScissor(r.x, y, r.w, r.h); R.setScissorTest(true);
@@ -75,5 +87,5 @@ export class Stage {
   }
   render(dt: number) {
     const now = performance.now(); if ((this.last && this.sharp.frame(now - this.last)) || this.canvas.clientWidth !== this.sized[0] || this.canvas.clientHeight !== this.sized[1]) this.resize(); this.last = now; // A phone can change the size of the page without saying so, and a stretched picture is a blurry one.
-    this.t = (this.t + dt) % 10; this.grade.uniforms.uT.value = this.t; this.composer.render(dt); }
+    this.t = (this.t + dt) % 10; this.grade.uniforms.uT.value = this.t; if (this.fine < 0) this.renderer.render(this.scene, this.camera); else this.composer.render(dt); }
 }

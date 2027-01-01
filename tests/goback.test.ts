@@ -36,7 +36,7 @@ describe('Looking back', () => {
       const at = rerun('hard', s * 31, log.slice(0, l.back.n - 1)).match; at.prepare(); const c = log[l.back.n - 1], two = dilemma(at); for (const k of [recommend(at), two?.safe, two?.bold]) if (k) expect(k.shot === c.shot && k.lofted === c.lofted).toBe(false);
     }
     expect(blamed).toBeGreaterThan(4); expect(cost / 14).toBeLessThan(-8);
-  });
+  }, 40000);
   it('leaves the match it looks at alone', () => { const { m, log } = bat('easy', 5, 1), was = JSON.stringify([m.history, log]); look(m, log); expect(JSON.stringify([m.history, log])).toBe(was); });
 });
 

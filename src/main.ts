@@ -27,9 +27,10 @@ async function boot() {
   if (store.fresh && matchMedia('(pointer: coarse)').matches) store.data.settings.quality = 'low';
   if (q.get('quality')) store.data.settings.quality = q.get('quality') === 'low' ? 'low' : 'high';
   let stage: Stage;
-  try { stage = new Stage(el('view') as HTMLCanvasElement, store.data.settings.quality); } catch { screens.failed('This browser could not start WebGL 2. Turn on hardware acceleration, or try a current version of Chrome, Edge, Firefox or Safari.'); return; }
+  try { stage = new Stage(el('view') as HTMLCanvasElement, store.data.settings.quality); } catch (e) { console.error(e); void screens.failed('The 3D graphics could not start here. Close other apps and open the game again, or open the link in Chrome or Safari.', (e as Error).message, false); return; }
   let assets; while (!assets) try { assets = await loadCharacters((p) => screens.loading(p * 0.8)); } catch (e) { console.error(e); await screens.failed('Part of the game did not arrive. Check your connection and try again.', (e as Error).message); screens.loading(0); }
-  await document.fonts.ready; await Promise.all(['500', '600', '700'].map((w) => document.fonts.load(`${w} 20px "Barlow Condensed"`)));
+  // The lettering is worth a short wait, for the shirts and boards drawn with it, but never the game itself.
+  await Promise.race([Promise.allSettled(['500', '600', '700'].map((w) => document.fonts.load(`${w} 20px "Barlow Condensed"`))), new Promise((r) => setTimeout(r, 4000))]);
   screens.loading(0.85); await new Promise((r) => setTimeout(r, 30));
   let game!: Game; const dir = new Director(stage, assets, () => game.match);
   const audio = new GameAudio(); // Sound starts on the first click or key press.

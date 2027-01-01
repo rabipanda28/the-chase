@@ -66,9 +66,9 @@ export class Screens {
   loading(p: number) { const c = this.cover; if (!c) return; c.style.setProperty('--p', p.toFixed(3)); c.setAttribute('aria-valuenow', String(Math.round(p * 100))); const t = p < 0.4 ? 'Opening the gates' : p < 0.8 ? 'Your batter is padding up' : 'Floodlights on', e = c.querySelector('p')!; if (e.textContent !== t) e.textContent = t; }
   private uncover() { const c = this.cover; if (!c) return; this.loading(1); this.cover = null; c.classList.add('gone'); setTimeout(() => c.remove(), 700); }
   /** Given a reason, offers another try and resolves when it is asked for. */
-  failed(msg: string, why = ''): Promise<void> {
-    this.show('failed', `<div class="sheet"><h2>The ground could not be opened</h2><p>${msg}</p>${why ? '<p id="failed-why"></p><button class="btn go" id="failed-again">Try again</button>' : ''}</div>`);
-    if (why) document.getElementById('failed-why')!.textContent = why;
+  failed(msg: string, why = '', again = true): Promise<void> {
+    this.show('failed', `<div class="sheet"><h2>The ground could not be opened</h2><p>${msg}</p>${why ? '<p id="failed-why"></p>' : ''}${again ? '<button class="btn go" id="failed-again">Try again</button>' : ''}</div>`);
+    if (why) document.getElementById('failed-why')!.textContent = `${why.replace(/\.$/, '')}. ${(window as unknown as { about?: () => string }).about?.() ?? ''}`;
     return new Promise((res) => document.getElementById('failed-again')?.addEventListener('click', () => res()));
   }
   title(kept: Resumed | 'changed' | null = null, today = '', week: Week | null = null) { const on = kept && kept !== 'changed' ? kept.match : null; this.show('title', `${this.art}<h1 class="logo"><span>The</span><span>Chase</span></h1>${kept === 'changed' ? '<p class="lede">The game has been updated since your last match, so that one could not be brought back.</p>' : ''}<div class="menu">${on ? btn('carryon', resumeText(on), 'go') : ''}${btn('difficulty', on ? 'New match' : 'Play', on ? '' : 'go')}${week ? `<button class="weekly" data-go="today"><span>${today}</span>${weekRow(week)}</button>` : btn('today', today)}</div><nav>${btn('howto', 'How to play')}${btn('teams', 'Teams')}${btn('career', 'Career')}${btn('settings', 'Settings')}${this.reportsBtn('title')}</nav><div class="row-b share"><claude-share></claude-share><claude-comment></claude-comment><small class="release">Update ${RELEASE}</small></div>`, 'title'); }
