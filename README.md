@@ -92,6 +92,12 @@ In the last over, while sixes could still win it, there is a short build-up befo
 
 Each report holds the match seed and every choice up to that ball, so `rerun()` in `src/engine/rerun.ts` plays the same ball again. That holds only for the engine it was made with (`device.build`); the finished ball is stored too, in case the engine has changed since. Set `status` to `fixed` on a document and the player sees it as fixed.
 
+## Building from the board
+
+On [the board](https://claude.ai/artifact/SBV6xcvQ3Nc1uyx4WkXxXm) (`docs/board/index.html`) the owner sees **Build** on each backlog card. It fires a saved task in the owner's Claude account, "The Chase: build from the board", which has no schedule and wakes the Claude Code session that builds the game. The task's prompt holds the steps, from latest `main` to publishing both pages. Nobody else sees the button, and the task answers only to the owner's account.
+
+Progress is in the board's database, `builds/<card id>`, readable and writable by the owner only: the page writes `sending`, `sent` or `unsure`, the session writes `building`, `live` or `stopped` with a `message`. The card id is its title in lower case with hyphens. A fourth value of `1` on a card in `TODO` hides the button, for work only the owner can move on. If the session or the task is replaced, change `BUILD` in the page. The page must declare `db`, with `builds` closed to everyone but the owner, and `mcp` with `fire_trigger` of Claude Code Remote.
+
 ## Config
 
 Every tunable number is in `src/engine/config.ts`: targets, wickets, contact odds, bowling control, fielding, running, camera timing and quality settings. Players are in `src/engine/players.ts`. Run `npm run simulate` after changing either.
