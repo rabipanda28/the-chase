@@ -18,6 +18,7 @@ import type { Report, Reports } from './storage/reports';
 import type { Resume, Resumed } from './storage/resume';
 import type { Advice, Settings, Store, Tip } from './storage/store';
 import { DIRS, Hud, surname } from './ui/hud';
+import { offLength } from './ui/length';
 import { headline, Screens, type Extra } from './ui/screens';
 import { randomInt } from './util';
 
@@ -204,7 +205,7 @@ export class Game {
       // Nobody asked, and the decision stands: now the trace can be shown.
       else if (rec!.appeal?.how === 'caught behind') h.snick(rec!.appeal.edge ? 0.45 : 0);
       const r = rec!, checks = this.dir.audit(m, r); this.checked = { n: r.n, checks }; this.audits.push(...checks); this.shown = r.n; this.keep(); this.reports.complete(this.matchId, r.n, (x) => { x.record = r; x.choices = this.log.slice(0, r.n); x.title = this.titleOf(r.n, r); x.seen = { ...x.seen, checks }; });
-      h.score(m); h.clearDelivery(); this.board(); const line = this.talk.ball(m, r), big = !!r.wicket || (r.batRuns >= 4 && r.hit?.kind !== 'fielded'), better = advised && (advised.shot !== r.shot || (SHOTS[advised.shot].loft === 'toggle' && advised.lofted !== r.lofted)) ? `${brief(r, line, had) ? '. ' : ''}Best shot: ${SHOTS[advised.shot].name.toLowerCase()}${advised.lofted ? ', lofted' : SHOTS[advised.shot].loft === 'toggle' && advised.shot === r.shot ? ', along the ground' : ''}` : ''; h.talk(line, brief(r, line, had) + better); this.voice.say(line, this.store.data.settings, big);
+      h.score(m); h.clearDelivery(); this.board(); const line = this.talk.ball(m, r), big = !!r.wicket || (r.batRuns >= 4 && r.hit?.kind !== 'fielded'), better = advised && (advised.shot !== r.shot || (SHOTS[advised.shot].loft === 'toggle' && advised.lofted !== r.lofted)) ? `${brief(r, line, had) ? '. ' : ''}Best shot: ${SHOTS[advised.shot].name.toLowerCase()}${advised.lofted ? ', lofted' : SHOTS[advised.shot].loft === 'toggle' && advised.shot === r.shot ? ', along the ground' : ''}` : ''; h.talk(line, brief(r, line, had) + better, offLength(r) ? r : null); this.voice.say(line, this.store.data.settings, big);
       this.flash(m, r);
       if (r.batRuns > 0 && r.hit?.kind === 'fielded') this.audio.applause(0.5);
       if (!m.result && this.store.data.settings.replays && !r.appeal?.by && (r.wicket || r.hit?.kind === 'six')) {

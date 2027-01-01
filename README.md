@@ -46,6 +46,8 @@ On about one ball in five there is a real choice, and two shots are marked: **Sa
 
 When the captain has moved the field, the fielders slide across the map and glow, and the bowler's card says why in a few words. After a ball the second line appears only when it adds something: a wicket, a poor choice, a well-hit ball that went straight to someone. The full reason is always kept in the record and in ball reports (`src/ui/brief.ts`).
 
+The ball card shows the pitch from the side: where the ball bounced and how high it reached the stumps (`src/ui/length.ts`). When a shot was a poor choice because of the length, and not the line, the same picture after the ball marks in gold the lengths that shot is for.
+
 ## Umpire errors and reviews
 
 The umpire can get an lbw or a catch behind wrong, both ways. Roughly one match in six has a wrong decision. Nothing else is in doubt, and a free hit or no-ball never is. Odds are in `CONFIG.umpire`.

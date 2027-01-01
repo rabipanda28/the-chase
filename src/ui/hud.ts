@@ -1,6 +1,7 @@
 import { moves } from './brief';
+import { strip } from './length';
 import { trace } from './snick';
-import { LENGTH_NAMES, LINE_NAMES } from '../engine/bowling';
+import { LINE_NAMES } from '../engine/bowling';
 import { MOODS } from '../engine/confidence';
 import { CONFIG } from '../engine/config';
 import type { Match } from '../engine/match';
@@ -27,7 +28,7 @@ export class Hud {
 
   constructor(private root: HTMLElement) {
     root.innerHTML = `
-      <div id="left"><div id="free" class="p free" hidden>Free hit</div><div id="card" class="p" hidden></div><div id="bowlcard" class="p"></div><div id="talk" class="p" hidden><div class="why"></div><div class="line" aria-live="polite"></div></div></div>
+      <div id="left"><div id="free" class="p free" hidden>Free hit</div><div id="card" class="p" hidden></div><div id="bowlcard" class="p"></div><div id="talk" class="p" hidden><div class="why"></div><div class="far"></div><div class="line" aria-live="polite"></div></div></div>
       <div id="radar" class="p"><svg viewBox="-80 -80 160 160" role="img" aria-label="Field map, seen from the bowler's end"></svg><div id="pip"><span>Running</span></div><div class="cap"><span class="mode"></span><span class="key">Gold: on the rope</span></div><div id="tools"><button class="p" data-act="report">Report <kbd>B</kbd></button><button class="p" data-act="mute">Sound <kbd>M</kbd></button><button class="p" data-act="pause">Pause <kbd>P</kbd></button></div></div>
       <div id="shots" class="p"><div class="s-top"><button class="loft" aria-pressed="false"><kbd>Space</kbd><span>Lofted: off</span></button><button class="best" data-act="best"><kbd>Enter</kbd><span></span></button><button class="best bold" data-act="bold" hidden><kbd>X</kbd><span></span></button><div class="next"></div></div>
         <div class="groups">${DIRS.map((d) => `<section class="group" data-dir="${d.dir}"><h3><kbd>${d.arrow}</kbd>${d.title}</h3><div class="set" style="--n:${SHOTS_BY_DIR(d.dir).length}">${SHOTS_BY_DIR(d.dir).map((s, i) => `<button class="shot" data-shot="${s}"><span class="k"><kbd>${SHOTS[s].key}</kbd><em>${d.arrow} ${i + 1}</em></span><strong>${SHOTS[s].name}</strong><small>${SHOTS[s].hint}</small></button>`).join('')}</div></section>`).join('')}</div></div>
@@ -107,7 +108,7 @@ export class Hud {
 
   delivery(d: Delivery, m: Match) {
     const c = $('card'); c.hidden = false; $('bowlcard').hidden = true; $('talk').hidden = true; c.style.setProperty('--c', d.wide ? '#ffd23c' : d.hitsStumps ? '#ff7a5c' : '#5cd0ff');
-    c.innerHTML = `<h2>${d.label}</h2><div class="sum num">${LINE_NAMES[d.line]}, ${LENGTH_NAMES[d.length].toLowerCase()}, ${Math.round(d.kph)} km/h</div><div class="note">${d.noBall ? 'No-ball! Swing freely. ' : ''}${d.wide ? d.x > 0.92 || d.x < -0.3 ? 'Heading wide' : 'Over head high, a wide' : d.hitsStumps ? 'Hitting the stumps' : 'Missing the stumps'}</div>`;
+    c.innerHTML = `<h2>${d.label}</h2><div class="sum num">${LINE_NAMES[d.line]}, ${Math.round(d.kph)} km/h</div>${strip(d)}<div class="note">${d.noBall ? 'No-ball! Swing freely. ' : ''}${d.wide ? d.x > 0.92 || d.x < -0.3 ? 'Heading wide' : 'Over head high, a wide' : d.hitsStumps ? 'Hitting the stumps' : 'Missing the stumps'}</div>`;
   }
   clearDelivery() { $('card').hidden = true; }
 
@@ -195,7 +196,8 @@ export class Hud {
     if (o) (on ? [...o, on] : o).forEach((x, i) => { const r = Math.round(x.risk * 100), s = e.children[i].querySelector('span')!, t = r < 1 ? 'Safe' : `${r}% risk`; if (s.textContent !== t) { s.textContent = t; (e.children[i] as HTMLElement).style.setProperty('--c', r < 12 ? 'var(--green)' : r < 40 ? 'var(--gold)' : '#ff7a85'); } });
   }
 
-  talk(line: string, why = '') { $('talk').hidden = !line && !why; $('talk').querySelector('.why')!.textContent = why; $('talk').querySelector('.line')!.textContent = line; }
+  /** `missed` is a ball played with a shot that wanted another length: the strip shows which. */
+  talk(line: string, why = '', missed: BallRecord | null = null) { $('talk').hidden = !line && !why; $('talk').querySelector('.far')!.innerHTML = missed ? strip(missed.delivery, missed.shot) : ''; $('talk').querySelector('.why')!.textContent = why; $('talk').querySelector('.line')!.textContent = line; }
   flash(big: string, small = '', col = 'var(--cream)', low = big === 'Wicket', high = false) { const f = $('flash'); f.innerHTML = `${big}${small ? `<small>${small}</small>` : ''}`; f.style.color = col; f.classList.toggle('low', low); f.classList.toggle('lift', high); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
   unflash() { $('flash').classList.remove('on'); }
   /** Without advice before the shot there is no Best button and nothing is lit. */
