@@ -37,6 +37,13 @@ describe('reported balls', () => {
     const { d, db } = fake(), b = box(), r = new Reports(b); await r.connect(db); r.put(rep('a')); await new Promise((x) => setTimeout(x)); d.set('a', { ...d.get('a')!, status: 'fixed' }); d.set('ccc', rep('ccc') as unknown as Record<string, unknown>); d.set('bad', { junk: 1 });
     const n = new Reports(b); await n.connect(db); expect(n.items.map((x) => [x.id, x.status])).toEqual([['a', 'fixed'], ['ccc', 'open']]); n.remove('a'); await new Promise((x) => setTimeout(x)); expect(d.has('a')).toBe(false);
   });
+  it('copied as text, rebuild the same ball and say which release and phone it was', () => {
+    const m = new Match('hard', 7, 99), log: Choice[] = []; for (let i = 0; i < 4; i++) { m.prepare(); const x: Choice = { shot: 'straightDrive', lofted: false, run: 0 }; log.push(x); if (m.play(x.shot, x.lofted)) continue; if (m.phase === 'review') { x.review = false; m.review(false); continue; } m.call(0); m.complete(); }
+    const last = m.history[3], r = new Reports(box()); r.put(rep('a', { difficulty: 'hard', seed: 7, balls: 99, rules: m.rules, ball: 4, choices: log, delivery: last.delivery, record: last, score: { runs: 1, wickets: 2, need: 3, left: 4 }, seen: { view: 'bowl', replay: true, checks: ['bat'] }, device: { w: 360, h: 640, dpr: 3, touch: true, quality: 'low', build: 'x.js', about: 'Update 43, Android 14', gpu: 'Mali' } }));
+    const t = r.text(), f = /(\w+), seed (\d+), balls seed (\d+), rules (\d+), ball (\d+), choices (\[.*\])/.exec(t)!; expect(rerun(f[1] as 'hard', +f[2], JSON.parse(f[6]) as Choice[], +f[3], +f[4]).last).toEqual(last);
+    for (const w of ['Update 43, Android 14', 'Mali', '360x640', 'in a replay', 'checks: bat', last.delivery.label, last.explain]) expect(t).toContain(w);
+    r.put(rep('bb')); expect(r.text()).toContain('choices []'); // An old or thin report still copies.
+  });
   it('get their result once the ball is over, and survive damaged storage', () => {
     const r = new Reports(box()); r.put(rep('a')); r.complete('m', 1, (x) => { x.title = 'done'; x.record = {} as never; }); expect(r.items[0].title).toBe('done'); r.complete('m', 1, (x) => { x.title = 'twice'; }); expect(r.items[0].title).toBe('done');
     expect(new Reports({ getItem: () => '{"items":[1,{"id":"<b>"}', setItem: () => {} }).items).toEqual([]); expect(new Reports({ getItem: () => '{"items":[1,{"id":"<b>"}]}', setItem: () => {} }).items).toEqual([]);

@@ -3,7 +3,7 @@ import { deciding } from '../engine/decider';
 import type { Lookback } from '../engine/lookback';
 import type { Match } from '../engine/match';
 import type { Style } from '../engine/style';
-import { RELEASE } from '../version';
+import { about, RELEASE } from '../version';
 import { ALL_PLAYERS, HALCYON, UMBRAL } from '../engine/players';
 import type { Difficulty } from '../engine/types';
 import { ISSUES, type Reports } from '../storage/reports';
@@ -68,7 +68,7 @@ export class Screens {
   /** Given a reason, offers another try and resolves when it is asked for. */
   failed(msg: string, why = '', again = true): Promise<void> {
     this.show('failed', `<div class="sheet"><h2>The ground could not be opened</h2><p>${msg}</p>${why ? '<p id="failed-why"></p>' : ''}${again ? '<button class="btn go" id="failed-again">Try again</button>' : ''}</div>`);
-    if (why) document.getElementById('failed-why')!.textContent = `${why.replace(/\.$/, '')}. ${(window as unknown as { about?: () => string }).about?.() ?? ''}`;
+    if (why) document.getElementById('failed-why')!.textContent = `${why.replace(/\.$/, '')}. ${about()}`;
     return new Promise((res) => document.getElementById('failed-again')?.addEventListener('click', () => res()));
   }
   title(kept: Resumed | 'changed' | null = null, today = '', week: Week | null = null) { const on = kept && kept !== 'changed' ? kept.match : null; this.show('title', `${this.art}<h1 class="logo"><span>The</span><span>Chase</span></h1>${kept === 'changed' ? '<p class="lede">The game has been updated since your last match, so that one could not be brought back.</p>' : ''}<div class="menu">${on ? btn('carryon', resumeText(on), 'go') : ''}${btn('difficulty', on ? 'New match' : 'Play', on ? '' : 'go')}${week ? `<button class="weekly" data-go="today"><span>${today}</span>${weekRow(week)}</button>` : btn('today', today)}</div><nav>${btn('howto', 'How to play')}${btn('teams', 'Teams')}${btn('career', 'Career')}${btn('settings', 'Settings')}${this.reportsBtn('title')}</nav><div class="row-b share"><claude-share></claude-share><claude-comment></claude-comment><small class="release">Update ${RELEASE}</small></div>`, 'title'); }
@@ -108,6 +108,13 @@ export class Screens {
     const say = !list.length ? 'Nothing reported yet. Use Report while you play.' : R.state === 'sending' ? 'Saving your reports.' : waiting ? `${S(waiting, 'report')} kept on this device only so far. Use Copy to send them yourself if this does not change.` : 'All saved with the game. Ask Claude to fix the reported balls whenever you are ready.';
     this.show('reports', `<div class="sheet rep"><h2>Reported balls</h2><p class="dim">${say}</p>${list.map((r) => `<div class="report"><div><b>${esc(r.title)}</b><span>${esc([...r.issues, r.note].filter(Boolean).join('. '))}</span><span class="dim">${r.status === 'fixed' ? 'Fixed' : R.unsent(r.id) ? 'On this device' : 'Saved'}</span></div><button class="tog" data-go="rdel" data-v="${esc(r.id)}">Remove</button></div>`).join('')}
       <div class="row-b">${btn(back, 'Back', 'go')}${R.open ? btn('rcopy', 'Copy as text') : ''}</div></div>`); this.root.scrollTop = top;
+  }
+  /** The browser would not copy: try the old way, and leave the text up to be selected or photographed if that fails too. True if it was copied. */
+  copyBox(text: string): boolean {
+    this.root.querySelector('#rtext')?.remove(); this.root.querySelector('#rhint')?.remove(); const row = this.root.querySelector('.row-b'); if (!row) return false;
+    const t = document.createElement('textarea'); t.id = 'rtext'; t.readOnly = true; t.value = text; t.setAttribute('aria-label', 'Your reports as text'); row.after(t); t.style.height = `${t.scrollHeight + 4}px`; t.focus({ preventScroll: true }); t.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch { /* not here either */ } if (ok) { t.remove(); return true; }
+    const p = document.createElement('p'); p.id = 'rhint'; p.textContent = 'Copying is blocked here. Hold a finger on the text to select and copy it, or send a picture of it.'; t.before(p); p.scrollIntoView({ block: 'start' }); return false;
   }
   get reportedBack() { return this.reportsBack; }
   /** `back` is 'pback' when a match is waiting behind it. */

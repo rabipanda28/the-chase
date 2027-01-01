@@ -40,6 +40,8 @@ export class Stage {
 
   /** The most samples a pixel can have in the pictures the game draws into before the screen, or -1 if this graphics chip cannot draw into them at all. Some Android chips cannot, and the ground came out black. */
   private fine = 4;
+  /** The graphics chip's name, for reports. */
+  chip(): string { const g = this.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)).slice(0, 90); return this.fine === 4 ? n : `${n} (${this.fine < 0 ? 'simple drawing' : `${this.fine} samples`})`; }
   /** Draws a plain colour into one and looks whether it is there. */
   private works(samples: number): boolean {
     const R = this.renderer, x = R.extensions; if (!x.has('EXT_color_buffer_float') && !x.has('EXT_color_buffer_half_float')) return false;

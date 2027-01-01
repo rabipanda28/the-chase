@@ -1,3 +1,4 @@
+import { about } from './version';
 import { brief, plan } from './ui/brief';
 import { spike } from './ui/snick';
 import { GameAudio, Voice } from './audio/audio';
@@ -80,7 +81,7 @@ export class Game {
       case 'resume': this.resume(); break; case 'psettings': s.settings('pback'); break; case 'phowto': s.howto('pback'); break; case 'pback': s.pause(!!this.daily); break; case 'quit': this.saved.drop(); this.store.leaveDays(); this.toTitle(); break;
       case 'preport': this.report('pback'); break; case 'rreport': this.report('card'); break; case 'rback': this.card(); break;
       case 'rcancel': this.resume(); break; case 'rsave': this.saveReport(); break; case 'reports': s.reported(v!); break; case 'rdel': this.reports.remove(v!); break;
-      case 'rcopy': { const b = document.querySelector('[data-go=rcopy]'), say = (t: string) => { if (b) b.textContent = t; }; (navigator.clipboard?.writeText(this.reports.text()) ?? Promise.reject(new Error('none'))).then(() => say('Copied'), () => say('Copying is blocked here')); break; }
+      case 'rcopy': { const b = document.querySelector('[data-go=rcopy]'), say = (t: string) => { if (b) b.textContent = t; }; const text = this.reports.text(); (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('none'))).then(() => say('Copied'), () => { if (s.copyBox(text)) say('Copied'); }); break; }
       case 'toggle': this.toggle(v as 'muted'); s.settings(s.settingsBack); break;
       case 'pick': { const [k, to] = v!.split(':') as ['quality' | 'advice', string], now = this.store.data.settings; if (k === 'advice') { this.store.set({ advice: to as Advice }); this.applySettings(); } else if (now.quality !== to) this.toggle('quality'); s.settings(s.settingsBack); break; }
       case 'set': { const [k, n] = v!.split(':'); this.store.set({ [k]: Number(n) } as Partial<Settings>); this.applySettings(); if (k === 'effects' || k === 'master') { clearTimeout(this.sample); this.sample = setTimeout(() => this.audio.bat(), 180); } break; }
@@ -146,7 +147,7 @@ export class Game {
       id: `${now.getTime().toString(36)}-${randomInt().toString(36)}`, at: now.toISOString(), status: 'open', issues: f.issues, note: f.note, title: this.titleOf(n, r),
       match: this.matchId, difficulty: m.difficulty, seed: m.seed, balls: m.ballSeed, rules: m.rules, ...(m.forks.length ? { forks: [...m.forks] } : {}), ball: n, choices: this.log.slice(0, n), score: { runs: prev.runs, wickets: prev.wickets, need: m.target - prev.runs, left: m.totalBalls - prev.balls },
       delivery: r?.delivery ?? m.delivery, field: r?.field ?? m.field, record: r, seen: { view: this.dir.view, replay: this.inReplay, checks: this.checked.n === n ? this.checked.checks : [] },
-      device: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, touch: matchMedia('(pointer: coarse)').matches, quality: this.store.data.settings.quality, drawn: [this.stage.canvas.width, this.stage.canvas.height], sound: this.audio.state(), build: import.meta.url.split('/').pop()!.split('?')[0] },
+      device: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, touch: matchMedia('(pointer: coarse)').matches, quality: this.store.data.settings.quality, drawn: [this.stage.canvas.width, this.stage.canvas.height], sound: this.audio.state(), build: import.meta.url.split('/').pop()!.split('?')[0], about: about(), gpu: this.stage.chip() },
     };
     this.reports.put(rep); const b = this.reportFrom; if (b) this.go(b); else { this.resume(); this.hud.flash('Reported', `${this.reports.open} so far`); }
   }
