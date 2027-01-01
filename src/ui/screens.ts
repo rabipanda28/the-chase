@@ -88,7 +88,9 @@ export class Screens {
       <div class="row-b">${btn('begin', 'Walk out to bat', 'go')}${btn(kind ? 'title' : 'difficulty', 'Back')}</div></div>`);
   }
   howto(back: string) { this.show('howto', `<div class="sheet"><h2>How to play</h2>${HOWTO}<div class="row-b">${btn(back, 'Back', 'go')}${btn('tipsagain', 'Show tips again')}</div></div>`); }
-  pause(daily = false) { this.show('pause', `<div class="sheet" style="max-width:560px;margin:auto"><h2>Paused</h2><p class="dim">The ball waits for you.${daily ? ' Leaving uses up today’s attempt.' : ''}</p><div class="row-b">${btn('resume', 'Resume', 'go')}${btn('psettings', 'Settings')}${btn('phowto', 'How to play')}${btn('preport', 'Report a ball')}${this.reportsBtn('pback')}${btn('quit', 'Leave match', 'bad')}</div></div>`); }
+  /** Today's chase is one attempt, so it has no restart. */
+  restart(m: Match) { this.show('restart', `<div class="sheet" style="max-width:560px;margin:auto"><h2>Restart this match?</h2><p>You go back to the start of this chase: ${m.target - m.setup.runs} from ${m.totalBalls}, with different balls. This attempt won’t count in your career.</p><div class="row-b">${btn('restartyes', 'Restart', 'go')}${btn('pback', 'Back')}</div></div>`); }
+  pause(daily = false) { this.show('pause', `<div class="sheet" style="max-width:560px;margin:auto"><h2>Paused</h2><p class="dim">The ball waits for you.${daily ? ' Leaving uses up today’s attempt.' : ''}</p><div class="row-b">${btn('resume', 'Resume', 'go')}${daily ? '' : btn('restart', 'Restart')}${btn('psettings', 'Settings')}${btn('phowto', 'How to play')}${btn('preport', 'Report a ball')}${this.reportsBtn('pback')}${btn('quit', 'Leave match', 'bad')}</div></div>`); }
   private reportsBtn(back: string) { const n = this.reports.items.length; return n ? `<button class="btn" data-go="reports" data-v="${back}">Reported (${this.reports.open})</button>` : ''; }
   private reportsBack = 'title';
   /** Flag a ball: which one, what was wrong, and a few words if wanted. */

@@ -110,7 +110,7 @@ function basis(dir: THREE.Vector3, side: THREE.Vector3, m: THREE.Matrix4) {
 }
 
 /** What the body must do to reach a ball: how far the hips go from the stroke as authored, and which way the blade tilts. */
-export interface Across { /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; /** How much longer the stride is than drawn. */ reach?: number; by: THREE.Vector3; /** How far the back knee has gone across, 0 to 1. */ slide?: number; hands?: Action['hands']; /** What the ball changed about the stroke at contact: where the hands are and which way the blade points. */ grip: THREE.Vector3; turn: THREE.Quaternion }
+export interface Across { /** Where a ball low enough to meet the front foot goes by, across the pitch from the batter's place. */ line?: number; /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; /** How much longer the stride is than drawn. */ reach?: number; by: THREE.Vector3; /** How far the back knee has gone across, 0 to 1. */ slide?: number; hands?: Action['hands']; /** What the ball changed about the stroke at contact: where the hands are and which way the blade points. */ grip: THREE.Vector3; turn: THREE.Quaternion }
 export const BAT_SWEET = 0.66;
 /** Handle top to toe. */
 const BAT_TOE = 0.86;
@@ -252,6 +252,8 @@ export class Rig {
     }
     // To a wide ball off the front foot, that foot strides across with the body. Left behind, it had the batter toppling sideways over it.
     if (grip && across?.tread && stride) { const by = Math.min(0, across.by.x + 0.06) * across.tread * stride; if (by) p = { ...p, lf: [p.lf[0] + by, p.lf[1], p.lf[2], p.lf[3], p.lf[4]] }; }
+    // To one down the leg side both feet step across, the back one not quite so far. With the feet left on off stump the hips sagged out to leg over nothing. The front one lands inside the line, out of the way of the ball and the bat.
+    if (grip && across?.tread && across.by.x > 0.06) { const by = across.by.x - 0.06, k = across.tread, up = Math.sin(Math.PI * k) * Math.min(0.07, by * 0.25); p = { ...p, lf: [p.lf[0] + Math.max(0, Math.min(by, (across.line ?? 9) - 0.19 - p.lf[0])) * k, p.lf[1], p.lf[2], p.lf[3], p.lf[4]], rf: [p.rf[0] + by * 0.8 * k, p.rf[1] + up, p.rf[2], p.rf[3], p.rf[4]] }; }
     // And as far down the pitch as the body goes, so the head and the front knee are over the foot. With the foot left at the crease the batter hung out over it from the waist.
     if (grip && across?.reach) p = { ...p, lf: [p.lf[0], p.lf[1], p.lf[2] + across.reach * across.tread!, p.lf[3], p.lf[4]] };
     if (grip && across?.slide) { const by = Math.min(0, across.by.x + 0.06) * across.slide * 0.8; if (by) p = { ...p, rf: [p.rf[0] + by, p.rf[1], p.rf[2], p.rf[3], p.rf[4]] }; }
