@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chase ideas form</title>
+<meta name="claude:search" content="A form for deciding what to build next in The Chase, a browser cricket game. Twenty-eight feature ideas drawn from two cricket coaching manuals, in priority order, each with accept, reject or feedback buttons and a box for a comment. Answers save as they are made. Blue header, white rows with large rank numbers. Also: feature review, backlog triage, prioritised roadmap.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1222);--ink:light-dark(#141a2e,#eceff8);--soft:light-dark(#525c75,#a9b3cc);--lane:light-dark(#e9edf8,#151d33);--line:light-dark(#8d97b3,#5a688e);--rule:light-dark(#cfd6e8,#33405f);--blue:light-dark(#1b3fa0,#16307a);--yes:light-dark(#1b3fa0,#a8bdff);--no:light-dark(#a3142b,#ff8b98);--on:light-dark(#fff,#0c1222)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;margin:0;line-height:1.1}
+header,main,.bar{padding-inline:max(4vw,16px)}
+header>div,main>*,.bar>div{max-width:1240px;margin-inline:auto}
+header{background:var(--blue);color:#fff;padding-block:28px 26px}
+h1{font-size:clamp(34px,6vw,50px)}
+header p{margin:8px 0 0;max-width:66ch;color:#e3eaff}
+button,textarea{font:inherit;color:inherit}
+button{min-height:44px;cursor:pointer;border:1px solid var(--line);border-radius:8px;background:none;padding:0 16px;font-weight:600}
+button:disabled,fieldset:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #e8607a;outline-offset:2px}
+main{padding-block:8px 40px}
+.band{margin-top:30px}
+.band>h2{font-size:32px}.band>p{margin:4px 0 14px;color:var(--soft);max-width:66ch}
+article{display:grid;grid-template-columns:64px minmax(0,1fr) 340px;gap:8px 24px;padding:22px 0;border-top:1px solid var(--rule);scroll-margin-top:12px}
+.n{font:700 52px/0.9 "Barlow Condensed",sans-serif;color:var(--soft)}
+h3{font-size:26px}
+.size{margin:2px 0 8px;color:var(--soft);font-size:15px}
+article p{max-width:66ch}
+dl{margin:10px 0 0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 12px;font-size:15px}
+dt{font-weight:600}dd{margin:0;color:var(--soft);max-width:60ch}
+fieldset{border:0;margin:0;padding:0}
+legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pick label{position:relative;display:grid;place-items:center;min-height:48px;border:1px solid var(--line);border-radius:8px;font-weight:600;cursor:pointer}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:inherit}
+.pick label:has(:focus-visible){outline:3px solid #e8607a;outline-offset:2px}
+.pick label:has(:checked){color:var(--on);border-color:transparent;background:var(--ink)}
+.pick .y:has(:checked){background:var(--yes)}.pick .r:has(:checked){background:var(--no)}
+.lab{display:block;margin-top:12px;font-weight:600;font-size:15px}
+textarea{display:block;width:100%;margin-top:4px;min-height:72px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--bg)}
+.under{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:14px;color:var(--soft)}
+.under button{min-height:44px;border:0;padding:0 4px;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.out{background:var(--lane);border-radius:12px;padding:20px 24px;margin-top:34px}
+.out h2{font-size:28px}.out ul{margin:10px 0 0;padding-left:20px;max-width:74ch}.out li{margin-top:5px}
+.src{color:var(--soft);font-size:14px;max-width:76ch;margin-top:20px}
+.bar{position:sticky;bottom:0;background:var(--blue);color:#fff;padding-block:8px calc(8px + env(safe-area-inset-bottom,0px))}
+.bar>div{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.bar p{margin:0;flex:1 1 190px;line-height:1.3}.bar p span{display:block;font-size:14px;color:#dbe4ff}
+.bar button{border-color:#9db2ee;background:var(--blue)}.bar .go{background:#fff;color:#16307a;border-color:#fff}
+#copybox{max-width:1240px}
+[hidden]{display:none!important}
+@media(max-width:900px){article{grid-template-columns:44px minmax(0,1fr);gap:8px 12px}.n{font-size:40px}article fieldset{grid-column:1/-1;margin-top:6px}}
+@media(max-width:480px){dl{grid-template-columns:minmax(0,1fr);gap:0}dd{margin-bottom:6px}.out{padding:18px 16px}.bar p{flex-basis:100%}.bar button{flex:1}}
+</style></head><body>
+<header><div><h1>What to build from the coaching manuals</h1>
+<p>Twenty-eight ideas for The Chase, best first in each section. Accept, reject or give feedback on each. Answers save as you go, so you can stop and come back.</p>
+<p>They are ranked by how much they help you play better or come back, against the work they take and how well they suit a game of judgement with no timing test.</p></div></header>
+<main><div id="list"></div>
+<section class="out"><h2>Left out on purpose</h2><ul>
+<li><b>Catching, throwing and relay drills.</b> On a phone these become reaction tests, and you ruled out timing.</li>
+<li><b>Warm-ups, safety, kit sizing and session plans.</b> They suit an app for real coaches, which is a different product.</li>
+<li><b>Short pitches and under-age rules.</b> Nothing in the game needs them.</li>
+<li><b>Farming the strike.</b> Already in the game. The coach’s report would mark how well you do it.</li></ul></section>
+<section class="band"><h2>Anything missing?</h2><p>An idea from the manuals I passed over, or a change to the order.</p>
+<fieldset id="f-more" disabled><label class="lab" for="t-more">Your note</label><textarea id="t-more" maxlength="4000"></textarea><div class="under"><span id="s-more"></span></div></fieldset></section>
+<p class="src">Sources: “Vitality” is Discovery Vitality’s Junior cricket coaching manual. “Cricket Australia” is the Orientation to Coaching course booklet, 2006. Page numbers are the printed ones. The Cricket Australia booklet needs permission to reproduce, so anything built would use our own words and pictures. Sizes: small is about one update, medium one to three, large is a run of them. Sizes and ranking are my judgement, not measured.</p>
+<section id="copybox" hidden><label class="lab" for="t-copy">Your answers as text. Select and copy them.</label><textarea id="t-copy" readonly rows="10"></textarea></section>
+</main>
+<div class="bar"><div><p role="status"><b id="count">0 of 28 answered</b><span id="state">Loading your answers</span></p><button id="next">Next unanswered</button><button id="copy" class="go">Copy answers</button></div></div>
+<script>
+{
+// [id, name, size, what you would see, why (from the manuals), what the game has today, the catch]
+const BANDS=[
+["How each shot is played","From comparing our batter with the manual, part by part. Accepted ideas would be built in this order.",[
+["backfoot","Back and across","Medium","On the pull, hook, cut and back-foot block, the back foot moves first, back and towards off stump, and is down before the bat meets the ball. The block is played tall, on the toes.","Back foot back and across to cover off stump, up on the toes, on the balls of the feet for the cut and pull. Vitality p. 17, 19 and 20.","In three matches, 16 of 26 pulls, hooks and back-foot blocks were hit with the back foot still planted. It stepped back afterwards, and to the leg side. The block leans the bat over by about 50 degrees.","The rule that stops feet sliding is what holds the foot, so the fix must not bring sliding back. The cut steps to leg to make room for close balls, so it may need to differ."],
+["arms","Arms through the ball","Medium","The cut and pull reach out and hit with long arms, so they look as powerful as they are.","Arms fully extended at contact, for the cut and the pull. Vitality p. 19 and 20.","Both elbows are bent at contact: about 57 and 93 degrees for the cut, 67 and 90 for the pull, where 180 is straight. They do not straighten after it either.","The batter must stand further from the ball, so feet and hands both change. Arms are the easiest part to make look wrong."],
+["head","Head still, eyes on the ball","Medium","The head follows the ball from the hand to the bat and stays still while the feet move.","Head upright and still, ball played under the eyes, and for the pull the head must not move with the feet. Vitality p. 14, 15 and 20.","The head stays level but does not follow the ball. On the pull it travels about 30 cm between release and contact, and faces about 40 degrees away from the ball.","Turning the head is small. Keeping it still means the feet must do the work, so it comes after Back and across."],
+["pitch","Get to the pitch of the ball","Medium","A longer stride to a fuller ball, with the front foot landing beside its line and the head over it. When the batter cannot get there, you see them reach.","Front foot out to the ball, down its line, and the coach’s two questions: is the head over the ball, and is the front foot next to it? Vitality p. 18 and 43.","Each drive has one stride, about 55 cm, to a full or a good-length ball. On the cover drive the front foot lands 47 cm inside the line and the head 31 cm inside.","It changes how drives look, not the odds. The off drive you accepted should be built on this, not before it."],
+["keepdown","Keep it down or take it on","Medium","Along the ground, the pull, hook, sweep, reverse sweep and flick roll over the ball and finish low. Lofted, they swing up and finish high.","Swing from high to low, with the bat face slightly closed, to keep the cut and pull on the ground. Vitality p. 19 and 20.","Those five look the same whether you loft them or not. On a pull along the ground the bat comes down to the ball, then rises again at once. On the cut the face points slightly up.","Up to five strokes to draw twice. I would start with the pull, and drop any you cannot tell apart on a phone."],
+["mistakes","Mistakes you can see","Medium","A poor shot shows its reason: the foot short of the ball, the head falling over, or the bottom hand turning the face too soon. The line after the ball says the same in a few words.","The checklist names the faults a coach looks for in each shot. Vitality p. 58 to 60.","A mistimed shot has the same body movement as a middled one. Only the ball goes somewhere else.","The reason must match what really cost you, such as the wrong length, or it teaches you something false."],
+["hands","Top hand, bottom hand","Large","The top hand leads the blocks and ground drives, with a high front elbow. The bottom hand takes over for the flick, pull and big hits.","Top hand tight and bottom hand loose, with the top hand in control for blocks and drives. Vitality p. 12, 16 and 18.","The blocks have it right. On the straight drive the front elbow sits about 16 cm below the shoulder, and 27 cm on the on drive, much like a pull. Both hands grip the same way for every shot.","The elbow was kept low on purpose, because it used to flip over just after contact. Hard to see on a phone, so it can wait."],
+["stance","Stance and first step","Medium","Feet level, knees soft and the bat resting on the ground. The batter steps and lifts the bat together, so the shot flows from there.","Feet parallel and shoulder width, knees slightly bent, bat on the ground, and the step finished as the bat reaches the top. Vitality p. 13 and 14.","The front foot is 26 cm further to leg than the back one, the knees are deeply bent, and the bat hovers 8 cm up. The bat is lifted first and the feet move after.","You see this pose on every ball, so it is worth getting right. Players do differ, so it need not be the same for all."],
+["freeze","Freeze the shot","Small","In a replay, stop at the moment of contact with up to three marks: head over the ball, foot to the ball, straight bat. Tap to play on.","Coaches show, then point out no more than three things. Cricket Australia p. 11, Vitality p. 43.","Replays run straight through contact.","Only worth it once the strokes above are right, or it points at our own faults."]]],
+["Build first","These build on what the game already has and help on every visit.",[
+["bounce","Read the bounce","Medium","Pace and height change the pull and hook. Pull a ball at waist to chest height, hook one at the head, and take more risk on either as the bowler gets quicker.","The pull is for a ball between waist and chest, and not against a fast bowler. Vitality p. 20.","Neither matters. Over 1,500 computer matches, pulling a straight ball along the ground got you out about 2 times in 100, whether it was slower and chest high or quick and head high.","Win rates need balancing again, and the buttons must show the height clearly. First, so that the nets teach the right odds."],
+["nets","The nets","Medium","Pick a shot, or let the game pick the one that gets you out most. Face 12 balls with no match at stake: 10 points through the gap, minus 5 if you are out. Beat your best.","Both manuals teach one stroke at a time, then put it under pressure. The scoring is Driving Cricket’s. Vitality p. 44 to 49, Cricket Australia p. 7 and 25.","Your playing style already names the shot that costs you wickets, but there is nowhere to work on it.","It must use the same odds as a match, or it teaches the wrong thing."],
+["report","Coach’s report","Small","After a match, three lines at most: one thing you did well, one to work on, and a button to the net that fits it. It marks reading length, reading line, finding gaps, running and keeping the strike.","Coaches are told to give no more than three points, to prompt rather than hand over answers, and to praise good choices. Cricket Australia p. 10 and 11, Vitality p. 57 to 64.","The result card says what your choices cost in total, and playing style gives one tip. Neither covers the skills one by one.","You asked for fewer words, so it would replace lines on the card. Best built with the nets."],
+["technique","Coach’s eye on runners and fielders","Medium","Running and fielding that look coached. For example, batters turn to face the ball between runs, and fielders go down on one knee behind a ball hit straight at them.","The evaluation checklist has plain yes or no questions for the run, the throw and the keeper. They can become measurements. Vitality p. 60 to 64, 23 and 35.","Movement is what you have reported most. Runners now turn the same way wherever the ball went.","I would list the failures for you first, then fix the worst. The strokes now have their own section above."],
+["calls","Yes, no, wait","Small","Your partner calls out loud when the ball goes behind the striker, and the striker calls in front. A confident “Yes!” or a nervous “Wait” comes before you choose your runs.","Three calls, and a rule for who makes them. Vitality p. 22.","You get a risk for each run, with no voices and no sense of a partnership.","The call has to agree with the risk shown. It needs sound that works on your iPhone."]]],
+["Build next","Good fits that take more work or change the odds.",[
+["punch","Punch, full or lofted","Medium","The Lofted switch gets a third setting. A punch is safer and slower, for ones and twos. Full and lofted stay as they are.","Two ways to drive: a check with firm wrists, and a full swing. Vitality p. 18.","Lofted is on or off. Along the ground, every attacking shot is a full swing.","One more choice on each ball. If punching is always safest it is not a choice, so I would test it on the computer first."],
+["length","See the length","Small","A small side-on strip on the ball card shows where the ball pitched: bouncer, short, good, full or yorker. After a poor choice, it also marks the length that shot wants.","The clearest picture in either manual: five ball paths into the stumps. Vitality p. 31.","The length is given in words, with a ring on the pitch that is hard to judge from behind the bowler.","Upright phones are short of room. It may have to share the field map’s space."],
+["gaps","Double zone","Medium","Part of the field lights up, and runs hit there count double. 12 balls, a new zone each over, and fielders who move to block it.","Kanga 6’s has a double score zone, and Pairs cricket suggests hitting only to one side. Cricket Australia p. 39, Vitality p. 56.","Hitting gaps matters in a match, but nothing makes you look for one.","A side game, with its own best score. Simplest once the nets exist."],
+["advance","Down the track to spin","Large","Against a spinner, a Step out switch. You meet the ball earlier and hit it further, but miss and you are stumped.","Coaches are asked whether batters are willing to leave the crease to spin. Cricket Australia p. 39.","You can be stumped, but you never choose to take that risk.","New footwork for several strokes, one more button, and the odds need balancing again."],
+["offdrive","The off drive","Medium","A fourth drive, towards mid-off, for a full ball on or just outside off stump.","The manual lists four main drives, and this is the one missing. Vitality p. 17.","The game has the straight, cover and on drives. For that ball from a quick bowler it mostly suggests the straight or cover drive.","A fifth button in the Straight or Off side group on a small screen, a new stroke to draw, and win rates to check."],
+["overthrows","Overthrows and backing up","Medium","A wild throw can run past the stumps, and you may take another. A captain who has a fielder backing up saves it.","Backing up gets its own section, and overthrows are defined. Vitality p. 32 and 33, Cricket Australia p. 15.","Throws miss or are fumbled, but the ball never runs away for more.","The roadmap put overthrows off for now. They add luck, so they must stay rare, and win rates need checking."],
+["learn","Learn a shot","Medium","A page for each of the 14 strokes: watch it, read three short points, then play it to three balls that suit it.","Show, practise, instruct, reward is how beginners are taught, and no more than three points at a time. Cricket Australia p. 11, Vitality p. 17 to 20.","Each button has a few words, such as “Short and wide of off”. A newcomer has to guess the rest.","Helps newcomers more than you. It needs the nets first."],
+["pairs","Pairs cricket","Medium","A gentle mode with no all out. Start on 100, bat four overs, lose 5 for every wicket and keep going. Beat your best.","The manuals’ main game for learners, because nobody sits out. Vitality p. 56, Cricket Australia p. 24.","One bad ball late on can end a match, which is hard on beginners.","You parked new scenarios until the play is right. This one reuses nearly everything."]]],
+["Later","Worth having. None should hold up the ideas above.",[
+["signals","Leg byes and the missing signals","Small","Runs off the pads when you tried to hit it, and an umpire who signals byes and leg byes.","Both are basic laws with signals of their own. Cricket Australia p. 12 and 13, Vitality p. 66, 67 and 78.","Five signals: out, six, four, wide and no-ball. Leg byes exist only in the score before you come in.","Slightly more runs on offer, so win rates need checking."],
+["words","What does that mean?","Small","Tap a cricket word, such as yorker, slip or free hit, for one plain sentence.","Both manuals end up needing a glossary. Vitality p. 77 to 79, Cricket Australia p. 15.","Nothing explains the terms. Fine for a fan, a wall for a friend.","Only worth it if you want people new to cricket."],
+["round","Round the wicket","Medium","The umpire tells you the bowler is changing side, and the ball comes from a new angle that suits some shots and spoils others.","Batters must be told the side and the arm before the ball. Vitality p. 67 and 77 to 79.","Every ball comes from the same side of the stumps.","The angle has to change which shots work, or it is only decoration."],
+["specialists","Know your fielder","Small","The map marks the best arm and the safest hands. The captain puts good catchers close and strong arms deep, so you know whom to run on.","Slip, cover and the deep each need different skills. Vitality p. 32.","Fielders differ in catching and throwing, but you cannot see it until the risk appears.","One more mark on a small map."],
+["guard","Take guard","Medium","A new batter asks the umpire for leg, middle and leg, or middle. Leg stump opens up the off side; middle covers the stumps.","The first thing a batter does at the crease. Vitality p. 21, Cricket Australia p. 15.","Batters all stand in the same place.","If one guard is always best it is not a choice. I would test it on the computer before drawing anything."],
+["bowl","Bowl an over","Large","Change sides: choose the bowler, the field and each ball, and defend 12 from the last over.","Teams are urged to plan who bowls to whom, and with what field. Cricket Australia p. 29 and 39.","Same idea as “The Other Side” in the market research.","In those tests, bowling a yorker every ball beat almost everything. The batter would have to learn."]]]];
+const F=BANDS.flatMap(b=>b[2]),IDS=[...F.map(f=>f[0]),"more"],V={y:"Accept",r:"Reject",f:"Feedback"};
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let k=0;
+$("list").innerHTML=BANDS.map(([t,p,fs])=>`<section class="band"><h2>${t}</h2><p>${p}</p>${fs.map(([id,name,size,see,why,now,but])=>`<article id="a-${id}"><div class="n">${++k}</div><div><h3>${esc(name)}</h3><div class="size">${size}</div><p style="margin:0">${esc(see)}</p><dl><dt>From</dt><dd>${esc(why)}</dd><dt>Today</dt><dd>${esc(now)}</dd><dt>The catch</dt><dd>${esc(but)}</dd></dl></div>
+<fieldset id="f-${id}" disabled><legend>${esc(name)}: your answer</legend><div class="pick">${Object.entries(V).map(([v,n])=>`<label class="${v}"><input type="radio" name="p-${id}" id="p-${id}-${v}" value="${v}">${n}</label>`).join("")}</div>
+<label class="lab" for="t-${id}">Comment</label><textarea id="t-${id}" maxlength="2000" aria-label="Comment on ${esc(name)}"></textarea><div class="under"><span id="s-${id}"></span><button type="button" id="c-${id}" hidden>Clear answer</button></div></fieldset></article>`).join("")}</section>`).join("");
+
+const blank=()=>({v:"",note:""}),ans=Object.fromEntries(IDS.map(i=>[i,blank()]));
+const dirty=new Set(),saving=new Set(),failed=new Set(),timer={};
+let db=null,mode="wait",say="Loading your answers";
+const KEY="chase-ideas-1";
+const has=i=>!!(ans[i].v||ans[i].note.trim());
+const bar=()=>{
+ const c=v=>F.filter(f=>ans[f[0]].v===v).length,n=F.filter(f=>ans[f[0]].v).length;
+ $("count").textContent=`${n} of ${F.length} answered`;
+ $("state").textContent=mode==="wait"||mode==="off"?say:failed.size?"Some answers are not saved. Check your connection.":dirty.size||saving.size?"Saving":mode==="local"?say:n?`${c("y")} accepted, ${c("r")} rejected, ${c("f")} with feedback. Saved.`:"Ready";
+ $("next").disabled=n===F.length;
+};
+const paint=i=>{
+ if(i!=="more"){for(const v in V)$(`p-${i}-${v}`).checked=ans[i].v===v;$("c-"+i).hidden=!ans[i].v&&!ans[i].note}
+ if($("t-"+i)!==document.activeElement&&$("t-"+i).value!==ans[i].note)$("t-"+i).value=ans[i].note;
+ mark(i);
+};
+const mark=i=>{$("s-"+i).textContent=failed.has(i)?"Not saved. Trying again.":dirty.has(i)||saving.has(i)?"Saving":has(i)?(mode==="local"?"Kept in this browser":"Saved"):"";bar()};
+// One write at a time for each answer. Changes made during a write go in the next one.
+const save=async i=>{
+ clearTimeout(timer[i]);if(!dirty.has(i)||saving.has(i))return;
+ dirty.delete(i);
+ if(mode==="local"){try{localStorage.setItem(KEY,JSON.stringify(ans))}catch{}mark(i);return}
+ saving.add(i);mark(i);
+ try{const a=ans[i];await db.doc("answers/"+i).set({title:i==="more"?"Anything missing":F.find(f=>f[0]===i)[1],answer:V[a.v]||"",v:a.v,note:a.note,at:Date.now()});failed.delete(i)}
+ catch(e){dirty.add(i);failed.add(i);timer[i]=setTimeout(()=>save(i),5000)}
+ saving.delete(i);mark(i);if(dirty.has(i)&&!failed.has(i))save(i);
+};
+const touch=(i,wait)=>{dirty.add(i);clearTimeout(timer[i]);mark(i);if(wait)timer[i]=setTimeout(()=>save(i),700);else save(i)};
+const open=(m,s)=>{mode=m;say=s||"";for(const i of IDS)$("f-"+i).disabled=!(m==="db"||m==="local");IDS.forEach(paint)};
+$("list").addEventListener("change",e=>{const m=/^p-(.+)$/.exec(e.target.name||"");if(!m)return;const i=m[1];ans[i].v=e.target.value;$("c-"+i).hidden=false;touch(i);if(ans[i].v==="f")$("t-"+i).focus()});
+document.addEventListener("input",e=>{const i=e.target.id?.replace(/^t-/,"");if(!e.target.matches("textarea")||!ans[i])return;ans[i].note=e.target.value;if(i!=="more")$("c-"+i).hidden=!has(i);touch(i,true)});
+document.addEventListener("focusout",e=>{const i=e.target.id?.replace(/^t-/,"");if(ans[i])save(i)});
+addEventListener("visibilitychange",()=>{if(document.hidden)[...dirty].forEach(save)});
+$("list").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=b.id.slice(2);ans[i]=blank();$("t-"+i).value="";paint(i);touch(i);$(`p-${i}-y`).focus()});
+$("next").onclick=()=>{const f=F.find(f=>!ans[f[0]].v);if(f){$("a-"+f[0]).scrollIntoView({block:"start"});$(`p-${f[0]}-y`).focus({preventScroll:true})}};
+$("copy").onclick=async()=>{
+ const line=(f,n)=>{const a=ans[f[0]];return `${n+1}. ${f[1]}: ${V[a.v]||"No answer"}${a.note.trim()?`. ${a.note.trim()}`:""}`};
+ const t=["The Chase, ideas from the coaching manuals",...F.map(line),...(ans.more.note.trim()?[`Anything missing: ${ans.more.note.trim()}`]:[])].join("\n");
+ try{await navigator.clipboard.writeText(t);$("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy answers",2000)}
+ catch{$("copybox").hidden=false;$("t-copy").value=t;$("copybox").scrollIntoView();$("t-copy").focus();$("t-copy").select()}
+};
+const local=s=>{try{const o=JSON.parse(localStorage.getItem(KEY)||"{}");for(const i of IDS)if(o[i]&&!has(i))ans[i]={v:V[o[i].v]?o[i].v:"",note:String(o[i].note||"")}}catch{}open("local",s)};
+const start=async()=>{
+ bar();
+ const slow=setTimeout(()=>{if(mode==="wait"){say="Your saved answers cannot be reached yet. Still trying.";bar()}},10000);
+ const keep="Kept in this browser only. Use Copy answers to send them.",c=window.claude;
+ if(!c?.use){clearTimeout(slow);return local(keep)}
+ const [d,u]=await Promise.all([c.use("db").catch(()=>null),c.use("user").catch(()=>null)]);
+ if(u&&!(await u.isOwner())){clearTimeout(slow);open("off","Only the owner of this page can answer.");return}
+ if(!d){clearTimeout(slow);return local(keep)}
+ db=d;
+ db.collection("answers").onSnapshot(s=>{
+  if(s.metadata.fromCache&&mode==="wait")return;
+  clearTimeout(slow);
+  for(const x of s.docs){const i=x.id,a=x.data();if(!ans[i]||dirty.has(i)||saving.has(i)||$("t-"+i)===document.activeElement)continue;ans[i]={v:V[a.v]?a.v:"",note:String(a.note||"")}}
+  if(mode==="wait"){for(const [i,a] of Object.entries(held))if(ans[i]){ans[i]=a;dirty.add(i)}open("db");[...dirty].forEach(save)}else IDS.forEach(paint);
+ },()=>{clearTimeout(slow);local(keep)});
+};
+// A new version of the page reloads it: carry over only what had not been saved yet.
+let held={};const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({held:Object.fromEntries([...new Set([...dirty,...saving])].map(i=>[i,ans[i]]))}));
+if(hot?.ready)hot.ready(d=>{held=d?.held||{};start()});else start();
+}
+</script></body></html>

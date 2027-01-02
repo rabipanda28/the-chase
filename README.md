@@ -17,6 +17,7 @@ Open the address it prints (normally http://localhost:5173). For a production co
 |---|---|
 | `npm test` | 135 automated tests |
 | `npm run simulate` | 10,000 matches per difficulty for every strategy, about 2 minutes on 4 cores. Writes `balance-report.txt`. On Windows without a Unix shell, use `npx tsx scripts/simulate.ts 10000` |
+| `node tools/coach.cjs 1,2,3,4` | Watches four computer matches and lists batting, bowling and fielding faults against `docs/COACHING.md`. Needs `npx vite --port 5173` running. The `cricket-coach` agent uses it and writes `docs/COACH_REPORT.md` |
 
 ## Controls
 
