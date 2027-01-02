@@ -104,7 +104,7 @@ export class Actor {
   private fade = 0; private fadeT = 1;
   private pose: Pose = clonePose(); private arms = { L: [0, 0, 0], R: [0, 0, 0], B: [0] };
   /** World position the bat should meet, with the action time of contact. */
-  contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number }; /** How near the ball has pitched: 1 for one a stride gets right to, 0 for one it never will. */ full?: number; /** What went wrong with it, acted out. */ fault?: Fault | null } | null = null;
+  contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number }; /** How near the ball has pitched: 1 for one a stride gets right to, 0 for one it never will. */ full?: number; /** What went wrong with it, acted out. */ fault?: Fault | null; /** No two strokes quite alike: the elbows, the height and the pace of the finish, each from -1 to 1. */ vary?: readonly number[]; /** Hit off the middle, the bat turns in the hands: -1 or 1 for the way it goes. */ jar?: number } | null = null;
   /** Worked out once for each ball. */
   private across = { of: null as Actor['contact'], stay: 0, drop: 0, swing: false, wide: false, ease: 0, high: 0, hold: 0, eye: 0, by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, tall: 0, sway: 0, reach: 0, line: 0, gone: 0, rise: 0, up: 0, open: 0, foot: null as { x: number; z: number } | null, hands: undefined as Action['hands'] };
   /** Keep the head turned to a world point. */
@@ -249,7 +249,9 @@ export class Actor {
       }
       return;
     }
-    const at = checkedAt(s.act, this.srcT), p = sampleAction(s.act, at, this.pose);
+    const since = this.contact && s.act.usesBat ? this.srcT - this.contact.t : -1, [elbow = 0, lift = 0, pace = 0] = this.contact?.vary ?? [];
+    const at = checkedAt(s.act, this.srcT + Math.max(0, since) * 0.06 * pace), p = sampleAction(s.act, at, this.pose);
+    if (since > 0) this.strike(s.act, p, at, since, lift);
     let w = 0, move = 0; this.tilt = 0;
     if (this.contact && s.act.usesBat) {
       // The bat meets the ball in an instant, but the body gets across to it in good time and comes back slowly.
@@ -257,33 +259,41 @@ export class Actor {
       this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7)); this.across.gone = THREE.MathUtils.smoothstep(u, -0.42, -0.1); /* Across to a wide one, they stay there for the rest of the stroke. Drawn back at once, the back foot dragged along the turf. */ if (this.across.wide && u > 0 && this.across.of === this.contact && this.across.by.x < -0.06) move = this.across.tread = 1; this.across.slide = this.across.tread * (s.act.kneel ? 1 : s.act.drag ?? 0); this.across.rise = s.act.kneel ? THREE.MathUtils.smoothstep(u, -0.34, -0.07) * (1 - THREE.MathUtils.smoothstep(u, 0, 0.3)) : 0; this.across.stay = s.act.flat && u > 0 ? 1 - THREE.MathUtils.smoothstep(u, 0.14, 0.5) : 0; this.across.ease = THREE.MathUtils.smoothstep(u, 0, 0.07);
     }
     if (move && this.across.of !== this.contact) {
-      const at = clonePose(), c = this.contact!; sampleAction(s.act, c.t, at); this.across.of = this.contact; this.across.hands = s.act.hands; this.across.swing = !!s.act.still; this.across.wide = !!s.act.wide; this.across.high = 0;
+      const at = clonePose(), c = this.contact!; sampleAction(s.act, c.t, at); this.across.of = this.contact; this.across.hands = s.act.hands; this.across.swing = s.act.still !== undefined; this.across.wide = !!s.act.wide; this.across.high = 0;
       const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.line = T5.y < 0.6 ? T5.x : 9; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.across.high = s.act.flat ? THREE.MathUtils.smoothstep(T5.y, 1, 1.25) : 0; if (s.act.away) this.away(at, this.across.high); this.across.tall = s.act.held && s.act.stride ? THREE.MathUtils.smoothstep(T5.y, 0.5, 0.85) : 0; this.stand(at, this.across.tall); this.across.up = s.act.kneel ? THREE.MathUtils.smoothstep(T5.y, 0.6, 0.95) : 0; this.kneel(at, this.across.up); this.across.sway = s.act.held && !s.act.stride ? THREE.MathUtils.smoothstep(T5.y, 1.4, 1.6) : 0; this.sway(at, this.across.sway); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.foot = null; this.across.open = T5.y < 0.9 ? s.act.room?.[0] ?? 0 : 0;
       this.across.eye = 0;
       if (s.act.stride && c.fault !== 'head') {
         // The head goes to the line of the ball, and the body under it, when the hands could have reached without.
-        const eye = this.rig.joint(o, 'Head', T2), over = T5.x - eye.x, by = THREE.MathUtils.clamp(over - Math.sign(over) * 0.09, -0.15, 0.12); if (Math.abs(over) > 0.09) { this.across.by.x += by; this.across.grip.x -= by; this.across.eye = by; }
+        const eye = this.rig.joint(o, 'Head', T2), over = T5.x - eye.x, by = THREE.MathUtils.clamp(over - Math.sign(over) * 0.18, -0.15, 0.12); if (Math.abs(over) > 0.18) { this.across.by.x += by; this.across.grip.x -= by; this.across.eye = by; }
       }
-      if (s.act.still && !c.fault) {
+      if (s.act.still !== undefined && !c.fault) {
         // The head stays near where it was in the stance, and the arms make up the difference. Reaching for the ball is settled again after this, so it never comes off the end of the bat.
-        const eye = this.rig.joint(o, 'Head', T2), x = eye.x + 0.05, z = eye.z + 0.15, far = Math.hypot(x, z), k = far > 0.09 ? Math.min(0.9, far - 0.09) / far : 0;
+        const eye = this.rig.joint(o, 'Head', T2), x = eye.x + 0.05 - s.act.still, z = eye.z + 0.15, far = Math.hypot(x, z), k = far > 0.09 ? Math.min(0.9, far - 0.09) / far : 0;
         this.across.by.x -= x * k; this.across.grip.x += x * k; this.across.by.z -= z * k; this.across.grip.z += z * k;
       }
       if (s.act.stride && T5.y < 0.75 && T5.x < (s.act.room ? 0.66 : 0.24)) {
-        // To the pitch of the ball: the foot lands beside its line, just inside it so the bat has room to come through, and short of the ball if it has not pitched near enough to get to.
-        const yaw = (at.lf[3] * Math.PI) / 180, x = T5.x + 0.19 + (s.act.room?.[1] ?? 0) - 0.134 * Math.sin(yaw), z = T5.z - 0.1 - 0.1 * (1 - (c.full ?? 0.5)); this.across.foot = { x: THREE.MathUtils.clamp(x - at.lf[0], -0.62, s.act.room ? 0.66 : 0.24), z: THREE.MathUtils.clamp(z - at.lf[2] - (c.fault === 'foot' ? 0.5 : 0), c.fault === 'foot' ? -0.54 : -0.25, 0.4) };
+        // To the pitch of the ball: the foot lands beside its line, just inside it so the bat has room to come through, and as far behind it as the stroke is played with.
+        const yaw = (at.lf[3] * Math.PI) / 180, x = T5.x + 0.19 + (s.act.room?.[1] ?? 0) - 0.134 * Math.sin(yaw), z = at.lf[2] + T5.z - (at.bat[2] + BAT_SWEET * at.bat[5] + 0.05 * at.bat[8]); this.across.foot = { x: THREE.MathUtils.clamp(x - at.lf[0], -0.62, s.act.room ? 0.66 : 0.24), z: THREE.MathUtils.clamp(z - at.lf[2] - (c.fault === 'foot' ? 0.5 : 0), c.fault === 'foot' ? -0.54 : -0.25, 0.4) };
       } else if (c.fault === 'foot') this.across.foot = { x: 0, z: -0.3 }; // Too high to reach for, and still caught short.
       this.across.reach = s.act.stride ? THREE.MathUtils.clamp(at.hip[2] + this.across.by.z + 0.34 - at.lf[2], 0, 0.42) * (c.fault === 'foot' ? 0 : 1) : 0;
     }
     if (this.contact?.fault && s.act.usesBat) this.slip(p, this.contact.fault, this.srcT - this.contact.t);
     if (move && this.across.of === this.contact) this.bend(p, this.across.fold * move);
     if (this.contact && this.across.of === this.contact && s.act.usesBat) { this.stand(p, this.across.tall * this.across.gone); this.kneel(p, this.across.up * this.across.gone); this.sway(p, this.across.sway * this.across.gone); if (s.act.away) this.away(p, this.across.high * this.across.gone); const u = this.srcT - this.contact.t, { high } = this.across; this.across.hold = u > 0 ? high * (1 - THREE.MathUtils.smoothstep(u, 0, 0.32)) : 0; this.across.ease *= 1 - high; }
-    if (s.act.usesBat) { sampleArms(s.act, at, 'L', this.arms.L); sampleArms(s.act, at, 'R', this.arms.R); sampleArms(s.act, at, 'B', this.arms.B); }
+    if (s.act.usesBat) { sampleArms(s.act, at, 'L', this.arms.L); sampleArms(s.act, at, 'R', this.arms.R); sampleArms(s.act, at, 'B', this.arms.B); const k = THREE.MathUtils.smoothstep(since, -0.3, -0.1); this.arms.L[0] += 0.07 * elbow * k; this.arms.R[0] -= 0.07 * elbow * k; this.rig.loose = (s.act.loose ?? 0) * k; }
     this.rig.solve(p, !!s.act.usesBat, o, this.arms, w > 0.01 ? T4 : undefined, w, this.across.of === this.contact ? this.across : undefined, move, undefined, s.act.far);
     if (s.act.carry && this.bat) { T3.set(p.bat[3], p.bat[4], p.bat[5]).normalize(); this.rig.joint(o, 'R Hand', T1); this.rig.joint(o, 'R Finger2', o.bat).lerp(T1, 0.2).addScaledVector(T3, -0.13); batQuat(T3, T2.set(p.bat[6], p.bat[7], p.bat[8]), o.batQ); }
     else if (!s.act.usesBat && this.bat) { this.rig.joint(o, 'R Hand', o.bat); batQuat(T3.set(-0.2, -0.8, 0.4), T2.set(-1, 0, 0), o.batQ); }
   }
 
+  /** From the ball on: the bat is held up by it for a frame while the body goes on, turns in the hands if it was hit off the middle, and finishes a little higher or lower each time. */
+  private held = clonePose();
+  private strike(act: Action, p: Pose, at: number, u: number, lift: number) {
+    const late = (1 - THREE.MathUtils.smoothstep(u, 0.02, 0.12)) / 60; if (late) { const b = sampleAction(act, at - Math.min(late, u), this.held).bat; for (let i = 0; i < 9; i++) p.bat[i] = b[i]; }
+    const jar = (this.contact!.jar ?? 0) * 0.07 * Math.min(1, u / 0.02) * Math.exp(-u / 0.09);
+    if (jar > 0.002 || jar < -0.002) { T1.set(p.bat[3], p.bat[4], p.bat[5]).normalize(); T2.set(p.bat[6], p.bat[7], p.bat[8]).applyAxisAngle(T1, jar); p.bat[6] = T2.x; p.bat[7] = T2.y; p.bat[8] = T2.z; }
+    if (!act.held && act.checked === undefined) p.bat[1] += 0.05 * lift * THREE.MathUtils.smoothstep(u, 0.1, 0.36) * (1 - THREE.MathUtils.smoothstep(u, 0.7, 1));
+  }
   /** A mistake the eye can see: the head going over to the off side with the shoulders, or the bottom hand turning the face to leg before the ball is there. */
   private tilt = 0;
   private slip(p: Pose, fault: Fault, u: number) {

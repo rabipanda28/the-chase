@@ -362,7 +362,7 @@ export class Director {
     const f = this.flight!, d = s.delivery, st = this.batter(s.striker), keeper = this.fielders[s.field.spots[1].playerId], bowler = this.fielders[s.bowler];
     this.events = []; this.movers = []; this.stretch = null; this.faults = []; this.promptAt = Infinity; this.star = null; this.offEarly = false; this.heading = null; this.keeperSide.clear(); this.keeperGo = 0; this.passing.clear(); this.receiver = null; this.deadAt = Infinity;
     // Which stroke to act out. A missed deadline shows an instinctive block or leave.
-    const stroke = s.shot === 'leave' ? s.shot : P.strokeOf(s.shot, s.lofted, f.at(f.timeAt(P.SHOT_ANIMS[s.shot].z)).y / st.scale);
+    const stroke = s.shot === 'leave' ? s.shot : P.strokeOf(s.shot, s.lofted, f.at(f.timeAt(P.SHOT_ANIMS[s.shot].z)).y / st.scale, { yorker: !!f.pitch && d.kind === 'pace' && d.length === 'yorker', punch: !!s.punch });
     const by = f.at(f.timeAt(0.1)), how = P.leaveOf(by.y / st.scale, by.x), anim = stroke === 'leave' ? { act: P.LEAVES[how], z: 0.3 } : s.punch ? { ...P.SHOT_ANIMS[stroke], act: { ...P.SHOT_ANIMS[stroke].act, checked: P.CONTACT_T } } : P.SHOT_ANIMS[stroke];
     let depth = anim.z;
     if (f.pitch && d.kind === 'pace' && d.length === 'yorker' && !anim.act.kneel) depth = Math.min(depth, 0.35);
@@ -379,7 +379,9 @@ export class Director {
     if (!touches && stroke !== 'leave') { const b = anim.act.keys.find((k) => k.t === P.CONTACT_T)?.p.bat; if (b) { const high = b[1] + (BAT_SWEET * b[4]) / Math.hypot(b[3], b[4], b[5]); target.y = THREE.MathUtils.clamp(target.y, high - 0.3, high + 0.3); } }
     // The pull towards the ball belongs to the stroke alone. Set any earlier it drags the waiting batter down the pitch.
     const stand = { x: st.group.position.x, z: st.group.position.z };
-    const begin = Math.max(0, tc - P.CONTACT_T); st.contact = null; this.ev(begin, () => { st.contact = stroke === 'leave' ? null : { at: target, t: P.CONTACT_T, width: 0.075, stand, full, fault: s.fault }; st.act(anim.act, 0.16, P.CONTACT_T - tc + this.t - this.lastDt); }); // On the ball's clock, not the frame's: a frame late and the bat has gone past.
+    // The same ball always looks the same, here and in the replay.
+    const own = (k: number) => { const v = Math.sin((d.x * 131 + d.pitchM * 17 + cp.y * 53 + k * 7.3) * 12.9898) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
+    const begin = Math.max(0, tc - P.CONTACT_T); st.contact = null; this.ev(begin, () => { st.contact = stroke === 'leave' ? null : { at: target, t: P.CONTACT_T, width: 0.075, stand, full, fault: s.fault, vary: [1, 2, 3].map(own), jar: touches && (s.contact === 'mistimed' || s.contact === 'edge') ? Math.sign(own(4)) : 0 }; st.act(anim.act, 0.16, P.CONTACT_T - tc + this.t - this.lastDt); }); // On the ball's clock, not the frame's: a frame late and the bat has gone past.
     // A cut needs the arms free. With the ball close to the body the batter steps away to leg to make the room, rather than playing it from behind the hip.
     if (s.shot === 'squareCut' || s.shot === 'lateCut') {
       const b = anim.act.keys.find((k) => k.t === P.CONTACT_T)!.p.bat!, reach = -(b[0] + (BAT_SWEET * b[3]) / Math.hypot(b[3], b[4], b[5])) * st.scale, x0 = st.group.position.x, by = THREE.MathUtils.clamp(cp.x - x0 - reach, -0.45, 0);

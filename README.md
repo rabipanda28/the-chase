@@ -86,6 +86,12 @@ Matches carry a rules number (`RULES` in `match.ts`). One saved before confidenc
 
 The bat follows a hand-keyed path. How both arms reach the handle is worked out beforehand, a fortieth of a second at a time, so that elbows and wrists stay within what a person can do and never jump. Each hand keeps a real batting grip, its V between the splice and the outside edge, and where a backlift or finish asks for more than wrists allow, the face of the bat turns with the hands. At the ball the face is where the stroke needs it. The plans are in `src/render/grips.ts`, and at run time `src/render/arm.ts` only fits them to where the ball really is. After changing a batting pose in `poses.ts`, run `npx vite --port 5173`, then `node tools/grips.cjs` (about a minute), or `node tools/grips.cjs pull,hook` for just those.
 
+The stance, lift, contact and finish of every stroke follow a reference of real batting positions supplied by the owner, and `src/render/poses.ts` holds the result. In each stroke the front foot lands first, then hips, chest, hands and the toe of the bat follow. The strokes change nothing but the picture: results and odds come from the engine.
+
+- A lofted straight drive, on drive or flick to a fast yorker is played as a **helicopter shot**. A sweep hit firmly is a **paddle**, with no backswing, and a flick hit firmly is a **glance** that stops early.
+- No two strokes are quite alike: elbows, pace and the height of the finish vary a little from ball to ball, drawn from the ball itself so a replay shows the same stroke. A hit off the middle twists the bat slightly.
+- The switch hit is in the reference but not in the game. It would be a new shot with its own odds and the hands the other way round.
+
 ## Today's chase
 
 One chase a day, set by the date on the device's own clock, so the same date gives everyone the same target, players and balls. You pick Easy, Medium or Hard, each with its own target, and get one attempt a day at one level. That attempt counts from the walk out to bat: it can be resumed after a reload, and leaving it uses it up. If an update of the game means it cannot be resumed, it may be played again. Later goes are practice, with other balls.

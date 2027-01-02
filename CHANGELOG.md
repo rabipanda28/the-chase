@@ -2,6 +2,24 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.39.0] - 2027-01-02
+
+Batting rebuilt from real positions
+
+### Added
+
+- Helicopter shot. A lofted straight drive, on drive or flick to a fast yorker now finishes with the bat whirling over the head.
+- Paddle and glance. A sweep hit firmly is a paddle with no backswing. A flick hit firmly is a glance.
+- Every stroke redrawn. Stance, lift, contact and finish of every shot now follow the reference of real batting positions. Results and odds are the same. Ticket 48.
+
+### Fixed
+
+- Taller stance. The batter waits with the knees less bent. Ticket 46.
+- Bat and back leg. The bat no longer passes through the back leg on yorkers. Ticket 34.
+- Sliding feet. Planted feet stay where they land. The back foot used to slide up to 34 cm.
+- Wrists. The strain on the wrists is down by about a fifth.
+- No two strokes alike. Small differences from ball to ball, and the bat twists on a hit off the middle.
+
 ## [0.38.2] - 2027-01-02
 
 Real wrists, in every shot

@@ -5,7 +5,7 @@ import { Actor } from './actor';
 import { blank, hold, type ArmGoal, type ArmPose } from './arm';
 import type { CharacterAssets } from './assets';
 import { BAT_ACTIONS, CONTACT_T, SHOT_ANIMS } from './poses';
-import { GRIP_STEP, type Action } from './rig';
+import { BAT_SWEET, GRIP_STEP, type Action } from './rig';
 
 const D = Math.PI / 180, out = blank(), near = (v: number, to: number) => to + ((((v - to + 540) % 360) + 360) % 360) - 180;
 /**
@@ -16,11 +16,12 @@ const D = Math.PI / 180, out = blank(), near = (v: number, to: number) => to + (
 const HOME = { L: 330, R: 330 };
 /** The grid: elbow turn, hand round the handle on either side of its place, and the handle's slant along the hand, up to what a closed fist has. */
 const NT = 24, ROUND = [-60, -45, -30, -15, 0, 15, 30, 45, 60], SL = [-10, 0, 10, 20, 30, 38, 46], NR = ROUND.length, NL = SL.length, S0 = NT * NR * NL;
-const HEIGHT: Record<string, number> = { pull: 0.95, pullUp: 0.95, hook: 1.5, hookUp: 1.5, squareCut: 0.9, squareCutUp: 1, straightDriveUp: 0.55, offDriveUp: 0.55, coverDriveUp: 0.55, onDriveUp: 0.55, lateCut: 0.75, backFootDefence: 0.8, backFootDrive: 0.9, ramp: 0.55, flick: 0.5, flickUp: 0.5 };
-const WIDE: Record<string, number> = { offDrive: 0.25, offDriveUp: 0.25, coverDrive: 0.4, coverDriveUp: 0.4, squareCutUp: 0.5, squareCut: 0.5, lateCut: 0.35, backFootDrive: 0.12 };
+const HEIGHT: Record<string, number> = { pull: 0.95, pullUp: 0.95, hook: 1.5, hookUp: 1.5, squareCut: 0.9, squareCutUp: 1, straightDriveUp: 0.55, offDriveUp: 0.55, coverDriveUp: 0.55, onDriveUp: 0.55, lateCut: 0.75, backFootDefence: 0.8, backFootDrive: 0.9, ramp: 0.55, flick: 0.5, flickUp: 0.5, helicopter: 0.2 };
+/** How far across the pitch each stroke is drawn to meet the ball. */
+const across = (x: Action) => { const b = x.keys.find((k) => k.t === CONTACT_T)!.p.bat!; return b[0] + (BAT_SWEET * b[3]) / Math.hypot(b[3], b[4], b[5]) + 0.05 * b[6]; };
 
 /** Actions in which the front elbow stays below the chin. */
-const UNDER = ['offDriveUp', 'flick', 'flickUp', 'sweep', 'sweepUp', 'straightDriveUp', 'coverDriveUp', 'onDriveUp', 'leave', 'sway', 'duck', 'upright'];
+const UNDER = ['offDriveUp', 'flick', 'flickUp', 'sweep', 'sweepUp', 'paddle', 'straightDriveUp', 'coverDriveUp', 'onDriveUp', 'helicopter', 'leave', 'sway', 'duck', 'upright'];
 /** Along the ground the top hand leads, with the front elbow up in front as the bat comes down the line, and it goes on up with the hands from there. */
 const LEADS = ['backFootDefence', 'backFootDrive', 'straightDrive', 'offDrive', 'coverDrive', 'onDrive'];
 /** What an elbow `y` metres above its shoulder costs. */
@@ -54,7 +55,7 @@ export function plan(a: CharacterAssets, only?: string[]) {
     const n = Math.round(x.dur / GRIP_STEP) + 1, z = SHOT_ANIMS[k as 'pull']?.z, G: Placed[][] = Array.from({ length: n }, () => []), arms = x.arms; x.arms = { L: [], R: [], B };
     // Each ball is played right through: what it changes about the stroke is settled before the ball is met and lasts to the finish.
     for (const dx of z === undefined ? [0] : [-0.15, 0, 0.15]) {
-      act.contact = z === undefined ? null : { at: new THREE.Vector3(-(WIDE[k] ?? 0.05) + dx, (HEIGHT[k] ?? 0.35) + dx * (k.startsWith('flick') ? 1.6 : 0.6), z), t: CONTACT_T, width: 0.09 };
+      act.contact = z === undefined ? null : { at: new THREE.Vector3(across(x) + dx, (HEIGHT[k] ?? 0.35) + dx * (k.startsWith('flick') ? 1.6 : 0.6), z), t: CONTACT_T, width: 0.09 };
       for (let i = 0; i < n; i++) { act.act(x, 0, Math.min(x.dur - 1e-4, i * GRIP_STEP)); act.update(0); const J = (j: string) => act.group.worldToLocal(act.jointWorld(j)), head = J('Head'); head.y += 0.09; G[i].push(Object.assign(act.rig.goals[s]!, { body: { head, neck: J('Neck'), hips: J('Pelvis') } }) as Placed); }
     }
     x.arms = arms; return G;
