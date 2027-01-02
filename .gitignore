@@ -2,3 +2,7 @@ node_modules
 dist
 *.zip
 pull/
+
+# What the cricket coach writes when it is not told where
+coach-report.json
+coach-*.png
