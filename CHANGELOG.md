@@ -2,6 +2,14 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.37.0] - 2027-01-02
+
+Report the wrists
+
+### Added
+
+- Wrists looked wrong, on the report form. One tap on the report form flags a ball where the hands or wrists looked wrong.
+
 ## [0.36.3] - 2027-01-02
 
 Arms and wrists

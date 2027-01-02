@@ -3,7 +3,7 @@ import type { Choice } from '../engine/rerun';
 import { FORM, formDb } from './form';
 import type { BallRecord, Delivery, Difficulty, FieldSetting } from '../engine/types';
 
-export const ISSUES = ['Shot looked wrong', 'Ball went wrong way', 'Running or run-out', 'Fielder or throw', 'Unfair result', 'Camera view', 'Text or buttons', 'Stuck or slow', 'Sound', 'Something else'] as const;
+export const ISSUES = ['Shot looked wrong', 'Wrists looked wrong', 'Ball went wrong way', 'Running or run-out', 'Fielder or throw', 'Unfair result', 'Camera view', 'Text or buttons', 'Stuck or slow', 'Sound', 'Something else'] as const;
 
 export interface Report {
   id: string; at: string; status: 'open' | 'fixed'; issues: string[]; note: string; title: string;
