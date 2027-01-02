@@ -2,6 +2,16 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.36.3] - 2027-01-02
+
+Arms and wrists
+
+### Fixed
+
+- Arms reach out on the sweeps. At contact the arms were cramped. Now they reach for the ball on the sweep, slog sweep and, a little less, the reverse sweep.
+- Face clear after straight and on drives. The front arm no longer crosses into the helmet after the ball.
+- Wrists that look human. On the back-foot drive, lofted off and cover drives and flicks, the wrists no longer twist further than a real one can, apart from a few awkward balls.
+
 ## [0.36.2] - 2027-01-02
 
 A clearer field view
