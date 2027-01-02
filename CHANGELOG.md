@@ -2,6 +2,18 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.36.0] - 2027-01-02
+
+Import testers' reports, and the reverse sweep to a wide ball
+
+### Added
+
+- Import reports. A button on the board brings in new reports from your sheet and marks them Closed there
+
+### Fixed
+
+- Reverse sweep to a wide ball. Reported by a tester. The arms no longer come up in front of the face
+
 ## [0.35.1] - 2027-01-02
 
 Smaller laptop buttons, bat and pad kept apart, and a proper duck

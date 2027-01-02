@@ -37,6 +37,7 @@ article p{margin:4px 0 0;font-size:15px;color:var(--soft)}
 .meta button{min-height:0;padding:0;color:var(--link);text-decoration:underline;text-underline-offset:3px;position:relative}
 .meta button::after{content:"";position:absolute;inset:-12px -6px}
 .act{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+#import:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px}#import .go{min-height:44px}#import p{margin:0}
 .go{background:var(--blue);color:#fff;border-radius:8px;padding:0 18px;font-weight:600}
 .alt{border:1px solid var(--line);border-radius:8px;padding:0 14px;font-weight:500}
 button:disabled{opacity:.6;cursor:default}
@@ -69,7 +70,7 @@ ul b{font-weight:600}
 <p id="live" hidden><a href="https://claude.ai/artifact/QN8uni5NwS5SxbRsm2TCSm#board" target="_blank" rel="noopener">Open the board inside the game to see balls as they are reported</a></p>
 <nav role="tablist"><button role="tab" id="t-board">Board</button><button role="tab" id="t-releases">Releases</button></nav></div></header>
 <main>
-<section id="v-board"><div class="tools" id="tools"><select id="f-kind" aria-label="Type of ticket"></select><select id="f-area" aria-label="Part of the game"></select><input id="find" type="search" placeholder="Search" aria-label="Search the cards"></div>
+<section id="v-board"><div id="import" hidden><button class="go" id="bring">Import reports</button><p id="brought" role="status"></p></div><div class="tools" id="tools"><select id="f-kind" aria-label="Type of ticket"></select><select id="f-area" aria-label="Part of the game"></select><input id="find" type="search" placeholder="Search" aria-label="Search the cards"></div>
 <div class="jump" id="jump"></div><div class="lanes" id="lanes"></div></section>
 <section id="v-releases"><ol id="log"></ol></section>
 </main>
@@ -137,7 +138,8 @@ const REL=[
 ["2027-01-02T04:53","Back-foot drive and punch",[["F","Back-foot drive","A new shot, for a ball back of a length near off stump: up on the toes, high elbow, along the ground through the off side."],["F","Back-foot punch","The same shot with the switch on Punch: the bat stops and the ball goes into the gap."]]],
 ["2027-01-02T06:40","Reports go straight onto the board",[["F","Reports go straight onto the board","Report a ball and the ticket is there. Friends on the public link get a ready-written message, one tap to send"],["F","See who reported it","The player's name, and how many matches they have played and won"],["F","The board opens inside the game","From the list of reported balls"]]],
 ["2027-01-02T07:09","Testers' reports arrive by themselves",[["F","Testers' reports arrive by themselves","The game has its own web page now, rabipanda28.github.io/the-chase. Anyone can play without a Claude account, and reports go straight to your form"]]],
-["2027-01-02T07:12","Smaller laptop buttons, bat and pad kept apart, and a proper duck",[["X","Buttons on a laptop","Two short rows in place of half the screen, so the whole pitch shows. Phones are unchanged"],["X","Bat through the front pad","On drives, flicks and reverse sweeps the front leg makes room for the bat"],["X","Leaving a bouncer","The batter ducks, sways or drops the hands, whichever the ball needs"],["X","Coach round 3","Blocks off the back foot go across to a wide ball, and sweeps swing more smoothly"]]]
+["2027-01-02T07:12","Smaller laptop buttons, bat and pad kept apart, and a proper duck",[["X","Buttons on a laptop","Two short rows in place of half the screen, so the whole pitch shows. Phones are unchanged"],["X","Bat through the front pad","On drives, flicks and reverse sweeps the front leg makes room for the bat"],["X","Leaving a bouncer","The batter ducks, sways or drops the hands, whichever the ball needs"],["X","Coach round 3","Blocks off the back foot go across to a wide ball, and sweeps swing more smoothly"]]],
+["2027-01-02T07:22","Import testers' reports, and the reverse sweep to a wide ball",[["X","Reverse sweep to a wide ball","Reported by a tester. The arms no longer come up in front of the face"],["F","Import reports","A button on the board brings in new reports from your sheet and marks them Closed there"]]]
 ];
 // The backlog: [kind, title, text, 1 if only the owner can move it on, so it gets no Build button].
 const TODO=[
@@ -164,7 +166,7 @@ const WORK=[
 {n:9,k:"Process",st:"todo",t:"Version tags on GitHub",p:"GitHub refused the first tag. Versions and the change log are there without it.",by:"Claude",who:"",area:"How we work",at:"2027-01-02T03:50"},
 {n:10,k:"Research",st:"done",out:"Five points corrected, the rest confirmed with page numbers, and paddle sweeps, glances and ways to avoid a bouncer added.",t:"Read the new manuals in full",p:"All three are open now. Every point in the coach's guide is being checked against the real text and given a page number.",by:"Claude",who:"Research agent",area:"Batting",at:"2027-01-02T03:57"},
 {n:24,k:"Bug",st:"todo",t:"Arms on sweeps and straight drives",p:"Left over from the odd shots. Some sweep arms are still too bent, and the front arm crosses the face after straight and on drives.",by:"Coach",area:"Movement",at:"2027-01-02"},
-{n:25,k:"Feature",st:"you",t:"Testers\u2019 reports on this board",p:"They arrive in your Google Form. Link the form to a sheet and paste its link in the chat, and the board can read it.",by:"You",area:"Reports",at:"2027-01-02"},
+{n:27,k:"Feature",st:"you",t:"Fewer fielder names on the field",p:"A tester finds the field view too heavy on text and does not need the names. Waiting for your yes or no.",by:"A tester",area:"Screens",at:"2027-01-02"},
 {n:20,k:"Review",st:"doing",t:"Coach review: wrists and hands",p:"The hands look as if they hold a scalpel, not a bat. Top and bottom hand checked in every shot.",by:"You",who:"Wrist coach agent",area:"Batting",at:"2027-01-02T04:31"},
 {n:21,k:"Process",st:"done",out:"Saved as a standing rule.",t:"Always share work among agents",p:"Unless there is a good reason not to, such as the safety of the code or limited resources.",by:"You",who:"Claude",area:"How we work",at:"2027-01-02T04:31"}];
 const NOW=[];
@@ -184,7 +186,31 @@ const work=st=>WORK.filter(c=>c.st===st);
 // Balls reported in the game. The game shows this page in a frame and hands them over, so they are here the moment they are sent.
 let sent=[];const framed=parent!==self;
 addEventListener("message",e=>{if(e.source!==parent||!framed||!Array.isArray(e.data?.tickets))return;sent=e.data.tickets.filter(r=>r&&r.open).reverse().map(r=>({k:"Report",st:"todo",n:String(r.n),t:String(r.title),p:String(r.text),by:String(r.who||"a player"),area:"Reported in the game",at:String(r.at).slice(0,16)}));draw()});
-const lanes=()=>[["Backlog",[...sent,...work("todo"),...todo.filter(c=>!busy(c)&&!c.hold)]],["Doing",[...todo.filter(busy),...NOW.map(x=>card(...x)),...work("doing")]],["Needs you",[...work("you"),...todo.filter(c=>c.hold)]],["Done",[...work("done"),...done]]];
+// Balls testers report on the public web page go to the owner's form, and from there to a private sheet. Import reports brings the new ones here and writes Closed beside them on the sheet.
+// Only the owner can read them: imports/<report id> in this page's database holds {n, t, p, by, at, raw, state}. builds/SHEET holds {sheet, done}: the sheet's id, and reports dealt with before they were imported.
+const SHEET="r4t8w2k9",GS="Google Sheets";
+let imports={};
+const mail=()=>Object.values(imports).filter(r=>r.state==="open").sort((a,b)=>b.n-a.n).map(r=>({k:"Report",st:"todo",n:"T"+r.n,t:r.t,p:r.p,by:r.by,area:"Reported in the game",at:r.at}));
+const parse=x=>{const l=String(x||"").split("\n"),id=(l[0]||"").trim(),end=l.findIndex((y,i)=>i>1&&/^\s+(easy|medium|hard), seed /.test(y));if(!/^[a-z0-9-]{6,40}$/.test(id)||end<0)return null;const from=/^\s+From (.*)/.exec(l[2]||"");
+ return{id,t:l[1].trim(),p:l.slice(from?3:2,end).map(y=>y.trim()).filter(Boolean).join(" "),by:from?from[1]:"a player",at:(/(\d{4}-\d\d-\d\dT\d\d:\d\d):[\d.]+Z\s*$/.exec(x)||[])[1]||new Date().toISOString().slice(0,16),raw:x}};
+const many=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
+const bring=async()=>{
+ const b=$("bring"),say=t=>$("brought").textContent=t,sheet=builds[SHEET]?.sheet;if(b.disabled)return;if(!sheet)return say("No sheet is connected yet.");
+ b.disabled=true;b.textContent="Importing";say("");let step="read";
+ try{
+  const out=(await mcp.callTool(GS,"get_values",{spreadsheetId:sheet,range:"A1:C"})).payload,all=(typeof out==="string"?JSON.parse(out):out)?.values||[];
+  // A report comes twice when the ball ended after it was sent. The later one says how it ended.
+  const found=new Map(),marks=[],odd=[];all.slice(1).forEach((r,i)=>{marks[i]=[null];if(!r[1]||r[2])return;const c=parse(r[1]);if(!c)return odd.push(i+2);found.set(c.id,c);marks[i]=["Closed"]});
+  if(!found.size)return say(odd.length?`Nothing new. ${many(odd.length,"row")} on the sheet could not be read.`:"No new reports.");
+  step="save";let n=Math.max(0,...Object.values(imports).map(r=>r.n)),fresh=0,dealt=0;const done=builds[SHEET].done||[];
+  for(const{id,...c}of found.values()){const ref=db.doc("imports/"+id),now=await ref.get();if(now.exists){await ref.update(c);continue}const shut=done.includes(id);shut?dealt++:fresh++;await ref.set({...c,n:++n,state:shut?"closed":"open"})}
+  step="mark";await mcp.callTool(GS,"update_values",{spreadsheetId:sheet,range:`C1:C${all.length}`,values:[["Status"],...marks]});
+  say(`${many(fresh,"new report")} added to the backlog.${dealt?` ${dealt} already dealt with.`:""} Closed on the sheet.${odd.length?` ${many(odd.length,"row")} could not be read.`:""}`);
+ }catch(e){const ok=["approval_required","consent_required"].includes(e?.code);
+  say((ok?"Google Sheets needs your approval. Press Import reports again and choose Allow.":e?.code==="needs_reauth"?"Google Sheets needs reconnecting: claude.ai, Settings, Connectors.":e?.code==="server_not_connected"?"Google Sheets is not connected here. Try it on claude.ai in a browser.":"Google Sheets did not answer properly.")+(step==="mark"?" The reports are on the board, but the sheet may not say Closed.":step==="save"?" Some reports may not be saved. Press it again.":" Nothing was imported."));
+ }finally{b.disabled=false;b.textContent="Import reports"}
+};
+const lanes=()=>[["Backlog",[...sent,...mail(),...work("todo"),...todo.filter(c=>!busy(c)&&!c.hold)]],["Doing",[...todo.filter(busy),...NOW.map(x=>card(...x)),...work("doing")]],["Needs you",[...work("you"),...todo.filter(c=>c.hold)]],["Done",[...work("done"),...done]]];
 const count=k=>done.filter(c=>c.k===k).length;
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
 const STATE={sending:"Sending",sent:"Waiting to start",unsure:"No answer came back. It may have started, so check the session first.",building:"Building",live:"Live. This board will catch up soon."};
@@ -201,7 +227,7 @@ const show=c=>(!kind||c.k===kind)&&(!part||area(c)===part)&&(!find||(c.t+" "+c.p
 const tags=c=>`<div class="tags"><span>${esc(area(c))}</span>${c.who&&c.st==="doing"?`<span>On it: ${esc(c.who)}</span>`:""}${c.by?`<span>${c.area==="Reported in the game"?"From":"Asked by"} ${c.by==="You"?"you":esc(c.by)}</span>`:""}${c.at?`<span>${when(c.at,{day:"numeric",month:"short"})}</span>`:""}</div>`;
 const draw=()=>{
  const LANES=lanes(),n=LANES[1][1].length;
- $("sum").textContent=`${REL.length} updates so far: ${count("Feature")} features built and ${count("Report")} of your reports closed. ${n?n+" in progress now.":"Nothing in progress right now."}`;
+ $("sum").textContent=`${REL.length} updates so far: ${count("Feature")} features built and ${count("Report")} of your reports closed. ${n?n+" in progress now.":"Nothing in progress right now."}`;$("import").hidden=!(owner&&mcp&&db);
  $("lanes").innerHTML=LANES.map(([n,cs],i)=>{const v=cs.filter(show);return `<section class="lane" id="lane${i}"><h2><span>${n}</span><span>${v.length}</span></h2>${v.map(c=>`<article><div class="meta"><b class="${c.k}">${TYPES[c.k]}</b>${c.st?`<span>#${c.n}</span>`:c.n?`<button data-r="${c.n}">v${VER[c.n-1]}</button>`:""}</div><h3>${esc(c.t)}</h3>${c.p?`<p>${esc(c.p)}</p>`:""}${c.out?`<p class="state">${esc(c.out)}</p>`:""}${tags(c)}${c.st?"":foot(c)}</article>`).join("")||`<p class="none">${cs.length?"No matches.":"Nothing in progress."}</p>`}</section>`}).join("");
  $("jump").innerHTML=LANES.map(([n,cs],i)=>`<button data-l="${i}" aria-pressed="${i===at}">${n} ${cs.filter(show).length}</button>`).join("");
  $("f-kind").value=kind;$("f-area").value=part;
@@ -244,12 +270,13 @@ const start=async()=>{
 };
 // Only moves the card. A build that is running goes on until it is stopped in its session.
 const back=async b=>{if(b.dataset.sure){b.disabled=true;await db.doc("builds/"+b.dataset.back).delete().catch(()=>{b.disabled=false;b.textContent="Could not save"})}else{b.dataset.sure=1;b.textContent="Put back? This does not stop the build"}};
-$("ask-go").onclick=start;$("ask-no").onclick=()=>$("ask").close();
+$("bring").onclick=bring;$("ask-go").onclick=start;$("ask-no").onclick=()=>$("ask").close();
 const link=async()=>{
  const c=window.claude;if(!c?.use)return;
  const u=await c.use("user").catch(()=>null);owner=(await u?.isOwner())??false;if(!owner)return;draw();
  c.use("mcp").then(m=>{mcp=m;draw()}).catch(()=>{});
  db=await c.use("db").catch(()=>null);if(!db)return;
+ db.collection("imports").onSnapshot(s=>{imports=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));draw()},()=>{});
  db.collection("builds").onSnapshot(s=>{builds=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));draw()},()=>{db=null;draw()});
 };
 setInterval(()=>{if(owner&&todo.some(busy)&&!document.querySelector("[data-sure]"))draw()},60000);
