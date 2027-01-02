@@ -19,15 +19,17 @@ const frame = (a: THREE.Vector3, as: THREE.Vector3, b: THREE.Vector3, bs: THREE.
 /** Nothing inside the limit, then steeply more. */
 const past = (x: number, lim: number) => { const o = Math.abs(x) - lim; return o > 0 ? o * o : 0; };
 
-/** From the wrist to the middle of a closed hand. */
-export const PALM = 0.085;
+/** From the wrist to the middle of the handle: forward along the hand, and out from the palm to where a handle lies across the roots of the fingers. Run through the knuckles themselves, the handle was held by the fingertips. */
+const DEEP = 0.03; export const PALM = Math.sqrt(0.085 ** 2 - DEEP ** 2);
+/** How far along the hand the handle may slant before it stops looking like a fist: past the first it gives way gently, and it never gets to the second. */
+const SLANT = 30 * D, MOST = 55 * D, fist = (x: number) => (x < SLANT ? x : MOST - (MOST - SLANT) * Math.exp((SLANT - x) / (MOST - SLANT)));
 export const LIMIT = { roll: 80, flex: 50, tilt: 25 };
 
 /** What it asks of the arm to hold the bat with the elbow turned to `turn`, the hand `round` the handle and slanted along it by `slant`. */
 export function hold(r: ArmRest, g: ArmGoal, turn: number, round: number, slant: number, out: ArmPose): number {
   const n = V().copy(g.face).addScaledVector(g.dir, -g.face.dot(g.dir)).normalize(), b = V().crossVectors(g.dir, n);
   const perp = n.multiplyScalar(Math.cos(round)).addScaledVector(b, Math.sin(round)), f = perp.clone().multiplyScalar(Math.cos(slant)).addScaledVector(g.dir, Math.sin(slant));
-  out.wrist.copy(g.at).addScaledVector(f, -PALM);
+  out.wrist.copy(g.at).addScaledVector(f, -PALM).addScaledVector(V().crossVectors(g.dir, perp), DEEP * Math.sign(V().crossVectors(r.finger, r.across).dot(r.palm)));
   const la = r.upper.length(), lb = r.fore.length(), to = V().copy(out.wrist).sub(g.shoulder), want = to.length(), dist = Math.min(Math.max(want, 0.12), la + lb - 0.004); to.normalize();
   const pole = V().copy(g.hint).addScaledVector(to, -g.hint.dot(to)); if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1).addScaledVector(to, -to.z); pole.normalize().applyAxisAngle(to, turn);
   const c = (la * la + dist * dist - lb * lb) / (2 * la * dist), sn = Math.sqrt(Math.max(0, 1 - c * c));
@@ -55,7 +57,7 @@ export const blank = (): ArmPose => ({ elbow: V(), wrist: V(), upperQ: new THREE
 const TRY = blank(), CLIP = [25, 20, 15].map((x) => x * D);
 /** Starts from the planned grip and eases it to suit where the ball really was, without straying far from the plan. */
 export function settle(r: ArmRest, g: ArmGoal, plan: readonly number[], out: ArmPose, /** How far the last frame strayed from its plan, and how far that may change in this one. Without it the best answer could hop from one side to the other and the elbow flip over between two frames. */ held?: { off: number[]; step: number }): ArmPose {
-  const p = [plan[0], plan[1], plan[2]], pull = (q: number[]) => { let c = 0; for (let k = 0; k < 3; k++) { const o = Math.abs(q[k] - plan[k]) / CLIP[k]; c += o * o * 3 + Math.max(0, o - 1) ** 2 * 60; } return c; }, val = (q: number[]) => hold(r, g, q[0], q[1], q[2], TRY) + pull(q);
+  plan = [plan[0], plan[1], fist(plan[2])]; const p = [plan[0], plan[1], plan[2]], pull = (q: number[]) => { let c = 0; for (let k = 0; k < 3; k++) { const o = Math.abs(q[k] - plan[k]) / CLIP[k]; c += o * o * 3 + Math.max(0, o - 1) ** 2 * 60; } return c; }, val = (q: number[]) => hold(r, g, q[0], q[1], q[2], TRY) + pull(q);
   // Steps down the slope of the cost: small and always the same, so neighbouring moments give neighbouring answers.
   let step = 0.25; for (let i = 0; i < 7; i++) {
     const c = val(p), d = [0, 0, 0]; let len = 0; for (let k = 0; k < 3; k++) { p[k] += 0.02; d[k] = (val(p) - c) / 0.02; p[k] -= 0.02; len += d[k] * d[k]; }

@@ -116,6 +116,8 @@ function basis(dir: THREE.Vector3, side: THREE.Vector3, m: THREE.Matrix4) {
 /** What the body must do to reach a ball: how far the hips go from the stroke as authored, and which way the blade tilts. */
 export interface Across { /** The feet go with the body to a wide ball. */ wide?: boolean; /** Settles a stroke whose bat comes round with the line of the ball. */ swing?: boolean; /** How much of the way down to a low ball the bat still keeps, once it has gone, and how far down that was. */ stay?: number; drop?: number; /** How far that has come in since the ball was hit, 0 to 1. */ ease?: number; /** How much of the way up to a high ball the hands still keep: they come down with the swing, not in a snatch. */ hold?: number; /** How much of the ground made was only to bring the head over the ball. */ eye?: number; /** Where a ball low enough to meet the front foot goes by, across the pitch from the batter's place. */ line?: number; /** How far the front foot has gone across with the body, 0 to 1. */ tread?: number; /** A stride drawn from the ball: how far from where it is drawn the front foot lands, across and down the pitch, and how much of the way it has gone. */ foot?: { x: number; z: number } | null; gone?: number; /** On one knee, how much of the way up to a high ball the hands have gone: ahead of the swing, or they would have to leap there in the last of it. */ rise?: number; /** How high the hands are at contact. */ top?: number; /** Degrees the front knee opens to let the bat past. */ open?: number; /** How much longer the stride is than drawn. */ reach?: number; by: THREE.Vector3; /** How far the back knee has gone across, 0 to 1. */ slide?: number; hands?: Action['hands']; /** What the ball changed about the stroke at contact: where the hands are and which way the blade points. */ grip: THREE.Vector3; turn: THREE.Quaternion }
 export const BAT_SWEET = 0.66;
+/** Round a bat handle: how far each joint of the four fingers is bent from a flat hand, first finger to last, in degrees, and which way each bone of the thumb points: along the hand, towards the first finger, and out of the palm. */
+const WRAP = [[20, 95, 125], [55, 120, 160], [60, 110, 150], [50, 105, 130]], THUMB = [[19, 10, 20], [15, 3, 26], [26, -3, 5]];
 /** Handle top to toe. */
 const BAT_TOE = 0.86;
 
@@ -290,7 +292,7 @@ export class Rig {
         const at = new THREE.Vector3().copy(grip).addScaledVector(dir, along), k = s === 'L' ? 1 : -1; this.shoulder(s, at, chQ, out);
         const goal: ArmGoal = (this.goals[s] = { side: k, shoulder: this.pos[I[`${s} UpperArm`]].clone(), at, dir: dir.clone().normalize(), face: nrm.clone(), chest: chQ, hint: new THREE.Vector3(0.5 * k, -0.9, -0.2).applyQuaternion(chQ) });
         const u = I[`${s} UpperArm`], f = I[`${s} Forearm`], h = I[`${s} Hand`], a = settle(this.armRest(s), goal, arms?.[s] ?? [0, 0, 0.8], this.arm, arms && this.step > 0 ? { off: this.strays[s], step: this.step } : undefined);
-        this.set(u, a.upperQ, out); this.pos[f].copy(a.elbow); this.set(f, a.foreQ, out); this.place(h); this.set(h, a.handQ, out); this.curl(s, 1, out);
+        this.set(u, a.upperQ, out); this.pos[f].copy(a.elbow); this.set(f, a.foreQ, out); this.place(h); this.set(h, a.handQ, out); this.fist(s, out);
         // The two bones of a forearm share the roll of the hand along their length, so the skin does not wring at the wrist.
         const w = new THREE.Vector3().copy(this.pos[h]).sub(this.pos[f]).normalize(); this.set(f, v0q.setFromAxisAngle(w, a.roll * D * 0.6).multiply(this.Q[f]), out);
       }
@@ -385,6 +387,16 @@ export class Rig {
     }
     const ta = r.finger.clone().applyQuaternion(hq);
     for (let k = 0; k < 3; k++) this.set(this.idx[`${s} Finger0${k || ''}`], v0q.setFromAxisAngle(ta, (s === 'L' ? 1 : -1) * c * 45 * D).multiply(hq), out);
+  }
+
+  /** A hand closed on the bat: each finger wraps the handle, the first two a little looser, and the thumb comes over the top to shut it in. */
+  private fist(s: string, out: PoseBuf) {
+    const r = this.handRest(s), hq = this.Q[this.idx[`${s} Hand`]], axis = v3.crossVectors(r.finger, r.palm);
+    for (let f = 1; f <= 4; f++) for (let k = 0; k < 3; k++) this.set(this.idx[`${s} Finger${f}${k || ''}`], v0q.setFromAxisAngle(axis, WRAP[f - 1][k] * D).premultiply(hq), out);
+    for (let k = 0; k < 3; k++) {
+      const a = this.restP[this.idx[`${s} Finger0${k ? 1 : ''}`]], b = this.restP[this.idx[`${s} Finger0${k ? 2 : 1}`]], [x, y, z] = THUMB[k];
+      this.set(this.idx[`${s} Finger0${k || ''}`], v0q.setFromUnitVectors(v4.copy(b).sub(a).normalize(), v5.set(0, 0, 0).addScaledVector(r.finger, x).addScaledVector(r.across, y).addScaledVector(r.palm, z).normalize()).premultiply(hq), out);
+    }
   }
 
   /** Blends two poses. */

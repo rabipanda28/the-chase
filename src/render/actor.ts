@@ -146,6 +146,8 @@ export class Actor {
         const palm = new THREE.Vector3().crossVectors(dir, ac).normalize(); if (P(`${s} Finger22`).clone().sub(f2).dot(palm) < 0) palm.negate();
         const out = palm.clone().multiplyScalar(-0.011), back: THREE.BufferGeometry[] = [];
         for (let i = 0; i < 4; i++) back.push(segmentPad(hand.clone().lerp(f1.clone().lerp(f4, i / 3), 0.1), f1.clone().lerp(f4, i / 3), keeper ? 0.024 : 0.0225, out));
+        // A batter's palm and the ball of the thumb are covered too: a closed hand shows them.
+        if (!keeper) { for (let i = 0; i < 4; i++) { const k = f1.clone().lerp(f4, i / 3); back.push(segmentPad(hand.clone().lerp(k, 0.15), hand.clone().lerp(k, 0.9), 0.02, palm.clone().multiplyScalar(0.007))); } const th = P(`${s} Finger0`); back.push(segmentPad(hand, th, 0.026, palm.clone().multiplyScalar(0.006)), segmentPad(th, hand.clone().lerp(f1, 0.85), 0.021, new THREE.Vector3())); }
         // The back of the hand, a rounded heel over the joint and a close cuff that belongs to the forearm: when the wrist bends the glove bends with it.
         const fore = P(`${s} Forearm`), arm = hand.clone().sub(fore).normalize(), turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), arm);
         const heel = new THREE.SphereGeometry(0.041, 14, 10).scale(1, 1.05, 0.92).applyQuaternion(turn).translate(hand.x, hand.y, hand.z);
@@ -155,6 +157,7 @@ export class Actor {
         for (let f = 0; f <= 4; f++) for (let k = 0; k < 2; k++) {
           const x = `${s} Finger${f}${k || ''}`, y = `${s} Finger${f}${k + 1}`; R.mount(x).add(new THREE.Mesh(segmentPad(P(x), P(y), keeper ? 0.021 : 0.0195, out.clone().multiplyScalar(0.45)), k === 1 && !keeper ? acc : mat));
         }
+        if (!keeper) for (let f = 0; f <= 4; f++) { const x = P(`${s} Finger${f}2`), on = x.clone().sub(P(`${s} Finger${f}1`)).setLength(0.02); R.mount(`${s} Finger${f}2`).add(new THREE.Mesh(segmentPad(x, x.clone().add(on), 0.0185, out.clone().multiplyScalar(0.3)), acc)); }
       }
     }
     if (this.role === 'batter') { (this as { bat: THREE.Object3D }).bat = makeBat(c.trim); this.group.add(this.bat!); }

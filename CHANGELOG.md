@@ -2,6 +2,14 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.36.1] - 2027-01-02
+
+A proper grip on the bat
+
+### Fixed
+
+- A proper grip on the bat. The handle sits in the closed hand, not at the fingertips, and the gloves cover the fingers
+
 ## [0.36.0] - 2027-01-02
 
 Import testers' reports, and the reverse sweep to a wide ball
