@@ -13,7 +13,7 @@ header,main{padding-inline:max(4vw,16px)}
 header{background:var(--blue);color:#fff;padding-block:24px 0}
 header>div,main>*{max-width:1240px;margin-inline:auto}
 h1{font-size:clamp(34px,6vw,48px)}
-header p{margin:6px 0 18px;max-width:62ch;color:#dde5ff}
+header a{color:#fff;text-underline-offset:3px}header p{margin:6px 0 18px;max-width:62ch;color:#dde5ff}
 button,input{font:inherit;color:inherit}
 button{min-height:44px;cursor:pointer;border:0;background:none}
 :focus-visible{outline:3px solid #ff9db0;outline-offset:2px}
@@ -66,6 +66,7 @@ ul b{font-weight:600}
 }
 </style></head><body>
 <header><div><h1>The Chase board</h1><p id="sum"></p>
+<p id="live" hidden><a href="https://claude.ai/artifact/QN8uni5NwS5SxbRsm2TCSm#board" target="_blank" rel="noopener">Open the board inside the game to see balls as they are reported</a></p>
 <nav role="tablist"><button role="tab" id="t-board">Board</button><button role="tab" id="t-releases">Releases</button></nav></div></header>
 <main>
 <section id="v-board"><div class="tools" id="tools"><select id="f-kind" aria-label="Type of ticket"></select><select id="f-area" aria-label="Part of the game"></select><input id="find" type="search" placeholder="Search" aria-label="Search the cards"></div>
@@ -133,7 +134,8 @@ const REL=[
 ["2027-01-02T03:46","Pick your level in today's chase",[["F","Today's chase at any level","Easy, Medium or Hard, each with its own target. Still one attempt a day."],["F","Proper version numbers","The game is in beta, so versions are 0.something until it is finished. This is v0.30.0."],["X","Block to a bouncer","The bat stays upright and no longer brushes the shirt."],["X","Pull to a full, wide ball","The arms reach for it, so the head and body stay much steadier."]]],
 ["2027-01-02T04:19","New front page, behind the stumps",[["F","New front page","You stand behind the batter as the bowler runs in, and four real shots play one after another behind the menu. The loading page shows the same view, so one runs into the other. On a slow phone, or with reduced motion on, the picture holds still."],["R","Loading page shows a baseball","The ball is now a cricket ball: red, with one straight seam. The tab icon had the same fault."]]],
 ["2027-01-02T04:36","A firmer punch you can see",[["F","Firmer punch","Quicker off the bat and steered further, so cuts, flicks, pulls and sweeps bring far more twos. It still gets you out less than half as often as hitting full."],["F","You can see it","An arrow on the shot, the gap on the field map, and the switch shows how the marked shot will be hit."],["X","A punch no longer looks like the full shot","The bat stops after the ball on every stroke, the pull, hook, flick and sweeps too."]]],
-["2027-01-02T04:53","Back-foot drive and punch",[["F","Back-foot drive","A new shot, for a ball back of a length near off stump: up on the toes, high elbow, along the ground through the off side."],["F","Back-foot punch","The same shot with the switch on Punch: the bat stops and the ball goes into the gap."]]]
+["2027-01-02T04:53","Back-foot drive and punch",[["F","Back-foot drive","A new shot, for a ball back of a length near off stump: up on the toes, high elbow, along the ground through the off side."],["F","Back-foot punch","The same shot with the switch on Punch: the bat stops and the ball goes into the gap."]]],
+["2027-01-02T06:40","Reports go straight onto the board",[["F","Reports go straight onto the board","Report a ball and the ticket is there. Friends on the public link get a ready-written message, one tap to send"],["F","See who reported it","The player's name, and how many matches they have played and won"],["F","The board opens inside the game","From the list of reported balls"]]]
 ];
 // The backlog: [kind, title, text, 1 if only the owner can move it on, so it gets no Build button].
 const TODO=[
@@ -160,9 +162,11 @@ const WORK=[
 {n:7,k:"Process",st:"done",t:"Share work among agents",p:"Independent jobs now run side by side, each on its own copy of the code. Only one place changes the live game.",by:"You",who:"Claude",area:"How we work",at:"2027-01-02T03:53"},
 {n:9,k:"Process",st:"todo",t:"Version tags on GitHub",p:"GitHub refused the first tag. Versions and the change log are there without it.",by:"Claude",who:"",area:"How we work",at:"2027-01-02T03:50"},
 {n:10,k:"Research",st:"done",out:"Five points corrected, the rest confirmed with page numbers, and paddle sweeps, glances and ways to avoid a bouncer added.",t:"Read the new manuals in full",p:"All three are open now. Every point in the coach's guide is being checked against the real text and given a page number.",by:"Claude",who:"Research agent",area:"Batting",at:"2027-01-02T03:57"},
-{n:11,k:"Process",st:"todo",t:"Let the coach measure the odd shots",p:"The tool cannot ask for a punch or a lofted shot, and checks little of the sweeps, ramp, flick and late cut. 15 checks suggested.",by:"Coach agent",who:"",area:"Batting",at:"2027-01-02T03:57"},
+{n:11,k:"Process",st:"doing",t:"Let the coach measure the odd shots",p:"The tool cannot ask for a punch or a lofted shot, and checks little of the sweeps, ramp, flick and late cut. 15 checks suggested.",by:"Coach agent",who:"",area:"Batting",at:"2027-01-02T03:57"},
 {n:13,k:"Fix",st:"doing",t:"Bat goes through the front pad",p:"On cover drives and flicks, and on reverse sweeps to a full ball.",by:"Coach agent",who:"Second coach agent",area:"Batting",at:"2027-01-02T04:25"},
-{n:14,k:"Fix",st:"doing",t:"Smaller faults in the odd shots",p:"Hands snapping up when sweeping a waist-high ball, cramped arms in the sweeps, leaving a bouncer, and an arm into the helmet after a straight drive.",by:"Coach agent",who:"Second coach agent",area:"Batting",at:"2027-01-02T04:25"}];
+{n:14,k:"Fix",st:"doing",t:"Smaller faults in the odd shots",p:"Hands snapping up when sweeping a waist-high ball, cramped arms in the sweeps, leaving a bouncer, and an arm into the helmet after a straight drive.",by:"Coach agent",who:"Second coach agent",area:"Batting",at:"2027-01-02T04:25"},
+{n:20,k:"Review",st:"doing",t:"Coach review: wrists and hands",p:"The hands look as if they hold a scalpel, not a bat. Top and bottom hand checked in every shot.",by:"You",who:"Wrist coach agent",area:"Batting",at:"2027-01-02T04:31"},
+{n:21,k:"Process",st:"done",out:"Saved as a standing rule.",t:"Always share work among agents",p:"Unless there is a good reason not to, such as the safety of the code or limited resources.",by:"You",who:"Claude",area:"How we work",at:"2027-01-02T04:31"}];
 const NOW=[];
 const TYPES={Feature:"Feature",Fix:"Fix",Report:"Reported ball",Fault:"Known fault",Review:"Review",Research:"Research",Design:"Design",Process:"How we work"};
 // Older cards carry no area, so it is worked out from their words. First match wins.
@@ -177,7 +181,10 @@ const BUSY=["sending","sent","unsure","building","live"];
 let db=null,mcp=null,owner=false,builds={};
 const busy=c=>c.id&&BUSY.includes(builds[c.id]?.state);
 const work=st=>WORK.filter(c=>c.st===st);
-const lanes=()=>[["Backlog",[...work("todo"),...todo.filter(c=>!busy(c)&&!c.hold)]],["Doing",[...todo.filter(busy),...NOW.map(x=>card(...x)),...work("doing")]],["Needs you",[...work("you"),...todo.filter(c=>c.hold)]],["Done",[...work("done"),...done]]];
+// Balls reported in the game. The game shows this page in a frame and hands them over, so they are here the moment they are sent.
+let sent=[];const framed=parent!==self;
+addEventListener("message",e=>{if(e.source!==parent||!framed||!Array.isArray(e.data?.tickets))return;sent=e.data.tickets.filter(r=>r&&r.open).reverse().map(r=>({k:"Report",st:"todo",n:String(r.n),t:String(r.title),p:String(r.text),by:String(r.who||"a player"),area:"Reported in the game",at:String(r.at).slice(0,16)}));draw()});
+const lanes=()=>[["Backlog",[...sent,...work("todo"),...todo.filter(c=>!busy(c)&&!c.hold)]],["Doing",[...todo.filter(busy),...NOW.map(x=>card(...x)),...work("doing")]],["Needs you",[...work("you"),...todo.filter(c=>c.hold)]],["Done",[...work("done"),...done]]];
 const count=k=>done.filter(c=>c.k===k).length;
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
 const STATE={sending:"Sending",sent:"Waiting to start",unsure:"No answer came back. It may have started, so check the session first.",building:"Building",live:"Live. This board will catch up soon."};
@@ -191,7 +198,7 @@ let mi=0,pa=0;const VER=REL.map(r=>{if(r[2].some(x=>x[0]==="F")){mi++;pa=0}else 
 const when=(s,o)=>new Date(s+":00Z").toLocaleString([],o);
 let kind="",part="",find="";
 const show=c=>(!kind||c.k===kind)&&(!part||area(c)===part)&&(!find||(c.t+" "+c.p+(c.n&&c.st?" #"+c.n:"")).toLowerCase().includes(find));
-const tags=c=>`<div class="tags"><span>${esc(area(c))}</span>${c.who&&c.st==="doing"?`<span>On it: ${esc(c.who)}</span>`:""}${c.by?`<span>Asked by ${c.by==="You"?"you":esc(c.by)}</span>`:""}${c.at?`<span>${when(c.at,{day:"numeric",month:"short"})}</span>`:""}</div>`;
+const tags=c=>`<div class="tags"><span>${esc(area(c))}</span>${c.who&&c.st==="doing"?`<span>On it: ${esc(c.who)}</span>`:""}${c.by?`<span>${c.area==="Reported in the game"?"From":"Asked by"} ${c.by==="You"?"you":esc(c.by)}</span>`:""}${c.at?`<span>${when(c.at,{day:"numeric",month:"short"})}</span>`:""}</div>`;
 const draw=()=>{
  const LANES=lanes(),n=LANES[1][1].length;
  $("sum").textContent=`${REL.length} updates so far: ${count("Feature")} features built and ${count("Report")} of your reports closed. ${n?n+" in progress now.":"Nothing in progress right now."}`;
@@ -249,6 +256,7 @@ setInterval(()=>{if(owner&&todo.some(busy)&&!document.querySelector("[data-sure]
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({kind,part,find,card:$("ask").open&&asked?asked.id:"",note:$("note").value}));
 addEventListener("hashchange",view);draw();view();link();
+$("live").hidden=framed;
 hot?.ready?.(d=>{if(!d)return;kind=d.kind||"";part=d.part||"";find=d.find||"";$("find").value=find;draw();if(d.card)ask(d.card,d.note)});
 }
 </script></body></html>

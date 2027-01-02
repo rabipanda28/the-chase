@@ -6,14 +6,14 @@ import type { Style } from '../engine/style';
 import { about, BETA, VERSION } from '../version';
 import { ALL_PLAYERS, HALCYON, UMBRAL } from '../engine/players';
 import type { Difficulty } from '../engine/types';
-import { ISSUES, type Reports } from '../storage/reports';
+import { ISSUES, whoOf, type Reports } from '../storage/reports';
 import type { Resumed } from '../storage/resume';
 import { SHOTS } from '../engine/shots';
 import type { Career, Day, Store } from '../storage/store';
 import { ballClass, overs, surname } from './hud';
 
 const LV: Difficulty[] = ['easy', 'medium', 'hard'], cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const btn = (a: string, t: string, c = '') => `<button class="btn ${c}" data-go="${a}">${t}</button>`;
+const btn = (a: string, t: string, c = '', v = '') => `<button class="btn ${c}" data-go="${a}"${v && ` data-v="${v}"`}>${t}</button>`;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const S = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -41,7 +41,7 @@ export class Screens {
   onGo: (action: string, value?: string) => void = () => {};
   current = '';
   constructor(private root: HTMLElement, private store: Store, private reports: Reports) {
-    reports.onChange = () => { if (this.current === 'reports') this.reported(this.reportsBack); };
+    reports.onChange = () => { if (this.current === 'reports') this.reported(this.reportsBack); else if (this.current === 'board') this.toBoard(); };
     root.addEventListener('click', (e) => { const p = (e.target as HTMLElement).closest<HTMLElement>('[data-pick],[data-issue]'); if (!p) return; if (p.dataset.pick) root.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === p))); else p.setAttribute('aria-pressed', String(p.getAttribute('aria-pressed') !== 'true')); this.checkReport(); });
     root.addEventListener('input', () => this.checkReport());
     // A button acts as the finger lifts. A phone can hold back the click that should follow, and then nothing would happen.
@@ -102,15 +102,28 @@ export class Screens {
       <h3>Which ball</h3><div class="chips picks">${balls.map((b, i) => `<button class="tog" data-pick="${b.n}" aria-pressed="${i === 0}">${esc(b.label)}</button>`).join('')}</div>
       <h3>What was wrong</h3><div class="chips">${ISSUES.map((t) => `<button class="tog" data-issue="${t}" aria-pressed="false">${t}</button>`).join('')}</div>
       <h3><label for="note">Anything to add (optional)</label></h3><textarea id="note" rows="2" maxlength="500" placeholder="For example: the bat went through the ball"></textarea>
-      <div class="row-b"><button class="btn go" data-go="rsave" disabled>Save report</button>${btn(back, 'Cancel')}</div></div>`);
+      ${this.reports.owner ? '' : `<h3><label for="who">Your name</label></h3><input id="who" type="text" maxlength="30" autocomplete="given-name" value="${esc(this.reports.who)}"><p class="dim small">Sent with the report, with how many matches you have played and won.</p>`}
+      <div class="row-b"><button class="btn go" data-go="rsave" disabled>Send report</button>${btn(back, 'Cancel')}</div></div>`);
   }
   private checkReport() { const b = this.root.querySelector<HTMLButtonElement>('[data-go=rsave]'); if (b) b.disabled = !this.reportForm().issues.length && !this.reportForm().note; }
-  reportForm() { const q = (s: string) => [...this.root.querySelectorAll<HTMLElement>(s)]; return { ball: Number(q('[data-pick][aria-pressed=true]')[0]?.dataset.pick), issues: q('[data-issue][aria-pressed=true]').map((x) => x.dataset.issue!), note: this.root.querySelector<HTMLTextAreaElement>('#note')?.value.trim() ?? '' }; }
+  reportForm() { const q = (s: string) => [...this.root.querySelectorAll<HTMLElement>(s)]; return { ball: Number(q('[data-pick][aria-pressed=true]')[0]?.dataset.pick), issues: q('[data-issue][aria-pressed=true]').map((x) => x.dataset.issue!), note: this.root.querySelector<HTMLTextAreaElement>('#note')?.value.trim() ?? '', who: this.root.querySelector<HTMLInputElement>('#who')?.value.trim() ?? null }; }
+  sending() { this.show('sending', '<div class="sheet rep"><h2>Sending</h2></div>'); }
+  /** The database would not take it, as for anyone on the public link: one tap passes it on instead. */
+  handOver(text: string, id: string, back: string) {
+    this.show('handover', `<div class="sheet rep"><h2>One more tap</h2><p class="dim">This link cannot send reports by itself. Everything is written for you: pick who shared the game with you and press send.</p>
+      <div class="row-b"><a class="btn go" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Send on WhatsApp</a>${btn('rcopy', 'Copy instead', '', id)}${btn(back, 'Back')}</div></div>`);
+  }
+  /** The board page, in a frame, with the reports handed to it as tickets. */
+  board() {
+    this.show('board', `<iframe id="tickets" src="board.html" title="The Chase board"></iframe><div class="row-b">${btn('reports', 'Back', 'go', this.reportsBack)}</div>`, 'board');
+    this.root.querySelector<HTMLIFrameElement>('#tickets')!.onload = () => this.toBoard();
+  }
+  private toBoard() { this.root.querySelector<HTMLIFrameElement>('#tickets')?.contentWindow?.postMessage({ tickets: this.reports.tickets() }, '*'); }
   reported(back: string) {
     this.reportsBack = back; const R = this.reports, list = [...R.items].reverse(), waiting = R.items.filter((r) => R.unsent(r.id)).length, top = this.current === 'reports' ? this.root.scrollTop : 0;
-    const say = !list.length ? 'Nothing reported yet. Use Report while you play.' : R.state === 'sending' ? 'Saving your reports.' : waiting ? `${S(waiting, 'report')} kept on this device only so far. Use Copy to send them yourself if this does not change.` : 'All saved with the game. Ask Claude to fix the reported balls whenever you are ready.';
-    this.show('reports', `<div class="sheet rep"><h2>Reported balls</h2><p class="dim">${say}</p>${list.map((r) => `<div class="report"><div><b>${esc(r.title)}</b><span>${esc([...r.issues, r.note].filter(Boolean).join('. '))}</span><span class="dim">${r.status === 'fixed' ? 'Fixed' : R.unsent(r.id) ? 'On this device' : 'Saved'}</span></div><button class="tog" data-go="rdel" data-v="${esc(r.id)}">Remove</button></div>`).join('')}
-      <div class="row-b">${btn(back, 'Back', 'go')}${R.open ? btn('rcopy', 'Copy as text') : ''}</div></div>`); this.root.scrollTop = top;
+    const say = !list.length ? 'Nothing reported yet. Use Report while you play.' : R.state === 'sending' ? 'Saving your reports.' : waiting ? `${S(waiting, 'report')} kept on this device only. Use Copy to send them yourself.` : 'All on the board.';
+    this.show('reports', `<div class="sheet rep"><h2>Reported balls</h2><p class="dim">${say}</p>${list.map((r) => `<div class="report"><div><b>${esc(r.title)}</b>${whoOf(r) ? `<span class="dim">${esc(whoOf(r))}</span>` : ''}<span>${esc([...r.issues, r.note].filter(Boolean).join('. '))}</span><span class="dim">${r.status === 'fixed' ? 'Fixed' : R.unsent(r.id) ? 'On this device' : 'Saved'}</span></div><button class="tog" data-go="rdel" data-v="${esc(r.id)}">Remove</button></div>`).join('')}
+      <div class="row-b">${btn(back, 'Back', 'go')}${btn('rboard', 'Open the board')}${R.open ? btn('rcopy', 'Copy as text') : ''}</div></div>`); this.root.scrollTop = top;
   }
   /** The browser would not copy: try the old way, and leave the text up to be selected or photographed if that fails too. True if it was copied. */
   copyBox(text: string): boolean {

@@ -18,9 +18,19 @@ const pictures = (): Plugin => ({
 /** The loading page shows the version in its messages, even if the game's own script never runs. */
 const release = (): Plugin => ({ name: 'release', transformIndexHtml: (h) => h.replace('%VERSION%', JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) });
 
+/** The board travels with the game, which hands it the reported balls. Anything a page shows from the database has to be on the same page as the database. */
+const board = (): Plugin => {
+  const read = () => readFileSync(new URL('./docs/board/index.html', import.meta.url), 'utf8');
+  return {
+    name: 'board',
+    configureServer: (s) => void s.middlewares.use('/board.html', (_, r) => { r.setHeader('content-type', 'text/html'); r.end(read()); }),
+    generateBundle() { this.emitFile({ type: 'asset', fileName: 'board.html', source: read() }); },
+  };
+};
+
 export default defineConfig({
   base: './',
-  plugins: [people(), pictures(), release()],
+  plugins: [people(), pictures(), release(), board()],
   build: { target: 'es2022', assetsInlineLimit: (f) => (f.endsWith('.woff2') ? true : undefined), // Fonts travel inside the stylesheet, as some in-app browsers refuse them as files.
     chunkSizeWarningLimit: 5000 },
   server: { host: true },

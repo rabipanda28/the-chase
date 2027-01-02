@@ -37,7 +37,7 @@ async function boot() {
   try { audio.prepare(); } catch { /* no sound in this browser */ }
   game = new Game(stage, dir, hud, screens, store, reports, Resume.open(), audio, new Voice(), { seed: q.has('seed') ? Number(q.get('seed')) : undefined, balls: q.has('balls') ? Number(q.get('balls')) : undefined, auto: q.get('auto') ?? undefined, speed: Math.max(1, Number(q.get('speed') ?? 1) || 1), script: q.get('shots')?.split(',') as ShotId[] | undefined, skipRender: q.has('norender'), recall: Number(q.get('recall')) || undefined });
   if (!q.has('auto')) Backup.open(store, () => { if (screens.current === 'title') game.toTitle(); else if (screens.current === 'career') screens.career(); });
-  game.toTitle(); let last = performance.now();
+  game.toTitle(); if (location.hash === '#board') screens.board(); let last = performance.now();
   const loop = (now: number) => { const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; game.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   if (q.has('auto') || q.has('debug')) Object.assign(window, { chase: game, director: dir, stage });
   if (q.has('auto')) game.start((q.get('difficulty') as 'easy') ?? 'medium');

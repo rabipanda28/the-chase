@@ -48,4 +48,13 @@ describe('reported balls', () => {
     const r = new Reports(box()); r.put(rep('a')); r.complete('m', 1, (x) => { x.title = 'done'; x.record = {} as never; }); expect(r.items[0].title).toBe('done'); r.complete('m', 1, (x) => { x.title = 'twice'; }); expect(r.items[0].title).toBe('done');
     expect(new Reports({ getItem: () => '{"items":[1,{"id":"<b>"}', setItem: () => {} }).items).toEqual([]); expect(new Reports({ getItem: () => '{"items":[1,{"id":"<b>"}]}', setItem: () => {} }).items).toEqual([]);
   });
+  it('say who sent them, and become tickets for the board', async () => {
+    const r = new Reports(box()), sam = { name: 'Sam', played: 12, won: 7 }; r.put(rep('a', { player: sam, note: 'Bat' })); r.put(rep('bb', { status: 'fixed', player: { name: '', owner: true, played: 0, won: 0 } })); r.put(rep('ccc'));
+    expect(r.tickets().map((t) => [t.n, t.open, t.who, t.text])).toEqual([['R1', true, 'Sam (12 played, 7 won)', 'Camera view. Bat'], ['R2', false, 'You', 'Camera view'], ['R3', true, '', 'Camera view']]);
+    expect(r.text('a')).toContain('From Sam (12 played, 7 won)'); expect(r.text('a')).not.toContain('\n\n');
+  });
+  it('tell at once whether the database took them', async () => {
+    const r = new Reports(box()); r.put(rep('a')); expect(await r.arrived('a')).toBe(false);
+    const f = { on: true }, { db } = fake(f); await r.connect(db); r.put(rep('bb')); expect(await r.arrived('bb')).toBe(false); f.on = false; r.put(rep('ccc')); expect(await r.arrived('ccc')).toBe(true);
+  });
 });

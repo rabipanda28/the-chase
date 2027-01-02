@@ -88,7 +88,8 @@ export class Game {
       case 'resume': this.resume(); break; case 'psettings': s.settings('pback'); break; case 'phowto': s.howto('pback'); break; case 'pback': s.pause(!!this.daily); break; case 'quit': this.saved.drop(); this.store.leaveDays(); this.toTitle(); break;
       case 'preport': this.report('pback'); break; case 'rreport': this.report('card'); break; case 'rback': this.card(); break;
       case 'rcancel': this.resume(); break; case 'rsave': this.saveReport(); break; case 'reports': s.reported(v!); break; case 'rdel': this.reports.remove(v!); break;
-      case 'rcopy': { const b = document.querySelector('[data-go=rcopy]'), say = (t: string) => { if (b) b.textContent = t; }; const text = this.reports.text(); (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('none'))).then(() => say('Copied'), () => { if (s.copyBox(text)) say('Copied'); }); break; }
+      case 'rboard': void this.reports.refresh(); s.board(); break;
+      case 'rcopy': { const b = document.querySelector('[data-go=rcopy]'), say = (t: string) => { if (b) b.textContent = t; }; const text = this.reports.text(v || undefined); (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('none'))).then(() => say('Copied'), () => { if (s.copyBox(text)) say('Copied'); }); break; }
       case 'toggle': this.toggle(v as 'muted'); s.settings(s.settingsBack); break;
       case 'pick': { const [k, to] = v!.split(':') as ['quality' | 'advice', string], now = this.store.data.settings; if (k === 'advice') { this.store.set({ advice: to as Advice }); this.applySettings(); } else if (now.quality !== to) this.toggle('quality'); s.settings(s.settingsBack); break; }
       case 'set': { const [k, n] = v!.split(':'); this.store.set({ [k]: Number(n) } as Partial<Settings>); this.applySettings(); if (k === 'effects' || k === 'master') { clearTimeout(this.sample); this.sample = setTimeout(() => this.audio.bat(), 180); } break; }
@@ -166,14 +167,17 @@ export class Game {
   /** What the picture-against-card check said as the last ball ended, before the field reset. */
   private checked: { n: number; checks: string[] } = { n: 0, checks: [] };
   private saveReport() {
-    const m = this.match!, f = this.screens.reportForm(), n = f.ball, r = m.history.find((x) => x.n === n) ?? null, now = new Date(), prev = m.history.find((x) => x.n === n - 1)?.scoreAfter ?? { runs: m.setup.runs, wickets: m.setup.wickets, balls: 0 };
+    if (this.screens.reportForm().who !== null) this.reports.who = this.screens.reportForm().who!;
+    const m = this.match!, t = this.store.data.career.total, f = this.screens.reportForm(), n = f.ball, r = m.history.find((x) => x.n === n) ?? null, now = new Date(), prev = m.history.find((x) => x.n === n - 1)?.scoreAfter ?? { runs: m.setup.runs, wickets: m.setup.wickets, balls: 0 };
     const rep: Report = {
       id: `${now.getTime().toString(36)}-${randomInt().toString(36)}`, at: now.toISOString(), status: 'open', issues: f.issues, note: f.note, title: this.titleOf(n, r),
       match: this.matchId, difficulty: m.difficulty, seed: m.seed, balls: m.ballSeed, rules: m.rules, ...(m.forks.length ? { forks: [...m.forks] } : {}), ball: n, choices: this.log.slice(0, n), score: { runs: prev.runs, wickets: prev.wickets, need: m.target - prev.runs, left: m.totalBalls - prev.balls },
+      player: { name: this.reports.who, ...(this.reports.owner ? { owner: true } : {}), played: t.matches, won: t.wins },
       delivery: r?.delivery ?? m.delivery, field: r?.field ?? m.field, record: r, seen: { view: this.dir.view, replay: this.inReplay, checks: this.checked.n === n ? this.checked.checks : [] },
       device: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, touch: matchMedia('(pointer: coarse)').matches, quality: this.store.data.settings.quality, drawn: [this.stage.canvas.width, this.stage.canvas.height], sound: this.audio.state(), build: import.meta.url.split('/').pop()!.split('?')[0], about: about(), gpu: this.stage.chip() },
     };
-    this.reports.put(rep); const b = this.reportFrom; if (b) this.go(b); else { this.resume(); this.hud.flash('Reported', `${this.reports.open} so far`); }
+    this.reports.put(rep); this.screens.sending(); const b = this.reportFrom, back = b || 'rcancel';
+    void this.reports.arrived(rep.id).then((ok) => { if (this.screens.current !== 'sending') return; if (!ok) this.screens.handOver(this.reports.text(rep.id), rep.id, back); else if (b) this.go(b); else { this.resume(); this.hud.flash('Reported', 'On the board'); } });
   }
 
   /** `from` sets the situation, and with `balls` the same situation with other balls. */
@@ -360,7 +364,7 @@ export class Game {
 
   private key(e: KeyboardEvent) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key, c = this.screens.current; this.audio.unlock();
-    if (c) { if (k === 'Escape') { if (c === 'pause') this.resume(); else if (c === 'report') this.go(this.reportFrom || 'rcancel'); else if (['difficulty', 'howto', 'teams', 'career', 'settings', 'reports'].includes(c)) { const b = document.querySelector<HTMLElement>('#screen .go[data-go], #screen [data-go=title]'); if (b && b.dataset.go !== 'begin2') b.click(); } } return; }
+    if (c) { if (k === 'Escape') { if (c === 'pause') this.resume(); else if (c === 'report') this.go(this.reportFrom || 'rcancel'); else if (['difficulty', 'howto', 'teams', 'career', 'settings', 'reports', 'board', 'handover'].includes(c)) { const b = document.querySelector<HTMLElement>('#screen .go[data-go], #screen [data-go=title]'); if (b && b.dataset.go !== 'begin2') b.click(); } } return; }
     if (!this.match) return;
     if (k === 'p' || k === 'P' || k === 'Escape') { this.pause(); return; } if (k === 'b' || k === 'B') { this.report(''); return; } if (k === 'm' || k === 'M') { this.toggle('muted'); return; }
     if (k === ' ') { e.preventDefault(); this.toggleLoft(); return; }

@@ -2,6 +2,16 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.34.0] - 2027-01-02
+
+Reports go straight onto the board
+
+### Added
+
+- Reports go straight onto the board. Report a ball and the ticket is there. Friends on the public link get a ready-written message, one tap to send
+- See who reported it. The player's name, and how many matches they have played and won
+- The board opens inside the game. From the list of reported balls
+
 ## [0.33.0] - 2027-01-02
 
 Back-foot drive and punch
