@@ -368,7 +368,7 @@ export class Game {
     if (this.runDone || this.calling || this.moreDone) { if (/^[0-4]$/.test(k)) this.chooseRun(Number(k)); return; }
     if (this.shotDone) {
       const d = DIRS.find((x) => x.code === k); if (d) { e.preventDefault(); this.hud.arrow(d.dir as Direction); return; }
-      if (/^[1-5]$/.test(k)) { const s = this.hud.byNumber(Number(k)); if (s) this.choose(s); return; }
+      if (/^[1-6]$/.test(k)) { const s = this.hud.byNumber(Number(k)); if (s) this.choose(s); return; }
       if (k === 'Enter') { if (this.hud.highlighted) this.choose(this.hud.highlighted); else this.playBest(); return; } if (/^x$/i.test(k)) { this.playBest(this.hud.bold); return; }
       const s = SHOT_IDS.find((x) => SHOTS[x].key === k.toUpperCase()); if (s) this.choose(s); return;
     }

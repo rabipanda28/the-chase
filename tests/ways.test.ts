@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { playOut, recommend, SensibleBot } from '../src/engine/bots';
+import { playOut, recommend, SensibleBot, waysOf } from '../src/engine/bots';
 import { Match } from '../src/engine/match';
 import { playShot, type ShotContext } from '../src/engine/outcome';
 import { rerun, type Choice } from '../src/engine/rerun';
 import { Rng } from '../src/engine/rng';
-import { classify, hurry, riseOf, SHOTS } from '../src/engine/shots';
+import { classify, hurry, isLofted, isPunched, riseOf, samePick, SHOTS } from '../src/engine/shots';
 import type { Delivery, Reach, ShotId } from '../src/engine/types';
 import { ALL_PLAYERS } from '../src/engine/players';
 
@@ -55,6 +55,19 @@ describe('punch, full or lofted', () => {
   it('is kept with the match and rebuilt from the choices', () => {
     for (let s = 0; s < 40; s++) { const x = new Match('hard', s), b = new SensibleBot({}, new Rng(s)), log: Choice[] = []; while (!x.result) { x.prepare(); const c: Choice = { ...b.shot(x) }; log.push(c); if (!x.play(c.shot, c.lofted, c.punch)) { if (x.phase === 'review') { c.review = true; x.review(true); } else { c.run = b.runs(x); x.run(c.run); } } } expect(rerun('hard', s, JSON.parse(JSON.stringify(log)) as Choice[]).match.history).toEqual(x.history); }
   });
+});
+
+describe('the back-foot drive', () => {
+  it('is for a ball back of a length near off stump, and the cut is better for width', () => {
+    const fit = (s: ShotId, o: Partial<Delivery>) => classify(s, ball({ length: 'back', height: 0.9, ...o })); expect(fit('backFootDrive', { line: 'offStump' }).tier).toBe('sensible');
+    expect(fit('backFootDrive', { line: 'offStump' }).fit).toBeGreaterThan(fit('squareCut', { line: 'offStump' }).fit); expect(fit('squareCut', { line: 'outsideOff' }).fit).toBeGreaterThan(fit('backFootDrive', { line: 'outsideOff' }).fit);
+    expect(fit('backFootDrive', { line: 'offStump', length: 'yorker' }).tier).toBe('wrong'); expect(fit('backFootDrive', { line: 'offStump', length: 'full' }).why).toBe('Too full to back-foot drive'); expect(fit('backFootDrive', { line: 'downLeg' }).tier).toBe('wrong');
+  });
+  it('can be punched but never goes in the air', () => {
+    expect(waysOf('backFootDrive')).toEqual([{ shot: 'backFootDrive', lofted: false }, { shot: 'backFootDrive', lofted: false, punch: true }]); expect(isLofted('backFootDrive', true)).toBe(false); expect(isPunched('backFootDrive', true)).toBe(true);
+    expect(samePick({ shot: 'backFootDrive', lofted: true }, { shot: 'backFootDrive', lofted: false })).toBe(true);
+  });
+  it('is advised now and then', () => { let n = 0, all = 0; for (let i = 0; i < 300; i++) { const x = new Match('medium', 900 + i); x.prepare(); all++; if (recommend(x).shot === 'backFootDrive') n++; } expect(n / all).toBeGreaterThan(0.005); expect(n / all).toBeLessThan(0.15); });
 });
 
 describe('the off drive', () => {

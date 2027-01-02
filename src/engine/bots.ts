@@ -14,7 +14,7 @@ export interface Bot {
 }
 
 /** Every way of playing a shot. */
-export const waysOf = (shot: ShotId): Pick[] => (hasWays(shot) ? [{ shot, lofted: false }, { shot, lofted: true }, { shot, lofted: false, punch: true }] : [{ shot, lofted: false }]);
+export const waysOf = (shot: ShotId): Pick[] => (SHOTS[shot].loft === 'ground' ? [{ shot, lofted: false }, { shot, lofted: false, punch: true }] : hasWays(shot) ? [{ shot, lofted: false }, { shot, lofted: true }, { shot, lofted: false, punch: true }] : [{ shot, lofted: false }]);
 
 /** Rough value of a shot: chance of clean contact, how open the area is, and what a wicket costs. */
 function value(m: Match, { shot: id, lofted: loft, punch }: Pick, outCost: number, swap: number): number {

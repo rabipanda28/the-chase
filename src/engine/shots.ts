@@ -15,7 +15,8 @@ export interface ShotDef {
   key: string;
   /** Degrees from straight. Positive is the off side. */
   angle: number;
-  loft: 'toggle' | 'never' | 'always';
+  /** `ground`: hit full or punched, never in the air. */
+  loft: 'toggle' | 'ground' | 'never' | 'always';
   bat: 'straightBat' | 'crossBat' | 'defence';
   /** Yorker, full toss, full, good, back of a length, short. */
   length: { pace: Fit[]; spin: Fit[] };
@@ -48,6 +49,8 @@ export const SHOTS: Record<ShotId, ShotDef> = {
     length: { pace: [0.35, 0.3, 0.4, 0.75, 0.95, 0.35], spin: [0.3, 0.3, 0.4, 0.8, 1, 0.5] }, line: [0.8, 1, 0.62, 0.2, null, null], hint: 'Good or short, outside off' },
   reverseSweep: { id: 'reverseSweep', name: 'Reverse sweep', dir: 'off', key: 'F', angle: 102, loft: 'toggle', bat: 'crossBat', power: 0.85,
     length: { pace: [0.3, 0.5, 0.5, 0.35, 0.15, null], spin: [0.45, 0.75, 0.95, 0.9, 0.4, null] }, line: [0.45, 0.85, 1, 0.9, 0.65, 0.3], hint: 'Full or good, spin' },
+  backFootDrive: { id: 'backFootDrive', name: 'Back-foot drive', dir: 'off', key: 'Z', angle: 40, loft: 'ground', bat: 'straightBat', power: 0.93,
+    length: { pace: [null, 0.45, 0.2, 0.64, 1, 0.25], spin: [null, 0.5, 0.25, 0.7, 1, 0.6] }, line: [0.3, 0.72, 1, 0.8, 0.4, null], hint: 'Back of a length, near off stump' },
 
   flick: { id: 'flick', name: 'Flick', dir: 'leg', key: 'H', angle: -62, loft: 'toggle', bat: 'straightBat', power: 0.92,
     length: same([0.62, 0.95, 1, 0.85, 0.62, 0.25]), line: [null, 0.3, 0.65, 0.95, 1, 1], hint: 'Straight or on the pads' },
@@ -70,9 +73,9 @@ export const SHOTS_BY_DIR = (d: Direction) => SHOT_IDS.filter((s) => SHOTS[s].di
 
 /** A shot and how it is hit. Without `lofted` or `punch` it is hit full, along the ground. */
 export interface Pick { shot: ShotId; lofted: boolean; punch?: boolean }
-/** A shot that can be hit full, lofted or punched. */
-export const hasWays = (s: ShotId) => SHOTS[s].loft === 'toggle';
-export const samePick = (a: Pick, b: Pick) => a.shot === b.shot && (!hasWays(a.shot) || (a.lofted === b.lofted && !!a.punch === !!b.punch));
+/** A shot that can be hit full or punched, and most of them lofted too. */
+export const hasWays = (s: ShotId) => SHOTS[s].loft === 'toggle' || SHOTS[s].loft === 'ground';
+export const samePick = (a: Pick, b: Pick) => a.shot === b.shot && (!hasWays(a.shot) || (isLofted(a.shot, a.lofted) === isLofted(b.shot, b.lofted) && !!a.punch === !!b.punch));
 export const isPunched = (shot: ShotId, punch?: boolean) => !!punch && hasWays(shot);
 export const isLofted = (shot: ShotId, toggle: boolean) => SHOTS[shot].loft === 'always' || (SHOTS[shot].loft === 'toggle' && toggle);
 
@@ -87,7 +90,7 @@ export const hurry = (shot: ShotId, d: Delivery) => (d.reach && d.reach !== 'low
 
 function lengthProblem(s: ShotDef, l: Length): string {
   const n = s.name.toLowerCase();
-  if (s.bat === 'crossBat' && (l === 'yorker' || l === 'full')) return `Too full to ${n}`;
+  if ((s.bat === 'crossBat' || s.id === 'backFootDrive') && (l === 'yorker' || l === 'full')) return `Too full to ${n}`;
   if (l === 'short' || l === 'back') return `Too short to ${n}`;
   if (l === 'yorker') return `Hard to get under a yorker`;
   return `Not the length to ${n}`;
@@ -121,7 +124,7 @@ export function classify(shot: ShotId, d: Delivery): Classification {
 export const certainOut = (shot: ShotId, d: Delivery, freeHit: boolean) => !freeHit && !d.noBall && classify(shot, d).tier === 'wrong';
 
 const VERBS: Partial<Record<ShotId, string>> = {
-  forwardDefence: 'defend', backFootDefence: 'defend', straightDrive: 'drive', coverDrive: 'cover drive', onDrive: 'on drive',
+  forwardDefence: 'defend', backFootDefence: 'defend', straightDrive: 'drive', coverDrive: 'cover drive', onDrive: 'on drive', backFootDrive: 'back-foot drive',
   squareCut: 'cut', lateCut: 'late cut', reverseSweep: 'reverse sweep', slogSweep: 'slog sweep',
 };
 export const verb = (s: ShotId) => VERBS[s] ?? SHOTS[s].name.toLowerCase();

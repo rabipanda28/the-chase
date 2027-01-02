@@ -323,7 +323,7 @@ export class Director {
   /** Up to three things about the shot, measured on the picture itself. A fault is marked only when it is the one that cost the shot, and a good thing only when it is plainly there. */
   private judge(): Mark[] {
     const s = this.s!, a = this.batter(s.striker), b = this.ball.position, out: Mark[] = [], words = costWords(s.cost, s.shot, s.delivery), bad = (p: THREE.Vector3) => out.push({ ok: false, text: words[0].toUpperCase() + words.slice(1), p }), good = (text: string, p: THREE.Vector3) => out.push({ ok: true, text, p });
-    const head = a.jointWorld('Head').clone(), toe = a.jointWorld('L Toe0').clone(), top = a.batPoint(0).clone(), end = a.batPoint(0.86).clone(), mid = a.batPoint(0.5).clone(), side = Math.abs(top.x - end.x) / top.distanceTo(end), high = b.y > 0.85, front = FRONT.includes(s.shot), straight = front || s.shot === 'backFootDefence'; head.y += 0.08;
+    const head = a.jointWorld('Head').clone(), toe = a.jointWorld('L Toe0').clone(), top = a.batPoint(0).clone(), end = a.batPoint(0.86).clone(), mid = a.batPoint(0.5).clone(), side = Math.abs(top.x - end.x) / top.distanceTo(end), high = b.y > 0.85, front = FRONT.includes(s.shot), straight = front || s.shot === 'backFootDefence' || s.shot === 'backFootDrive'; head.y += 0.08;
     if (s.fault === 'head') bad(head); else if (straight && !high && b.x - head.x > -0.06 && b.x - head.x < 0.36 && b.z - head.z > -0.48) good('Head over the ball', head); else if (!straight && !s.cost) good('Head still', head);
     if (s.fault === 'foot') bad(toe); else if (front && !high && b.z - toe.z > -0.16 && b.z - toe.z < 0.42 && Math.abs(b.x - toe.x) < 0.42) good('Foot to the ball', toe);
     if (s.fault === 'hand') bad(mid); else if (straight && side < 0.2 && top.y - end.y > 0.75 * top.distanceTo(end)) good('Straight bat', mid);
@@ -372,7 +372,7 @@ export class Director {
     // Miss: the bat goes close to the ball but not to it.
     const target = cp.clone(); if (!touches && s.contact === 'miss') target.add(new THREE.Vector3(d.x > 0.2 ? -0.16 : 0.13, cp.y > 0.5 ? -0.15 : 0.16, 0));
     // One over the head is taken high on the blade, near the splice. Reaching up to middle it, the hands run out of height and the toe tips back into the chest.
-    if (stroke === 'backFootDefence') target.y -= 0.85 * Math.max(0, target.y - 1.36 * st.scale);
+    if (stroke === 'backFootDefence' || stroke === 'backFootDrive') target.y -= 0.85 * Math.max(0, target.y - 1.36 * st.scale);
     // Nor does a miss chase a ball the stroke was never going to reach: a hook at a full one swings over the top.
     if (!touches && stroke !== 'leave') { const b = anim.act.keys.find((k) => k.t === P.CONTACT_T)?.p.bat; if (b) { const high = b[1] + (BAT_SWEET * b[4]) / Math.hypot(b[3], b[4], b[5]); target.y = THREE.MathUtils.clamp(target.y, high - 0.3, high + 0.3); } }
     // The pull towards the ball belongs to the stroke alone. Set any earlier it drags the waiting batter down the pitch.

@@ -30,6 +30,7 @@ export const FOURS: Told[] = [
   [type('slowerBall'), ["The slower ball, and {B} saw it coming. Four!"]],
   [shot('offDrive'), ["Past mid-off, and not a soul moved. Four.", "A full face of the bat, and away past mid-off for four."]],
   [shot('coverDrive'), ["Oh, you could frame that cover drive. Four."]],
+  [shot('backFootDrive'), ["Up on the toes and off the back foot, through the covers. Four.", "Back foot, high elbow, and away. That's a proper shot. Four."]],
   [shot('straightDrive'), ["Straight back where it came from, only quicker. Four."]],
   [shot('squareCut'), ["Room to swing the arms, and {B} cuts it for four."]],
   [shot('pull', 'hook'), ["Swivels, and swats it away for four."]],

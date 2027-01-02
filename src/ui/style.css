@@ -153,10 +153,10 @@ body.pip #pip { display:block; } body.pip #radar svg,body.pip #radar .cap { disp
 /* Phones and tablets: every button at least 44 high, off side on the left and leg side on the right, as on the map */
 @media (pointer:coarse) { .loft,.best,.shot { min-height:44px!important; } }
 @media (max-width:760px),(max-height:520px) and (min-width:561px) {
-  /* Five across, and six in the row of drives. */
+  /* Five across behind the wicket, and six in the other rows. */
   .loft,.best,.shot { min-height:44px!important; } .groups { grid-template-columns:repeat(30,minmax(0,1fr))!important; } .group .shot { order:0!important; }
   [data-shot=lateCut] { grid-area:1/1/2/7; } [data-shot=reverseSweep] { grid-area:1/7/2/13; } [data-shot=ramp] { grid-area:1/13/2/19; } [data-shot=sweep] { grid-area:1/19/2/25; } [data-shot=hook] { grid-area:1/25/2/31; }
-  [data-shot=squareCut] { grid-area:2/1/3/7; } [data-shot=backFootDefence] { grid-area:2/7/3/13; } [data-shot=leave] { grid-area:2/13/3/19; } [data-shot=flick] { grid-area:2/19/3/25; } [data-shot=pull] { grid-area:2/25/3/31; }
+  [data-shot=squareCut] { grid-area:2/1/3/6; } [data-shot=backFootDrive] { grid-area:2/6/3/11; } [data-shot=backFootDefence] { grid-area:2/11/3/16; } [data-shot=leave] { grid-area:2/16/3/21; } [data-shot=flick] { grid-area:2/21/3/26; } [data-shot=pull] { grid-area:2/26/3/31; }
   [data-shot=coverDrive] { grid-area:3/1/4/6; } [data-shot=offDrive] { grid-area:3/6/4/11; } [data-shot=straightDrive] { grid-area:3/11/4/16; } [data-shot=forwardDefence] { grid-area:3/16/4/21; } [data-shot=onDrive] { grid-area:3/21/4/26; } [data-shot=slogSweep] { grid-area:3/26/4/31; }
 }
 /* On its side: one block under each thumb, with the pitch in view between them */
@@ -164,9 +164,9 @@ body.pip #pip { display:block; } body.pip #radar svg,body.pip #radar .cap { disp
   #shots { --w:min(272px,calc(50vw - 88px)); display:grid; grid-template-columns:repeat(12,calc((var(--w) - 44px)/12)) minmax(0,1fr) repeat(3,calc((var(--w) - 8px)/3)); gap:4px; padding:0; background:none; backdrop-filter:none; pointer-events:none!important; } #shots .s-top,#shots .groups { display:contents; }
   #shots button { background-color:var(--panel); pointer-events:auto; } #shots .loft.on { background:var(--gold); } #shots .best,#shots .shot.rec { background:var(--green); } #shots .best:disabled { background:var(--panel); } #shots .shot.doomed { background:rgba(9,20,36,.6); } #shots.idle button { pointer-events:none; }
   .loft { grid-area:1/9/2/13; justify-content:center; padding:2px 4px; text-align:center; } .best { grid-area:1/14/2/16; padding:2px 8px; } [data-shot=hook] { grid-area:1/16; }
-  [data-shot=lateCut] { grid-area:1/1/2/5; } [data-shot=reverseSweep] { grid-area:1/5/2/9; } [data-shot=squareCut] { grid-area:2/1/3/5; } [data-shot=backFootDefence] { grid-area:2/5/3/9; }
+  [data-shot=lateCut] { grid-area:1/1/2/5; } [data-shot=reverseSweep] { grid-area:1/5/2/9; } [data-shot=squareCut] { grid-area:2/1/3/4; } [data-shot=backFootDrive] { grid-area:2/4/3/7; } [data-shot=backFootDefence] { grid-area:2/7/3/10; }
   [data-shot=coverDrive] { grid-area:3/1/4/4; } [data-shot=offDrive] { grid-area:3/4/4/7; } [data-shot=straightDrive] { grid-area:3/7/4/10; } [data-shot=forwardDefence] { grid-area:3/10/4/13; }
-  [data-shot=leave] { grid-area:2/9/3/13; } [data-shot=ramp] { grid-area:2/14; } [data-shot=sweep] { grid-area:2/15; } [data-shot=pull] { grid-area:2/16; }
+  [data-shot=leave] { grid-area:2/10/3/13; } [data-shot=ramp] { grid-area:2/14; } [data-shot=sweep] { grid-area:2/15; } [data-shot=pull] { grid-area:2/16; }
   [data-shot=onDrive] { grid-area:3/14; } [data-shot=slogSweep] { grid-area:3/15; } [data-shot=flick] { grid-area:3/16; }
 }
 @media (max-height:520px) and (min-width:561px) and (max-width:760px) { #tools { left:auto; right:calc(100% + 6px)!important; } #tools button { padding:6px 9px!important; } }
@@ -268,7 +268,7 @@ body.ending #flash { animation:none!important; opacity:1; font-size:clamp(28px,5
 /* The switch between full, lofted and punched, and how high the ball is for a pull or a hook */
 .loft span { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:44px; } .pips { display:flex; gap:4px; } .pips i { width:5px; height:5px; border-radius:50%; background:currentColor; opacity:.3; } .pips i.on { opacity:1; }
 .rise { font:600 11.5px/1 var(--cond); font-style:normal; color:var(--green); } .rise.bad { color:#ffb673; } .rise:empty { display:none; } .shot.rec .rise { color:var(--ink); }
-.groups { grid-template-columns:5fr 4fr 5fr 2.1fr; } @media (max-width:1180px) { .groups { grid-template-columns:5fr 5fr; } }
+.groups { grid-template-columns:6fr 3.9fr 5fr 2fr; } @media (min-width:761px) and (min-height:521px) { .set { gap:4px; } .shot { padding:6px 6px 7px; } .shot .k em { white-space:nowrap; font-size:13px; } .shot.firm strong::after { content:'\00a0→'; } } @media (max-width:1180px) { .groups { grid-template-columns:5fr 5fr; } }
 @media (max-height:520px) and (min-width:561px) { #shots .loft { max-width:none; } } @media (max-height:520px) and (min-width:561px) and (max-width:700px) { #card .note .far { display:none; } }
 /* An overthrow: two answers, and no clock. */
 #run.two .timer { display:none; } #run.two .opts { grid-template-columns:repeat(2,minmax(0,1fr)); }

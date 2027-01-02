@@ -2,7 +2,7 @@ export type Difficulty = 'easy' | 'medium' | 'hard';
 export type Kind = 'pace' | 'spin';
 
 export type ShotId =
-  | 'forwardDefence' | 'backFootDefence' | 'straightDrive' | 'offDrive' | 'coverDrive' | 'onDrive'
+  | 'forwardDefence' | 'backFootDefence' | 'straightDrive' | 'offDrive' | 'coverDrive' | 'onDrive' | 'backFootDrive'
   | 'squareCut' | 'lateCut' | 'pull' | 'hook' | 'flick' | 'sweep' | 'reverseSweep'
   | 'slogSweep' | 'ramp' | 'leave';
 

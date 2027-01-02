@@ -18,7 +18,7 @@ const cells: { actor: Actor; t: number; act?: Action; clip?: string; cam?: numbe
 const bat = () => new Actor(a, HALCYON.players[3], HALCYON.colours, 'batter', 'NOVEX'), fld = (i: number) => new Actor(a, UMBRAL.players[i], UMBRAL.colours, 'fielder', 'KORVA');
 if (set === 'shots') {
   const b = bat(); const only = q.get('only')?.split(',');
-  for (const [k, s] of Object.entries(SHOT_ANIMS)) { if (only && !only.includes(k)) continue; const y = k === 'pull' ? 1.15 : k === 'hook' ? 1.55 : k === 'squareCut' ? 0.95 : k === 'lateCut' ? 0.75 : k === 'backFootDefence' ? 0.8 : k.includes('weep') ? 0.35 : k === 'ramp' ? 0.5 : 0.35; const x = k === 'squareCut' ? 0.55 : k === 'lateCut' || k === 'coverDrive' ? 0.35 : 0;
+  for (const [k, s] of Object.entries(SHOT_ANIMS)) { if (only && !only.includes(k)) continue; const y = k === 'pull' ? 1.15 : k === 'hook' ? 1.55 : k === 'squareCut' ? 0.95 : k === 'lateCut' ? 0.75 : k === 'backFootDefence' || k === 'backFootDrive' ? 0.85 : k.includes('weep') ? 0.35 : k === 'ramp' ? 0.5 : 0.35; const x = k === 'squareCut' ? 0.55 : k === 'lateCut' || k === 'coverDrive' ? 0.35 : k === 'backFootDrive' ? 0.12 : 0;
     for (const t of [0.3, 0.5, 0.62, 0.8, 1.1]) cells.push({ actor: b, act: s.act, t, ball: new THREE.Vector3(-x, y, s.z), label: k, cam: [-3.2, 1.7, 3.9] }); }
 } else if (set === 'action') { // The bowling action in even steps: from the side, then from behind as the game shows it. And the arm's path in numbers.
   const f = fld(Number(q.get('who') ?? 7)), act = { pace: P.BOWL_PACE, spin: P.BOWL_SPIN, off: P.BOWL_OFF, leg: P.BOWL_LEG, sling: P.BOWL_SLING, skid: P.BOWL_SKID }[q.get('kind') ?? 'pace']!;

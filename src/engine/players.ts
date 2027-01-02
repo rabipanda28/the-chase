@@ -17,7 +17,7 @@ export const HALCYON: Squad = {
   colours: { shirt: '#123a6b', trim: '#e0a93b', trousers: '#102f58', accent: '#f2ede0' },
   players: ([
     ['Teo Marlowick', 'Lodestar', 11, 'batter', [0.8, 0.76, 0.66, 0.8, 6.5], ['coverDrive', 'flick'], ['slogSweep'], [0.8, 0.7], 'Male_Adult_08', 1.0, 0.98, 'A lighthouse keeper’s child who has never once lost their bearings.'],
-    ['Ravi Sundercairn', 'Emberline', 4, 'batter', [0.82, 0.78, 0.74, 0.7, 6.9], ['squareCut', 'pull'], ['sweep'], [0.85, 0.8], 'Male_Adult_17', 0.98, 1.0, 'Walked out of a forge fire at nine and has run warm ever since.'],
+    ['Ravi Sundercairn', 'Emberline', 4, 'batter', [0.82, 0.78, 0.74, 0.7, 6.9], ['squareCut', 'pull', 'backFootDrive'], ['sweep'], [0.85, 0.8], 'Male_Adult_17', 0.98, 1.0, 'Walked out of a forge fire at nine and has run warm ever since.'],
     ['Joss Everwend', 'Slipstream', 21, 'batter', [0.88, 0.84, 0.84, 0.88, 7.0], ['coverDrive', 'pull', 'straightDrive'], ['reverseSweep'], [0.85, 0.75], 'Male_Adult_20', 1.02, 1.0, 'Raced freight trains for bets, and won often enough to pay for a bat.'],
     ['Kofi Adwentide', 'Tidebreaker', 7, 'batter', [0.88, 0.86, 0.9, 0.86, 6.7], ['slogSweep', 'straightDrive', 'pull'], ['lateCut'], [0.8, 0.85], 'Male_Adult_12', 1.04, 1.05, 'Once held a sea wall shut through a winter storm.'],
     ['Lucan Thornquill', 'Quietus', 18, 'batter', [0.86, 0.9, 0.82, 0.94, 6.6], ['sweep', 'ramp', 'flick'], ['hook'], [0.9, 0.7], 'Male_Adult_02', 0.99, 0.97, 'Can silence a room by walking in. Prefers to do it with a bat.'],

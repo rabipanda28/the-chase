@@ -2,6 +2,15 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.33.0] - 2027-01-02
+
+Back-foot drive and punch
+
+### Added
+
+- Back-foot drive. A new shot, for a ball back of a length near off stump: up on the toes, high elbow, along the ground through the off side.
+- Back-foot punch. The same shot with the switch on Punch: the bat stops and the ball goes into the gap.
+
 ## [0.32.0] - 2027-01-02
 
 A firmer punch you can see

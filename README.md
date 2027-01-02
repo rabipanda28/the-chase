@@ -15,7 +15,7 @@ Open the address it prints (normally http://localhost:5173). For a production co
 
 | Command | What it does |
 |---|---|
-| `npm test` | 164 automated tests |
+| `npm test` | 168 automated tests |
 | `node tools/changelog.cjs` | Works out the version from the log on the board and writes `CHANGELOG.md` |
 | `npm run simulate` | 10,000 matches per difficulty for every strategy, about 2 minutes on 4 cores. Writes `balance-report.txt`. On Windows without a Unix shell, use `npx tsx scripts/simulate.ts 10000` |
 | `node tools/coach.cjs 1,2,3,4` | Watches four computer matches and lists batting, bowling and fielding faults against `docs/COACHING.md`. Needs `npx vite --port 5173` running. The `cricket-coach` agent uses it and writes `docs/COACH_REPORT.md` |
@@ -47,9 +47,10 @@ A new player is three taps from the first ball, with no page of rules. Four shor
 ## Reading the ball
 
 - **Height and pace.** Off the seamers the pull is for a ball between waist and chest, and the hook for one at the chest or the head. The wrong one of the two is a poor choice ("Too high to pull"). Both get harder as the bowling gets quicker, from nothing at 128 km/h to the most at 148. The two buttons show the height, and "too high", "too low" or "quick" in orange. Spinners do not bounce high enough for it to matter.
-- **Full, lofted or punched.** A punch is a short, checked stroke along the ground. Contact is surer, edges and misses are fewer, and the batter steers it up to 24 degrees into the widest gap in the ring, which the map marks. It brings twos and almost never reaches the rope. Any shot that can be lofted can be punched. Played out on the computer, it scores as well as hitting full and gets you out less than half as often, but punching every full shot still wins 3 to 9 fewer matches in 100 than following the advice ([the study](docs/PUNCH.md)).
+- **Full, lofted or punched.** A punch is a short, checked stroke along the ground. Contact is surer, edges and misses are fewer, and the batter steers it up to 24 degrees into the widest gap in the ring, which the map marks. It brings twos and almost never reaches the rope. Any shot that can be lofted can be punched, and the back-foot drive too. Played out on the computer, it scores as well as hitting full and gets you out less than half as often, but punching every full shot still wins 3 to 9 fewer matches in 100 than following the advice ([the study](docs/PUNCH.md)).
+- **The back-foot drive** is for a ball back of a length near off stump, along the ground between mid-off and cover. Punched, it is the back-foot punch. It is never lofted. Wider than that, the cut scores more. It changed nobody's chances: 71%, 55% and 38% won with it, 71%, 55% and 37% without (5,000 matches a level).
 - **The off drive** goes towards mid-off, between the straight drive and the cover drive, for a full ball on or just outside off stump.
-- With advice followed, the computer wins 73%, 58% and 37% of matches on the three levels. Before these changes it was 71%, 56% and 38%. Matches begun before them keep the older rules (`RULES` in `match.ts`).
+- With advice followed, the computer wins 71%, 55% and 38% of matches on the three levels. Before all of these changes it was 71%, 56% and 38%. Matches begun before them keep the older rules (`RULES` in `match.ts`).
 
 ## A safe shot or a bold one
 
