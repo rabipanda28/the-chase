@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Delivery, Length } from '../src/engine/types';
-import { Flight } from '../src/render/flight';
+import { Flight, PAD } from '../src/render/flight';
 
 const ball = (length: Length, pitchM: number, x: number): Delivery => ({ kind: 'pace', type: 'yorker', label: '', line: 'middle', length, x, move: 0, pitchM, height: 0.1, kph: 141, hitsStumps: true, wide: false, noBall: false, missedPlan: false, reach: 'low' });
 /** Which way it is heading across the pitch at a time, in degrees. */
@@ -14,5 +14,15 @@ describe('ball tracker', () => {
       for (const t of [pad - 0.002, pad + 0.002, f.tBounce - 0.002, f.tBounce + 0.002, f.tStumps - 0.002]) expect(Math.abs(heading(f, t))).toBeLessThan(0.3);
       expect(f.at(0).x).toBeCloseTo(from, 9); expect(f.pitch!.x).toBeCloseTo(x, 9); expect(f.at(f.tStumps).x).toBeCloseTo(x, 9);
     }
+  });
+  it('does not pitch or bounce a yorker that meets the pad first', () => {
+    for (const pitchM of [0.9, 1.15, 1.39]) {
+      const f = new Flight(ball('yorker', pitchM, 0), new THREE.Vector3(0.45, 2.2, -9.14)), pad = f.timeAt(PAD);
+      expect(f.onTheFull('in line')).toBe(true); expect(f.onTheFull('outside leg')).toBe(false);
+      expect(f.tracked(pad, true).distanceTo(f.at(pad))).toBeCloseTo(0, 9); expect(f.tracked(f.tStumps, true).distanceTo(f.at(f.tStumps))).toBeCloseTo(0, 9);
+      // Straight from the pad: the middle of the projection is the middle of the line.
+      const mid = f.at(pad).lerp(f.at(f.tStumps), 0.5); expect(f.tracked((pad + f.tStumps) / 2, true).distanceTo(mid)).toBeCloseTo(0, 9);
+    }
+    for (const pitchM of [1.41, 1.9]) expect(new Flight(ball('yorker', pitchM, 0), new THREE.Vector3(0.45, 2.2, -9.14)).onTheFull('in line')).toBe(false);
   });
 });

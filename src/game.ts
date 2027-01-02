@@ -61,6 +61,7 @@ export class Game {
   private seen = 0; private slow = 0; /** The front page holds still: asked for, or too much for this phone. */ private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   frame(dt: number) {
     if (this.onShow && !this.dbg.skipRender) { this.seen++; if (this.calm && this.seen > 40) return; if (this.seen > 60 && !this.calm) { this.slow += (dt - this.slow) * 0.03; if (this.slow > 0.07) { this.calm = true; document.body.classList.remove('dip'); } } if (this.calm) dt = 0; }
+    dt *= 1 - this.store.data.settings.slow; // The player's own pace: everything on the pitch runs on this clock, so nothing in the match changes.
     const steps = this.dbg.speed; for (let i = 0; i < steps; i++) this.step(steps > 1 ? 1 / 30 : dt); if (this.dbg.skipRender) return;
     document.body.classList.toggle('action', ['stumps', 'boundary', 'celebrate', 'leaving', 'finale'].includes(this.dir.view) && !!this.match && !this.shotDone);
     this.hud.marks(!this.paused && this.dir.still && this.inReplay ? this.dir.marked : null); this.stage.render(dt);
@@ -316,8 +317,8 @@ export class Game {
     const a = r.appeal!, me = this.token, h = this.hud, gone = () => me !== this.token; this.inReplay = true; h.clearDelivery(); h.flash('Review', a.by === 'batting' ? 'Halcyon Lights ask' : 'Umbral Reach ask'); await this.pauseFor(1.2); if (gone()) return;
     h.replay(true, 'Third umpire'); this.skippable = () => this.dir.skip(); await this.dir.review(a.out); if (gone()) return; this.skippable = null; this.dir.track(true);
     // Each part of the path arrives with its own line, and stops at the finding that settles it.
-    const n = h.third(a, 0); for (let i = 1; i <= n + 1; i++) { const secs = i === 1 ? 0.7 : a.how === 'lbw' ? 1.1 : 2.6; // The trace is drawn, then held long enough to be read.
-      if (a.how === 'lbw' && i > 1 && i <= n) this.dir.unroll((['pitch', 'pad', 'stumps'] as const)[i - 2], secs); await this.pauseFor(secs); if (gone()) return; this.dir.unrolled(); h.third(a, i); }
+    const n = h.third(a, 0, this.dir.unpitched); for (let i = 1; i <= n + 1; i++) { const secs = i === 1 ? 0.7 : a.how === 'lbw' ? 1.1 : 2.6; // The trace is drawn, then held long enough to be read.
+      if (a.how === 'lbw' && i > 1 && i <= n) this.dir.unroll((['pitch', 'pad', 'stumps'] as const)[i - 2], secs); await this.pauseFor(secs); if (gone()) return; this.dir.unrolled(); h.third(a, i, this.dir.unpitched); }
     this.audio[a.out ? 'sigh' : 'roar'](0.7); await this.pauseFor(a.how === 'lbw' ? 1.9 : 2.6); if (gone()) return; h.third(null); h.replay(false); this.dir.track(false); this.skippable = () => this.dir.skip(); await this.dir.finish(); if (gone()) return; this.skippable = null; this.inReplay = false;
   }
 

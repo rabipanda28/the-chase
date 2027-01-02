@@ -1,5 +1,6 @@
 // Plans the arms for every batting action and writes src/render/grips.ts. Needs `npx vite --port 5173` running and Playwright's Chromium.
 // All of them take about a minute; `node tools/grips.cjs flick,ramp` does only those, on the backlift already saved.
+// `node tools/grips.cjs open,leave,pull` keeps what is saved for those and plans only the way out of the stance again.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 (async () => {
   const b = await chromium.launch(), p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.stack.slice(0, 300)));

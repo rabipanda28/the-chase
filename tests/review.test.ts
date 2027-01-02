@@ -1,3 +1,4 @@
+import { sanitise } from '../src/storage/store';
 import { expect, it, describe } from 'vitest';
 import { SensibleBot, playOut } from '../src/engine/bots';
 import { Match } from '../src/engine/match';
@@ -25,6 +26,10 @@ describe('ball tracking', () => {
     expect(track(del({}), 'flick')).toEqual({ pitch: 'in line', impact: 'in line', wickets: 'hitting', verdict: 'out' });
     expect(track(del({ x: -0.05, move: 0.15 }), 'flick')).toMatchObject({ pitch: 'outside leg', verdict: 'not out' });
     expect(track(del({ x: 0.05, move: -0.35 }), 'flick')).toMatchObject({ pitch: 'outside off', impact: 'umpire’s call' });
+    // A yorker that meets the pad on the full has not pitched, so it cannot have pitched outside leg.
+    const full = del({ x: -0.13, pitchM: 1.1, length: 'yorker', height: 0.1 });
+    expect(track(full, 'flick')).toMatchObject({ pitch: 'full', wickets: 'umpire’s call', verdict: 'umpire’s call' });
+    expect(track(full, 'flick', false)).toMatchObject({ pitch: 'outside leg', verdict: 'not out' });
     const off = del({ x: 0.1, move: -0.4, pitchM: 4 }); expect(track(off, 'flick').verdict).toBe('not out'); expect(track(off, 'leave').verdict).toBe('out');
     expect(track(del({ height: 0.9 }), 'flick')).toMatchObject({ wickets: 'going over', verdict: 'not out' }); expect(track(del({ x: -0.13 }), 'flick').wickets).toBe('umpire’s call'); expect(track(del({ x: -0.2 }), 'flick').wickets).toBe('missing leg');
   });
@@ -58,4 +63,10 @@ describe('reviews', () => {
     expect(seen).toBeGreaterThan(15);
   });
   it('leaves no gaps in the words', () => { const c = new Commentary(() => 0.4); for (let s = 0; s < 200; s++) { const m = new Match('hard', s), b = new SensibleBot(); while (!m.result) { m.prepare(); const x = b.shot(m); const r = m.play(x.shot, x.lofted, x.punch) ?? ((m.phase as string) === 'review' ? m.review(b.review(m)) : m.run(b.runs(m))); const l = c.ball(m, r) + r.explain; if (r.appeal) expect(l).not.toMatch(/undefined|[{}]|\. \.|\.\./); } } });
+});
+
+describe('game speed setting', () => {
+  it('is kept between none and 30 per cent', () => {
+    for (const [given, kept] of [[undefined, 0], [0.15, 0.15], [0.9, 0.3], [-1, 0], ['fast', 0]] as const) expect(sanitise({ settings: { slow: given } }).settings.slow).toBe(kept);
+  });
 });

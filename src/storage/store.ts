@@ -4,7 +4,7 @@ import type { Played } from '../engine/style';
 import type { Difficulty, Result } from '../engine/types';
 
 export type Advice = 'before' | 'after' | 'off';
-export interface Settings { master: number; crowd: number; effects: number; muted: boolean; speech: boolean; quality: 'high' | 'low'; replays: boolean; /** When the best shot is named: before the shot, afterwards, or never. */ advice: Advice; lastDifficulty: Difficulty; /** The first-over tips already given. */ tips: Tip[] }
+export interface Settings { master: number; crowd: number; effects: number; muted: boolean; speech: boolean; quality: 'high' | 'low'; replays: boolean; /** When the best shot is named: before the shot, afterwards, or never. */ advice: Advice; lastDifficulty: Difficulty; /** The first-over tips already given. */ tips: Tip[]; /** How much the game is slowed, from 0 to 0.3. */ slow: number }
 /** One short line each, said the first time it is of use. */
 export const TIPS = ['shot', 'run', 'change', 'gold'] as const;
 export type Tip = (typeof TIPS)[number];
@@ -19,7 +19,7 @@ export interface MatchSummary { difficulty: Difficulty; result: Result; needed: 
 
 const tally = (): Tally => ({ matches: 0, wins: 0, losses: 0, ties: 0 });
 export const defaults = (): Saved => ({
-  settings: { master: 0.8, crowd: 0.7, effects: 0.9, muted: false, speech: true, quality: 'high', replays: true, advice: 'before', lastDifficulty: 'medium', tips: [] },
+  settings: { master: 0.8, crowd: 0.7, effects: 0.9, muted: false, speech: true, quality: 'high', replays: true, advice: 'before', lastDifficulty: 'medium', tips: [], slow: 0 },
   career: { total: tally(), by: { easy: tally(), medium: tally(), hard: tally() }, finishes: [], highScore: null, mostSixes: 0, mostRuns: 0, daily: { wins: 0, run: 0, best: 0, last: '' } },
   days: [],
 });
@@ -62,6 +62,7 @@ export function sanitise(raw: unknown): Saved {
     settings: {
       master: unit(s.master, d.settings.master), crowd: unit(s.crowd, d.settings.crowd), effects: unit(s.effects, d.settings.effects), muted: bool(s.muted, false), speech: bool(s.speech, true),
       quality: s.quality === 'low' ? 'low' : 'high', replays: bool(s.replays, true), advice: s.advice === 'after' || s.advice === 'off' ? s.advice : 'before', lastDifficulty: LEVELS.includes(s.lastDifficulty as Difficulty) ? (s.lastDifficulty as Difficulty) : 'medium',
+      slow: Math.min(0.3, unit(s.slow, 0)),
       // Saves from before the tips: anyone who has played, or read the rules, knows all this already.
       tips: Array.isArray(s.tips) ? TIPS.filter((t) => (s.tips as unknown[]).includes(t)) : s.briefed === true || readTally(obj(r.career).total).matches ? [...TIPS] : [],
     },

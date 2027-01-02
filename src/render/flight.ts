@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { CREASE_Z, STUMPS_Z } from '../engine/trajectory';
-import type { Delivery } from '../engine/types';
+import type { Delivery, Zone } from '../engine/types';
 
 const G = 9.81;
+/** How far in front of the popping crease the ball meets the pad. */
+export const PAD = 0.18;
 /** Ball flight from the hand to the stumps and on to the keeper. t = 0 is release. */
 export class Flight {
   readonly v: number; readonly tBounce: number; readonly tStumps: number; readonly pitch: THREE.Vector3 | null;
@@ -28,6 +30,13 @@ export class Flight {
     const u = t - this.tBounce, s = u / (this.tStumps - this.tBounce); let y = 0.036 + this.vy2 * u - 0.5 * G * u * u;
     if (y < 0.036) { const land = (2 * this.vy2) / G, w = u - land, vb = this.vy2 * 0.45; y = Math.max(0.036, 0.036 + vb * w - 0.5 * G * w * w); }
     return out.set(this.x2 + (this.d.x - this.x2) * s, y, this.pitch!.z + this.v2 * u);
+  }
+  /** To a ball tracker, a ball that meets the pad before it bounces has not pitched. Where the umpire has it pitched outside leg, which only a pitched ball can be, the bounce is still shown. */
+  onTheFull(pitched: Zone) { return !this.pitch || (this.tBounce >= this.timeAt(PAD) && pitched !== 'outside leg'); }
+  /** The tracker's path. One that did not pitch goes on from the pad straight to where it was going, with no bounce. */
+  tracked(t: number, full: boolean, out = new THREE.Vector3()): THREE.Vector3 {
+    const pad = this.timeAt(PAD);
+    return full && t > pad ? this.at(pad, out).lerp(this.at(this.tStumps), (t - pad) / (this.tStumps - pad)) : this.at(t, out);
   }
   /** Time at which the ball reaches a depth in front of the popping crease. */
   timeAt(depth: number): number {

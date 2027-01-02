@@ -14,8 +14,8 @@ import type { Appeal, BallRecord, HitResult, BatterInnings, BowlerFigures, Deliv
 /** What the batters are doing once the ball is in play. `out` is only revealed by the throw. */
 export interface RunPlan { n: number; /** The run on which the wicket falls, or 0. Never later than n. */ fall: number; option: RunAnalysis | null; out: boolean; back: { u: number; striker: Returning; nonStriker: Returning } | null; /** Seconds later than usual that they set off, having first stayed. */ late: number }
 
-/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. 6: before the height and pace of the ball changed the pull and the hook. 7: before a throw could go wild. 8: before a punch was firm. A saved match keeps the rules it began with. */
-export const RULES = 9;
+/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. 6: before the height and pace of the ball changed the pull and the hook. 7: before a throw could go wild. 8: before a punch was firm. 9: before a ball that met the pad on the full could not have pitched outside leg. A saved match keeps the rules it began with. */
+export const RULES = 10;
 
 /** A match gone back to: new luck from the ball after this many. */
 export interface Fork { after: number; seed: number }
@@ -147,7 +147,7 @@ export class Match {
     // Bowled, or a thin nick, on a free hit: the ball is as live as any other.
     if (this.rules > 4 && !outcome.hit && (outcome.reprieve === 'bowled' || outcome.reprieve === 'caught behind')) outcome.hit = outcome.reprieve === 'bowled' ? offStumps(this.delivery, this.field, (id) => ALL_PLAYERS[id], this.rng) : inGloves(this.delivery, this.field);
     this.pending = { outcome, shot, lofted: outcome.lofted, punch: !!outcome.punch };
-    this.options = []; this.appeal = this.rules < 3 ? null : appealFor(outcome, this.delivery, shot, this.freeHit || this.delivery.noBall, this.rng);
+    this.options = []; this.appeal = this.rules < 3 ? null : appealFor(outcome, this.delivery, shot, this.freeHit || this.delivery.noBall, this.rng, this.rules > 9);
     if (this.appeal) {
       if (this.appeal.given && this.reviews.batting) { this.phase = 'review'; return null; }
       return this.settle(!this.appeal.given && this.reviews.bowling > 0 && captainReviews(this.appeal, this.rng) ? 'bowling' : null);

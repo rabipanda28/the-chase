@@ -2,6 +2,24 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.38.0] - 2027-01-02
+
+Slower if you like, simpler shot buttons and batting fixes
+
+### Added
+
+- Slow the game down. A new slider in Settings slows everything on the pitch by up to 30 per cent. Results and odds are the same.
+- Off side left, leg side right. The shot buttons have a colour for each side, and on an upright phone they sit in three blocks: off, straight and defence, leg.
+- Reporter's name on the board. Tickets made from a report show who sent it, to the owner only.
+
+### Fixed
+
+- Top hand as the bat goes up. It no longer turns most of the way round the handle.
+- Bat and back leg. Far fewer yorkers and drives have the bat passing through the back leg.
+- Crouch after the pull. The batter stays forward over the ball after pulling along the ground.
+- Arm on a leave. Leaving or ducking, the front elbow stays down and the shoulder holds together.
+- Yorkers on the ball tracker. A ball that hits the pad before bouncing shows as not pitched, and cannot be ruled as pitching outside leg.
+
 ## [0.37.1] - 2027-01-02
 
 Clear field map and a straighter tracker

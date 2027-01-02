@@ -6,9 +6,10 @@ import type { Appeal, Delivery, ShotId, Zone } from './types';
 const HALF = 0.1143, BALL = 0.036, HIGH = 0.711;
 
 /** Where the ball pitched, where it met the pad and where it was going. The same numbers draw the ball, so the tracking always agrees with the picture. */
-export function track(d: Delivery, shot: ShotId): { pitch: Zone; impact: Zone; wickets: Zone; verdict: Appeal['truth'] } {
+/** `onFull` lets a ball that meets the pad before it bounces count as not having pitched. Matches from before rules 10 do not. */
+export function track(d: Delivery, shot: ShotId, onFull = true): { pitch: Zone; impact: Zone; wickets: Zone; verdict: Appeal['truth'] } {
   const toss = d.length === 'fullToss', p = toss ? d.x : d.x - d.move * Math.min(1, d.pitchM / 6), at = toss ? d.x : p + (d.x - p) * Math.max(0, 1 - 1.4 / d.pitchM), ax = Math.abs(d.x);
-  const pitch: Zone = toss ? 'full' : p < -HALF ? 'outside leg' : p > HALF ? 'outside off' : 'in line';
+  const pitch: Zone = toss || (onFull && d.pitchM < 1.4) ? 'full' : p < -HALF ? 'outside leg' : p > HALF ? 'outside off' : 'in line';
   // Struck outside off stump is not out, as long as a shot was played.
   const impact: Zone = at > HALF + BALL / 2 ? 'outside off' : at > HALF - BALL / 2 ? 'umpire’s call' : 'in line';
   const wickets: Zone = ax > HALF + BALL ? (d.x < 0 ? 'missing leg' : 'missing off') : d.height > HIGH + BALL ? 'going over' : ax > HALF || d.height > HIGH ? 'umpire’s call' : 'hitting';
@@ -18,9 +19,9 @@ export function track(d: Delivery, shot: ShotId): { pitch: Zone; impact: Zone; w
 }
 
 /** Was there an appeal the umpire had to think about, and what did they say? Null for a ball nobody could argue with. */
-export function appealFor(o: ShotOutcome, d: Delivery, shot: ShotId, safe: boolean, rng: Rng): Appeal | null {
+export function appealFor(o: ShotOutcome, d: Delivery, shot: ShotId, safe: boolean, rng: Rng, onFull = true): Appeal | null {
   if (safe || o.reprieve || o.hit) return null; const U = CONFIG.umpire;
-  const how = o.out?.how, missed = o.contact === 'miss' && !o.out && !d.wide, t = track(d, shot);
+  const how = o.out?.how, missed = o.contact === 'miss' && !o.out && !d.wide, t = track(d, shot, onFull);
   const low = Math.abs(d.x) <= HALF + BALL && d.height < 0.95, legSide = d.x < 0 && d.x > -0.3 && d.height < 0.75;
   if (how === 'lbw' || (missed && (d.hitsStumps || ((low || legSide) && rng.chance(U.padShare))))) {
     const chance = t.verdict === 'out' ? U.lbw.out : t.verdict === 'umpire’s call' ? U.lbw.call : U.lbw.notOut, given = rng.chance(how ? chance : chance * U.lbw.doubt);

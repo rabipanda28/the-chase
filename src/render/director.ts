@@ -11,7 +11,7 @@ import { angleTo, ballAt, CREASE_Z, dirOf, ropeDistance, STUMPS_Z } from '../eng
 import type { Appeal, BallRecord, Cost, Delivery, FieldSetting, HitResult, HowOut, Overthrow, ShotId } from '../engine/types';
 import { Actor } from './actor';
 import type { CharacterAssets } from './assets';
-import { Flight } from './flight';
+import { Flight, PAD } from './flight';
 import { makeBall } from './gear';
 import { ROOM } from './room';
 import * as P from './poses';
@@ -216,21 +216,21 @@ export class Director {
   /** `plain` is for a review: one colour whatever the ball is doing, no marks, and nothing drawn until `unroll` says so. */
   private showGuide(plain = false) {
     this.clearGuide(); const f = this.flight!, d = f.d, col = plain ? '#0a86ff' : d.wide ? '#ffb400' : d.hitsStumps ? '#ff2a12' : '#0a86ff', pts: THREE.Vector3[] = [];
-    const end = f.tStumps, off = plain ? 0 : f.tStumps * 0.06; for (let i = 0; i <= 60; i++) pts.push(f.at(off + ((end - off) * i) / 60));
+    const end = f.tStumps, off = plain ? 0 : f.tStumps * 0.06, full = plain && this.unpitched; for (let i = 0; i <= 60; i++) pts.push(f.tracked(off + ((end - off) * i) / 60, full));
     const mat = (o: number, c = col, over = true) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.15), transparent: true, opacity: o, depthWrite: false, depthTest: !over, side: THREE.DoubleSide, fog: false });
     const curve = new THREE.CatmullRomCurve3(pts); this.guide.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.034, 8), mat(0.8, col, plain)), new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.09, 8), mat(0.16, col, plain)));
-    if (plain) { const at = [0]; for (let i = 1; i <= 60; i++) at.push(at[i - 1] + pts[i].distanceTo(pts[i - 1])); this.path = { at: at.map((v) => v / at[60]), end, tubes: this.guide.children.map((c) => (c as THREE.Mesh).geometry), t: 0, from: 0, to: 0, secs: 1, u: 1 }; }
-    if (f.pitch) { for (const [a, b, o] of [[0, 0.34, 0.55], [0.3, 0.38, 1], [0.38, 0.42, 1], [0, 0.1, 1]]) { const r = new THREE.Mesh(new THREE.RingGeometry(a, b, 36).rotateX(-Math.PI / 2), mat(o, a === 0.38 || b === 0.1 ? '#ffffff' : col, plain)); r.position.copy(f.pitch).setY(plain ? 0.02 : 0.05); r.scale.z = 2.2; r.visible = !plain; r.userData.at = Math.min(f.tBounce, f.timeAt(0.18) - 0.03); this.guide.add(r); } }
+    if (plain) { const at = [0]; for (let i = 1; i <= 60; i++) at.push(at[i - 1] + pts[i].distanceTo(pts[i - 1])); this.path = { at: at.map((v) => v / at[60]), end, tubes: this.guide.children.map((c) => (c as THREE.Mesh).geometry), full, t: 0, from: 0, to: 0, secs: 1, u: 1 }; }
+    if (f.pitch && !full) { for (const [a, b, o] of [[0, 0.34, 0.55], [0.3, 0.38, 1], [0.38, 0.42, 1], [0, 0.1, 1]]) { const r = new THREE.Mesh(new THREE.RingGeometry(a, b, 36).rotateX(-Math.PI / 2), mat(o, a === 0.38 || b === 0.1 ? '#ffffff' : col, plain)); r.position.copy(f.pitch).setY(plain ? 0.02 : 0.05); r.scale.z = 2.2; r.visible = !plain; r.userData.at = Math.min(f.tBounce, f.timeAt(PAD) - 0.03); this.guide.add(r); } }
     const e = f.at(end), x = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.085, 28), mat(1)); x.position.copy(e).setZ(STUMPS_Z - 0.05); x.visible = !plain; x.userData.at = end; this.guide.add(x);
     const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.2286, 20.1).rotateX(-Math.PI / 2), mat(0.13, '#ffffff', plain)); lane.position.y = plain ? 0.012 : 0.04; this.guide.add(lane); this.guide.children.forEach((c, i) => { c.renderOrder = c === lane ? 50 : 51 + i; });
   }
-  private path: { /** How far along the drawn path each sixtieth of the time is. */ at: number[]; end: number; tubes: THREE.BufferGeometry[]; t: number; from: number; to: number; secs: number; u: number } | null = null;
+  private path: { /** How far along the drawn path each sixtieth of the time is. */ at: number[]; end: number; full: boolean; tubes: THREE.BufferGeometry[]; t: number; from: number; to: number; secs: number; u: number } | null = null;
   /** The path grows as far as where it pitched, the pad or the stumps, taking this many seconds. */
-  unroll(to: 'pitch' | 'pad' | 'stumps', secs: number) { const p = this.path, f = this.flight!; if (!p) return; const pad = f.timeAt(0.18); p.from = p.t; p.to = to === 'pitch' ? (f.pitch ? Math.min(f.tBounce, pad - 0.03) : pad * 0.6) : to === 'pad' ? pad : p.end; p.secs = secs; p.u = 0; }
+  unroll(to: 'pitch' | 'pad' | 'stumps', secs: number) { const p = this.path, f = this.flight!; if (!p) return; const pad = f.timeAt(PAD); p.from = p.t; p.to = to === 'pitch' ? (!p.full && f.pitch ? Math.min(f.tBounce, pad - 0.03) : pad * 0.6) : to === 'pad' ? pad : p.end; p.secs = secs; p.u = 0; }
   /** All of the part being drawn, at once: a tap has moved things on. */ unrolled() { if (this.path && this.path.u < 1) this.grow(this.path.secs); }
   private grow(dt: number) {
     const p = this.path; if (!p || (p.u >= 1 && p.t > 0)) return; p.u = Math.min(1, p.u + dt / p.secs); p.t = p.from + (p.to - p.from) * p.u; const i = Math.min(59.999, (p.t / p.end) * 60), k = Math.floor(i), far = p.at[k] + (p.at[k + 1] - p.at[k]) * (i - k);
-    for (const g of p.tubes) g.setDrawRange(0, Math.round(far * 90) * 48); this.flight!.at(p.t, this.ball.position); this.guide.children.forEach((c) => { if (c.userData.at !== undefined) c.visible = p.t >= c.userData.at - 0.002; });
+    for (const g of p.tubes) g.setDrawRange(0, Math.round(far * 90) * 48); this.flight!.tracked(p.t, p.full, this.ball.position); this.guide.children.forEach((c) => { if (c.userData.at !== undefined) c.visible = p.t >= c.userData.at - 0.002; });
   }
   clearGuide() { this.path = null; this.guide.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); this.guide.clear(); }
 
@@ -251,16 +251,18 @@ export class Director {
   /** The player asked for a review: no celebration. */
   halt() { if (!this.running) return; this.running = false; this.events = []; this.movers = []; this.speed = 1; const f = this.onEnd; this.onEnd = null; f?.(); }
   /** The third umpire's replay, stopped where the ball meets the pad or passes the bat. `out` is how it will end. */
-  review(out: boolean): Promise<void> { const s = this.s!; s.out = out; s.wait = false; this.judged = true; const p = this.replay(); this.judged = false; this.endAt = s.appeal!.how === 'lbw' ? this.flight!.timeAt(0.18) + 0.02 : this.tc + 0.012; if (s.appeal!.how !== 'lbw') this.ev(this.tc - 0.12, () => this.setCam('nick')); return p.then(() => { this.speed = 0; }); }
+  review(out: boolean): Promise<void> { const s = this.s!; s.out = out; s.wait = false; this.judged = true; const p = this.replay(); this.judged = false; this.endAt = s.appeal!.how === 'lbw' ? this.flight!.timeAt(PAD) + 0.02 : this.tc + 0.012; if (s.appeal!.how !== 'lbw') this.ev(this.tc - 0.12, () => this.setCam('nick')); return p.then(() => { this.speed = 0; }); }
   /** The appeal has been dealt with, so nobody appeals again. */ private judged = false;
   /** The verdict is in: the ball goes on to the gloves or drops, and the batter finishes the stroke, from where the third umpire stopped the picture. */
   finish(): Promise<void> { this.setCam('side'); this.ballMode(this.t); /* Tracking has had the ball: it goes back to where it was. */ this.silent = true; this.running = true; this.speed = 1; this.endAt = this.t + (this.s!.out ? 2.6 : 1.5); return new Promise((res) => { this.onEnd = () => { this.silent = false; res(); }; }); }
+  /** The ball under review had not pitched when it met the pad. */
+  get unpitched() { const a = this.s?.appeal; return a?.how === 'lbw' && !!this.flight?.onTheFull(a.pitch); }
   /** Ball tracking, seen from down the pitch with nobody in the way. The path itself comes a part at a time, from `unroll`. */
   track(on: boolean) {
     const s = this.s!, a = s.appeal; if (a?.how !== 'lbw') return; for (const p of [this.batter(s.striker), this.batter(s.nonStriker), this.fielders[s.field.spots[1].playerId], this.fielders[s.bowler]]) p.group.visible = !on;
     if (on) {
       this.showGuide(true); // A white ring where it met the pad.
-      const pad = new THREE.Mesh(new THREE.RingGeometry(0.055, 0.085, 28), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.flight!.at(this.flight!.timeAt(0.18), pad.position); pad.renderOrder = 60; pad.visible = false; pad.userData.at = this.flight!.timeAt(0.18); this.guide.add(pad); this.grow(0); this.setCam('track'); } else this.clearGuide();
+      const pad = new THREE.Mesh(new THREE.RingGeometry(0.055, 0.085, 28), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.flight!.at(this.flight!.timeAt(PAD), pad.position); pad.renderOrder = 60; pad.visible = false; pad.userData.at = this.flight!.timeAt(PAD); this.guide.add(pad); this.grow(0); this.setCam('track'); } else this.clearGuide();
   }
   /** Tells the performance what was decided and how it ended. */
   commitRuns(plan: RunPlan) { this.applyPlan(plan); this.buildRunning(this.s!, Math.max(this.t, this.tc)); this.speed = 1; }
@@ -392,7 +394,8 @@ export class Director {
     // Eyes on the ball out of the hand, down to where it meets the bat, and a moment longer: the head lifts after the shot, not before it.
     if (stroke !== 'ramp') { const eye = this.ball.position.clone(); this.ev(0.02, () => { st.watch = eye; }); this.movers.push((t) => { eye.copy(f.at(Math.min(tc, t + 0.06), tmp)); /* A little ahead of it, as eyes are. */ if (t > tc + 0.2 && st.watch === eye) st.watch = null; }); }
     this.ev(0.02, () => { bowler.look = null; keeper.look = this.ball.position; });
-    if (f.pitch) this.ev(f.tBounce, () => this.sfx('bounce'));
+    // No bounce to hear from a ball that hits the pad on the full.
+    if (f.pitch && !(f.tBounce >= f.timeAt(PAD) && (s.how === 'lbw' || (s.contact === 'miss' && d.hitsStumps && !s.how)))) this.ev(f.tBounce, () => this.sfx('bounce'));
     // Bowler follows through and jogs to a halt.
     const on = d.kind === 'pace' ? 1.2 : 0.4; this.ev(1.35 - P.RELEASE_T, () => { if (this.offEarly) return; this.stepOut(bowler); bowler.clip('walk', 0.9, 0.3); });
     let bz = NaN, lead = 0, called = false; this.bowlerGo = Infinity; this.hipZ = NaN;
@@ -421,7 +424,7 @@ export class Director {
       this.ev(hitT, () => { this.break('striker', end.x); this.sfx('stumps'); }); this.ending(s, hitT);
     } else if (s.how === 'lbw' || (s.contact === 'miss' && d.hitsStumps && !s.how)) {
       // Into the pads, or blocked when no shot was chosen.
-      const padT = f.timeAt(0.18), pp = f.at(padT); this.ev(padT, () => this.sfx('pad', 0.6));
+      const padT = f.timeAt(PAD), pp = f.at(padT); this.ev(padT, () => this.sfx('pad', 0.6));
       this.ballMode = (t) => { if (t < padT) f.at(t, this.ball.position); else { const u = t - padT; this.ball.position.set(pp.x + 0.5 * Math.min(u, 1.2), Math.max(0.036, pp.y + u * 0.7 - 4.9 * u * u), pp.z - Math.min(1.1, u * 1.2)); } };
       if (!this.judged) for (const a of [bowler, keeper]) this.ev(padT + 0.25, () => { if (a === bowler) { this.offEarly = called = true; if ('act' in a.playing && this.t < 1.35) this.stepOut(a); this.coast(a, 0.45); } a.act(P.APPEAL, 0.2); a.look = tmp.set(0, 1.5, -STUMPS_Z - 2).clone(); });
       this.ending(s, padT + 0.4);
