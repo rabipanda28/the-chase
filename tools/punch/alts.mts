@@ -1,0 +1,6 @@
+import { readFileSync } from 'node:fs';
+const rows = process.argv.slice(2).flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)));
+const T = ['straightDrive', 'onDrive', 'offDrive', 'coverDrive', 'squareCut', 'reverseSweep', 'flick', 'pull', 'hook', 'sweep'], P = (k: string) => T.some((t) => k === t + 'p'), V = (r: any, k: string) => (r.A[k][10] + r.B[k][10]) / (r.A[k][0] + r.B[k][0]);
+const c: Record<string, [number, number]> = {}, b: Record<string, number> = {}; const q = [0, 0, 0, 0, 0];
+for (const r of rows) { const ks = Object.keys(r.A).sort((x, y) => V(r, y) - V(r, x)); b[ks[0]] = (b[ks[0]] ?? 0) + 1; if (!P(r.rec)) continue; const a = ks.find((k) => !P(k))!, g = V(r, a) - V(r, r.rec); (c[a] ??= [0, 0])[0]++; c[a][1] += g; q[g <= 0 ? 0 : g < 0.5 ? 1 : g < 1 ? 2 : g < 3 ? 3 : 4]++; }
+console.log('best non-punch when a punch was advised (count, average points better):', Object.entries(c).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, g]]) => `${k} ${n} ${(g / n).toFixed(1)}`).join(', ')); console.log('better by <=0, <.5, <1, <3, 3+:', q.join(' ')); console.log('true best:', Object.entries(b).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', '));

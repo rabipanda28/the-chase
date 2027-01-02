@@ -1,0 +1,20 @@
+/** What each part of a punch does: the same balls, with one part at a time switched off or changed in memory. npx tsx ablate.mts <rows.jsonl> <tries> <part 0|1> */
+import { readFileSync } from 'node:fs';
+const R = '../../src/engine/';
+const { Match } = await import(R + 'match.ts'), { SensibleBot } = await import(R + 'bots.ts'), { Rng } = await import(R + 'rng.ts'), { CONFIG } = await import(R + 'config.ts'), { worth } = await import(R + 'worth.ts'), { classify } = await import(R + 'shots.ts');
+const B = CONFIG.batting as any, [file, n] = process.argv.slice(2), K = Number(n), rows = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const T = ['straightDrive', 'onDrive', 'offDrive', 'coverDrive', 'squareCut', 'reverseSweep', 'flick', 'pull', 'hook', 'sweep'], keep = { punchBonus: B.punchBonus, punchFail: B.punchFail, punchPlace: B.punchPlace, punchSpeed: B.punchSpeed };
+const VAR: Record<string, any> = { full: null, 'punch as it is': {}, '- no surer contact': { punchBonus: 0 }, '- misses not softened': { punchFail: 1 }, '- no steering': { punchPlace: 0 }, '- hit at full pace': { punchSpeed: B.groundSpeed }, 'steer 24 degrees': { punchPlace: 24 }, 'firmer good 11-16': { punchSpeed: { middled: [16, 21], good: [11, 16], mistimed: [3, 7] } }, 'firmer 20-27/12-17': { punchSpeed: { middled: [20, 27], good: [12, 17], mistimed: [3, 7] } }, 'firmer + steer 24': { punchPlace: 24, punchSpeed: { middled: [20, 27], good: [12, 17], mistimed: [3, 7] } } };
+const bot = new SensibleBot({ noise: 0 }), by = new Map<string, any[]>(); for (const r of rows) { const k = r.level + ':' + r.seed; by.set(k, [...(by.get(k) ?? []), r]); }
+const G: Record<string, Record<string, number[][]>> = {};
+for (const [k, rs] of by) {
+  const [lv, s0] = k.split(':'), seed = Number(s0), m = new Match(lv as any, seed), b = new SensibleBot({}, new Rng(seed + 5)), pk = new Rng(seed + 9); let j = 0;
+  while (!m.result && j < rs.length) {
+    m.prepare(); if (pk.chance(0.25)) { const r = rs[j++], adv = T.find((t) => r.rec === t + 'p'), shot = adv ?? T.filter((t) => r.tier[t] === 'sensible').sort((a, b) => r.fit[b] - r.fit[a])[0];
+      if (shot && !r.wide && !r.free) { let vn = 0; for (const v in VAR) { Object.assign(B, keep, VAR[v] ?? {}); const a = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < K; i++) { const t = m.copy(new Rng((seed * 13 + j * 999 + ++vn + i * 104729) >>> 0)); let safe = false; let x = t.play(shot as any, false, !!VAR[v]); if (!x) { if (t.phase === 'review') x = t.review(bot.review(t)); else { safe = t.options[0].risk < 0.05; x = t.run(bot.runs(t)); } } a[0] += x.batRuns; if (safe) a[1]++; if (x.batRuns === 1) a[2]++; if (x.batRuns === 2 || x.batRuns === 3) a[3]++; if (x.batRuns >= 4) a[4]++; if (x.wicket && x.wicket.how !== 'run out') a[5]++; if (x.wicket?.how === 'run out') a[6]++; a[7] += worth(t); }
+        for (const g of ['all', ...(adv ? ['advised punches'] : []), r.set ? 'set batter' : 'tailender']) ((G[g] ??= {})[v] ??= []).push(a.map((z) => (z / K) * 100)); } Object.assign(B, keep); } }
+    const c = b.shot(m); if (!m.play(c.shot, c.lofted, c.punch)) { if (m.phase === 'review') m.review(b.review(m)); else m.run(b.runs(m)); }
+  }
+}
+const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length, se = (a: number[]) => { const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1) / a.length); };
+for (const g in G) { console.log(`\n${g}: ${G[g].full.length} balls x ${K}`); for (const v in VAR) { const a = G[g][v], d = a.map((x, i) => x[7] - G[g].full[i][7]); console.log(`  ${v.padEnd(22)} runs/100 ${mean(a.map((x) => x[0])).toFixed(0).padStart(4)} | safe single on offer ${mean(a.map((x) => x[1])).toFixed(1)} | took 1: ${mean(a.map((x) => x[2])).toFixed(1)}  2-3: ${mean(a.map((x) => x[3])).toFixed(1)}  rope ${mean(a.map((x) => x[4])).toFixed(1)}  out ${mean(a.map((x) => x[5])).toFixed(1)}  run out ${mean(a.map((x) => x[6])).toFixed(1)} | win% vs full ${mean(d).toFixed(2)} ±${se(d).toFixed(2)}`); } }

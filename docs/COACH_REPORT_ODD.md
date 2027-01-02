@@ -8,7 +8,7 @@
 - All rates below are from matches unless they say "staged".
 
 **To replay**
-- STAGE is `cd /tmp/claude-0/s/334917206992/scratchpad/odd-out && SQ=480 V=side-off,front T=-.03,0,.03,.08,.2 node odd.cjs out 1`, followed by shot:way:line:length[:spin]. Line is metres at the stumps and **plus is the off side**.
+- STAGE is `SQ=480 V=side-off,front T=-.03,0,.03,.08,.2 node odd.cjs out 1`, followed by shot:way:line:length[:spin]. Line is metres at the stumps and **plus is the off side**.
 - MATCH is `node tools/coach.cjs look`. ODD stands for `reverseSweep,sweep,slogSweep,ramp,lateCut,hook,flick,leave,offDrive,coverDrive,flick,reverseSweep,ramp,sweep`.
 - Both need the game on port 5182 in this copy. `odd.cjs` and `match.cjs` are in a scratch folder: copy them out if they are to be kept.
 
@@ -58,7 +58,7 @@ Up to the ball, a punch and a full shot are identical: same backlift and same sp
 ### 1. A punched pull, hook, flick or sweep looks like the full shot (serious for the punch option)
 - **Seen:** staged, 4 of 10 punches cannot be told apart at phone size, and 2 more only just.
 - **Should be / is:** the bat visibly stops (V18 for drives; the phone-size test is ours). See the table.
-- **Replay:** `cd /tmp/claude-0/s/334917206992/scratchpad/odd-out && V=own T=0,.06,.12,.18,.25,.35 node odd.cjs out 1 hook:full:0:head hook:punch:0:head pull:full:.05:short pull:punch:.05:short`
+- **Replay:** `V=own T=0,.06,.12,.18,.25,.35 node odd.cjs out 1 hook:full:0:head hook:punch:0:head pull:full:.05:short pull:punch:.05:short`
 - **Cause:** `checkedAt` in `src/render/rig.ts` lets every stroke run on by the same 0.15 s. That is before the big finish of a drive, but most of the way round for a cross-bat shot. `director.ts` changes nothing else for a punch.
 - **Done when:** on every stroke the toe of a punched bat travels under 40% as far as the full one in 0.32 s (now 47 to 75%), and under 10 cm from 0.2 to 0.32 s. Bat still meets the ball. A shorter backlift would help most, as it shows before the ball is hit.
 

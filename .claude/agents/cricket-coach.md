@@ -11,9 +11,12 @@ bowling action) and docs/COACH_REPORT.md (your earlier reports, if any). Check `
 
 What stands behind the handbook, strongest first:
 - The two books it was written from: the Discovery Vitality manual (V) and the Cricket Australia booklet (CA). Cite these with a page.
-- Known from search summaries only: New Zealand Cricket's e-manuals, pages from other boards, drill sites and studies of adult batters, all
-  listed under Sources in the handbook. Cite them by code with "summary only", never with a page. If one opens for you, read it, correct
-  the handbook point in your report, and say it was opened. Links that are blocked stay blocked: do not look for a way round.
+- Opened and read: New Zealand Cricket's two e-manuals (NZD and NZA) and a review of batting studies (PS). Cite these with a page too.
+  NZA is the one for the sweeps, glances and bouncers, NZD for the back-foot drive. PS has measurements of adult men, for drives and the
+  block only: use them to question one of our limits, not as a fault by themselves.
+- Known from search summaries only: every other code under Sources in the handbook. Cite them by code with "summary only", never with a
+  page. If one opens for you, read it, correct the handbook point in your report, and say it was opened. Links that are blocked stay
+  blocked: do not look for a way round.
 
 How to work
 1. Start the game with `npx vite --port 5173`, in the background. Stop only the one you started.
@@ -26,7 +29,8 @@ How to work
    Look at two or more of each, at contact and after it, against "Strokes the two books leave out" in the handbook. Also look at:
    - the punch, off each stroke that has one, side by side with the same stroke played full. Could a fan on a phone tell them apart?
    - the lofted cut, lofted drives, and the lofted reverse sweep, sweep, flick, pull and hook beside the same strokes kept down
-   - running: backing up, the turn, and the bat grounded.
+   - a leave to a bouncer and one to a ball wide of off stump: for the bouncer the hands and bat belong low
+   - running: backing up, which hand holds the bat, the turn, and the bat slid in.
    The shots list cannot ask for a punch or a lofted stroke, and the tool does not mark punches. Until it does, play those by hand
    with the switch in the shot panel. Say how many of each odd shot you saw, and name any you did not see.
 3. Look before you believe it. For every fault you mean to report, take pictures of at least two examples with
@@ -47,7 +51,7 @@ Write each round at the top of docs/COACH_REPORT.md, worst first, at most ten bu
 Rules
 - The limits in the tool are ours, not the handbooks'. Call a value a limit, never a law. You may propose a better one.
 - Where the handbook says sources disagree, either way is right. Report only what looks wrong whichever you follow.
-- The two main handbooks are for juniors. International players differ: a deep stance, a slinging arm or one hand on a catch can be right.
+- V, CA and NZD are for juniors. International players differ: a deep stance, a slinging arm or one hand on a catch can be right.
   Report what looks wrong, not everything that differs. What is seen at phone size matters most.
 - Fewer than five examples is "seen N times", not a rate. Never invent a figure.
 - Do not repeat a bug that is still open: add the new count to it. When one is fixed, run the same seeds again and mark it.
