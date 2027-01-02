@@ -1,5 +1,6 @@
 import type { Fork } from '../engine/match';
 import type { Choice } from '../engine/rerun';
+import { FORM, formDb } from './form';
 import type { BallRecord, Delivery, Difficulty, FieldSetting } from '../engine/types';
 
 export const ISSUES = ['Shot looked wrong', 'Ball went wrong way', 'Running or run-out', 'Fielder or throw', 'Unfair result', 'Camera view', 'Text or buttons', 'Stuck or slow', 'Sound', 'Something else'] as const;
@@ -48,8 +49,9 @@ export class Reports {
   }
   static open(): Reports {
     let b: Storage | null = null; try { b = window.localStorage; } catch { b = null; } const r = new Reports(b), c = (window as unknown as { claude?: Claude }).claude;
-    
     if (c?.use) { r.waiting = true; void c.use('db').then((db) => { if (db) return r.connect(db); }).catch(() => {}).finally(() => { r.waiting = false; }); void c.use('user').then((u) => u?.isOwner()).then((o) => { r.owner = !!o; }).catch(() => {}); }
+    // On the public web page there is no database, and reports go to the owner's form. The id comes first, as a ball reported while in play is sent again with its result.
+    else if (FORM) void r.connect(formDb(FORM, (x) => `${x.id}\n${r.text(x.id)}`));
     return r;
   }
   get open() { return this.items.filter((r) => r.status === 'open').length; }

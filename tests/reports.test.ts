@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SensibleBot } from '../src/engine/bots';
 import { Match } from '../src/engine/match';
 import { rerun, type Choice } from '../src/engine/rerun';
+import { formDb } from '../src/storage/form';
 import { Reports, type Db, type Report } from '../src/storage/reports';
 
 const box = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
@@ -52,6 +53,12 @@ describe('reported balls', () => {
     const r = new Reports(box()), sam = { name: 'Sam', played: 12, won: 7 }; r.put(rep('a', { player: sam, note: 'Bat' })); r.put(rep('bb', { status: 'fixed', player: { name: '', owner: true, played: 0, won: 0 } })); r.put(rep('ccc'));
     expect(r.tickets().map((t) => [t.n, t.open, t.who, t.text])).toEqual([['R1', true, 'Sam (12 played, 7 won)', 'Camera view. Bat'], ['R2', false, 'You', 'Camera view'], ['R3', true, '', 'Camera view']]);
     expect(r.text('a')).toContain('From Sam (12 played, 7 won)'); expect(r.text('a')).not.toContain('\n\n');
+  });
+  it('go to the owner\'s form from the public page, and wait when there is no signal', async () => {
+    const sent: [string, string][] = [], line = { up: false }, r = new Reports(box());
+    await r.connect(formDb({ id: 'F', entry: '7' }, (x) => `${x.id}\n${r.text(x.id)}`, (async (u: string, o: RequestInit) => { if (!line.up) throw new Error('offline'); sent.push([u, (o.body as URLSearchParams).get('entry.7')!]); return {}; }) as unknown as typeof fetch));
+    r.put(rep('a', { player: { name: 'Sam', played: 2, won: 1 } })); expect(await r.arrived('a')).toBe(false); expect(r.unsent('a')).toBe(true);
+    line.up = true; await r.sync(); expect(r.unsent('a')).toBe(false); expect(sent).toHaveLength(1); expect(sent[0][0]).toBe('https://docs.google.com/forms/d/e/F/formResponse'); expect(sent[0][1]).toMatch(/^a\nT\n  From Sam \(2 played, 1 won\)/);
   });
   it('tell at once whether the database took them', async () => {
     const r = new Reports(box()); r.put(rep('a')); expect(await r.arrived('a')).toBe(false);
