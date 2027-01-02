@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Chase board</title>
-<meta name="claude:search" content="A Kanban board and release log for The Chase, a browser cricket game. Three columns show features, reported balls and known faults in the backlog, being built and done. A second view lists every update with its time and what it added or fixed. Its owner can press Build on a backlog card to have it built, and watch its progress. Blue header, white cards, filters by type and a search box. Also: roadmap, changelog, issue tracker.">
+<meta name="claude:search" content="A Kanban board and release log for The Chase, a browser cricket game. Four columns show tickets in the backlog, being done, waiting for the owner and done, each with a type, the part of the game, who asked and who is on it. A second view lists every update with its time and what it added or fixed. Its owner can press Build on a backlog card to have it built, and watch its progress. Blue header, white cards, filters by type and by part of the game, and a search box. Also: roadmap, changelog, issue tracker.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1222);--ink:light-dark(#141a2e,#eceff8);--soft:light-dark(#56607a,#a9b3cc);--lane:light-dark(#e9edf8,#151d33);--card:light-dark(#fff,#202a45);--line:light-dark(#cfd6e8,#33405f);--blue:light-dark(#1b3fa0,#16307a);--red:light-dark(#a3142b,#ff8b98);--link:light-dark(#1b3fa0,#a8bdff)}
@@ -24,8 +24,8 @@ main{padding-block:20px 56px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .tools button{border:1px solid var(--line);border-radius:22px;padding:0 16px;font-weight:500}
 .tools [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.tools input{flex:1 1 200px;height:44px;border:1px solid var(--line);border-radius:22px;padding:0 16px;background:var(--bg)}
-.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.tools input,.tools select{font:inherit;color:inherit;flex:1 1 150px;height:44px;border:1px solid var(--line);border-radius:22px;padding:0 16px;background:var(--bg)}
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
 .lane{background:var(--lane);border-radius:12px;padding:14px}
 .lane h2{font-size:26px;display:flex;justify-content:space-between;margin-bottom:12px}
 .jump{display:none}
@@ -40,6 +40,7 @@ article p{margin:4px 0 0;font-size:15px;color:var(--soft)}
 .go{background:var(--blue);color:#fff;border-radius:8px;padding:0 18px;font-weight:600}
 .alt{border:1px solid var(--line);border-radius:8px;padding:0 14px;font-weight:500}
 button:disabled{opacity:.6;cursor:default}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tags span{font-size:13px;line-height:1.3;background:var(--lane);border-radius:6px;padding:3px 8px}.tags .hot{background:var(--red);color:var(--card)}
 article .state{color:var(--ink);font-weight:500}article .bad{color:var(--red)}
 article a,dialog a{color:var(--link);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}
 dialog{width:min(520px,calc(100vw - 32px));border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--card);color:var(--ink)}
@@ -58,7 +59,7 @@ ul{margin:8px 0 0;padding-left:20px;max-width:72ch}li li,ul li{margin-top:4px}
 ul b{font-weight:600}
 [hidden]{display:none!important}
 @media(max-width:760px){
- .jump{display:flex;gap:8px;margin-bottom:12px}.jump button{flex:1;border-bottom:3px solid var(--line);font-weight:600;padding:0 4px}.jump [aria-pressed=true]{border-color:var(--red)}
+ .jump{display:flex;gap:8px;margin-bottom:12px}.jump button{flex:1 1 auto;border-bottom:3px solid var(--line);font-weight:600;padding:0 4px}.jump [aria-pressed=true]{border-color:var(--red)}
  .lanes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}
  .lane{flex:0 0 88%;scroll-snap-align:start}
  li.rel{grid-template-columns:minmax(0,1fr)}li.rel>div:first-child{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}
@@ -67,7 +68,7 @@ ul b{font-weight:600}
 <header><div><h1>The Chase board</h1><p id="sum"></p>
 <nav role="tablist"><button role="tab" id="t-board">Board</button><button role="tab" id="t-releases">Releases</button></nav></div></header>
 <main>
-<section id="v-board"><div class="tools" id="tools"><button data-k="">All</button><button data-k="Feature">Features</button><button data-k="Report">Your reports</button><button data-k="Fault">Known faults</button><input id="find" type="search" placeholder="Search" aria-label="Search the cards"></div>
+<section id="v-board"><div class="tools" id="tools"><select id="f-kind" aria-label="Type of ticket"></select><select id="f-area" aria-label="Part of the game"></select><input id="find" type="search" placeholder="Search" aria-label="Search the cards"></div>
 <div class="jump" id="jump"></div><div class="lanes" id="lanes"></div></section>
 <section id="v-releases"><ol id="log"></ol></section>
 </main>
@@ -144,7 +145,23 @@ const TODO=[
 ["Feature","Beat the rain","Scenario, parked. Be ahead when the rain comes."],
 ["Feature","Set a target","Scenario, parked. Batting first, last five overs."],
 ["Feature","Rescue act","Scenario, parked. 20 for 4, ten overs to rebuild."]];
+// Tickets: everything asked for that is not a release yet, or never will be one. A feature or fix moves from here into REL when it ships.
+// n number, for good. k type. st: todo, doing, you (waiting for the owner) or done. by: who asked. who: who is on it. area: see AREAS. at: when asked, UTC. out: what came of it.
+const WORK=[
+{n:1,k:"Review",st:"doing",t:"Coach review, round 3",p:"Ordinary batting, bowling and fielding on new matches, and a second look at the latest fixes.",by:"You",who:"Coach agent",area:"Batting",at:"2027-01-02T03:53"},
+{n:2,k:"Review",st:"doing",t:"Test every odd shot",p:"Reverse sweep, ramp, sweeps, punches, late cut, hook, flick and the lofted shots.",by:"You",who:"Second coach agent",area:"Batting",at:"2027-01-02T03:53"},
+{n:3,k:"Research",st:"doing",t:"Is the punch worth having?",p:"Measure what it adds over a full or lofted shot, and why that is hard to see. Ends with options.",by:"You",who:"Numbers agent",area:"Rules and odds",at:"2027-01-02T03:53"},
+{n:4,k:"Research",st:"doing",t:"Find more batting manuals",p:"Free coaching manuals and studies, above all on the shots the first two leave out.",by:"You",who:"Research agent",area:"Batting",at:"2027-01-02T03:53"},
+{n:5,k:"Process",st:"doing",t:"Teach the coach the new manuals",p:"Add what the first two manuals missed to the coach agent's guide.",by:"You",who:"Research agent",area:"How we work",at:"2027-01-02T03:53"},
+{n:6,k:"Process",st:"done",t:"Ticket types and labels",p:"Eight types, a Needs you column, and labels for who asked, who is on it and the part of the game.",by:"You",who:"Claude",area:"How we work",at:"2027-01-02T03:53"},
+{n:7,k:"Process",st:"done",t:"Share work among agents",p:"Independent jobs now run side by side, each on its own copy of the code. Only one place changes the live game.",by:"You",who:"Claude",area:"How we work",at:"2027-01-02T03:53"},
+{n:8,k:"Design",st:"you",t:"New front page",p:"Four options are ready. Pick A, B, C, D or a mix.",by:"You",who:"Claude",area:"Screens",at:"2027-01-02T03:12"},
+{n:9,k:"Process",st:"todo",t:"Version tags on GitHub",p:"GitHub refused the first tag. Versions and the change log are there without it.",by:"Claude",who:"",area:"How we work",at:"2027-01-02T03:50"}];
 const NOW=[];
+const TYPES={Feature:"Feature",Fix:"Fix",Report:"Reported ball",Fault:"Known fault",Review:"Review",Research:"Research",Design:"Design",Process:"How we work"};
+// Older cards carry no area, so it is worked out from their words. First match wins.
+const AREAS=[["Scenarios",/^scenario/i],["Starting up",/real phone/i],["Batting",/feet stuck|ramp/i],["Screens",/landing|front page|loading|settings|menu|text |tiles|tips|display|card\b|career|playing style|version number|restart|resume|pick up where|level|advice|best shot|mark the lengths|from the side/i],["Starting up",/android|open|start-up|sunset page|connection/i],["Sound and feel",/sound|vibrat|volume|commentary/i],["Reviews and umpires",/umpire|review|snicko|lbw/i],["Bowling",/bowler|bowling|slingy|round-arm|off-spinner|confidence/i],["Running",/\brun\b|running|run out|crease|overthrow|get back|who faces/i],["Fielding",/field|catch|throw|keeper|dive|pick-up|hard-hit/i],["Batting",/batter|batting|bat\b|shot|drive|sweep|pull|cut|block|stance|feet|foot|stride|arm|pad|stroke|flick|punch|bounce|eyes|head|length/i],["Camera and ground",/camera|replay|blurry|picture|crowd|boundary|ball|stadium/i]];
+const area=c=>c.area||(/^Scenario/.test(c.p)&&AREAS[0]||AREAS.find(([,x])=>x.test(c.t))||AREAS.find(([,x])=>x.test(c.p||""))||["Game"])[0];
 const KIND={F:"Feature",X:"Fix",R:"Report"},esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),$=i=>document.getElementById(i);
 const card=(k,t,p,n)=>({k,t,p,n}),todo=TODO.map(([k,t,p,hold])=>({k,t,p,hold,id:t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")})),done=REL.flatMap((r,i)=>r[2].map(x=>card(KIND[x[0]],x[1],x[2]||"",i+1))).reverse();
 // Builds. The Build button fires the saved task BUILD in the owner's Claude account, which wakes the session that builds the game.
@@ -153,7 +170,8 @@ const BUILD={server:"Claude Code Remote",tool:"fire_trigger",id:"trig_01EFQkQgCm
 const BUSY=["sending","sent","unsure","building","live"];
 let db=null,mcp=null,owner=false,builds={};
 const busy=c=>c.id&&BUSY.includes(builds[c.id]?.state);
-const lanes=()=>[["Backlog",todo.filter(c=>!busy(c))],["Being built",[...todo.filter(busy),...NOW.map(x=>card(...x))]],["Done",done]];
+const work=st=>WORK.filter(c=>c.st===st);
+const lanes=()=>[["Backlog",[...work("todo"),...todo.filter(c=>!busy(c)&&!c.hold)]],["Doing",[...todo.filter(busy),...NOW.map(x=>card(...x)),...work("doing")]],["Needs you",[...work("you"),...todo.filter(c=>c.hold)]],["Done",[...work("done"),...done]]];
 const count=k=>done.filter(c=>c.k===k).length;
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
 const STATE={sending:"Sending",sent:"Waiting to start",unsure:"No answer came back. It may have started, so check the session first.",building:"Building",live:"Live. This board will catch up soon."};
@@ -165,25 +183,28 @@ const foot=c=>{
 // Semantic Versioning, below 1.0.0 while in beta: something new raises the middle number, only fixes the last. tools/changelog.cjs counts the same way.
 let mi=0,pa=0;const VER=REL.map(r=>{if(r[2].some(x=>x[0]==="F")){mi++;pa=0}else pa++;return`0.${mi}.${pa}`});
 const when=(s,o)=>new Date(s+":00Z").toLocaleString([],o);
-let kind="",find="";
-const show=c=>(!kind||c.k===kind||(kind==="Fault"&&c.k==="Fix"))&&(!find||(c.t+" "+c.p).toLowerCase().includes(find));
+let kind="",part="",find="";
+const show=c=>(!kind||c.k===kind)&&(!part||area(c)===part)&&(!find||(c.t+" "+c.p+(c.n&&c.st?" #"+c.n:"")).toLowerCase().includes(find));
+const tags=c=>`<div class="tags"><span>${esc(area(c))}</span>${c.who&&c.st==="doing"?`<span>On it: ${esc(c.who)}</span>`:""}${c.by?`<span>Asked by ${c.by==="You"?"you":esc(c.by)}</span>`:""}${c.at?`<span>${when(c.at,{day:"numeric",month:"short"})}</span>`:""}</div>`;
 const draw=()=>{
  const LANES=lanes(),n=LANES[1][1].length;
- $("sum").textContent=`${REL.length} updates so far: ${count("Feature")} features built and ${count("Report")} of your reports closed. ${n?n+" being built.":"Nothing is being built right now."}`;
- $("lanes").innerHTML=LANES.map(([n,cs],i)=>{const v=cs.filter(show);return `<section class="lane" id="lane${i}"><h2><span>${n}</span><span>${v.length}</span></h2>${v.map(c=>`<article><div class="meta"><b class="${c.k}">${c.k==="Fault"?"Known fault":c.k==="Report"?"Your report":c.k}</b>${c.n?`<button data-r="${c.n}">v${VER[c.n-1]}</button>`:""}</div><h3>${esc(c.t)}</h3>${c.p?`<p>${esc(c.p)}</p>`:""}${foot(c)}</article>`).join("")||`<p class="none">${cs.length?"No matches.":"Nothing in progress."}</p>`}</section>`}).join("");
+ $("sum").textContent=`${REL.length} updates so far: ${count("Feature")} features built and ${count("Report")} of your reports closed. ${n?n+" in progress now.":"Nothing in progress right now."}`;
+ $("lanes").innerHTML=LANES.map(([n,cs],i)=>{const v=cs.filter(show);return `<section class="lane" id="lane${i}"><h2><span>${n}</span><span>${v.length}</span></h2>${v.map(c=>`<article><div class="meta"><b class="${c.k}">${TYPES[c.k]}</b>${c.st?`<span>#${c.n}</span>`:c.n?`<button data-r="${c.n}">v${VER[c.n-1]}</button>`:""}</div><h3>${esc(c.t)}</h3>${c.p?`<p>${esc(c.p)}</p>`:""}${c.out?`<p class="state">${esc(c.out)}</p>`:""}${tags(c)}${c.st?"":foot(c)}</article>`).join("")||`<p class="none">${cs.length?"No matches.":"Nothing in progress."}</p>`}</section>`}).join("");
  $("jump").innerHTML=LANES.map(([n,cs],i)=>`<button data-l="${i}" aria-pressed="${i===at}">${n} ${cs.filter(show).length}</button>`).join("");
- document.querySelectorAll("#tools button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===kind));
+ $("f-kind").value=kind;$("f-area").value=part;
 };
+const pick=(id,all,l)=>$(id).innerHTML=`<option value="">${all}</option>`+l.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");
+pick("f-kind","All types",Object.entries(TYPES));pick("f-area","Every part",[...new Set([...done,...todo,...WORK].map(area))].sort().map(a=>[a,a]));
 let at=0;
 $("log").innerHTML=REL.map((r,i)=>`<li class="rel" id="u${i+1}"><div><strong>v${VER[i]}</strong><time>${when(r[0],{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</time>${i===REL.length-1?"<small>Live now</small>":i<49?`<small>Update ${i+1}</small>`:""}</div><div><h2>${esc(r[1].replace(/^(Update|Release) \d+: /,"").replace(/^./,c=>c.toUpperCase()))}</h2><ul>${r[2].map(x=>`<li><b>${x[0]==="F"?"New":x[0]==="X"?"Fixed":"Your report"}:</b> ${esc(x[1])}${x[2]?`. ${esc(x[2])}`:""}</li>`).join("")}</ul></div></li>`).reverse().join("");
 const view=()=>{const h=location.hash.slice(1),m=/^update-(\d+)$/.exec(h),rel=h==="releases"||!!m;for(const v of["board","releases"]){const on=(v==="releases")===rel;$("v-"+v).hidden=!on;$("t-"+v).setAttribute("aria-selected",on)}if(m&&$("u"+m[1]))$("u"+m[1]).scrollIntoView();};
 const go=h=>{if(location.hash==="#"+h)view();else location.hash=h};
 $("t-board").onclick=()=>go("board");$("t-releases").onclick=()=>go("releases");
-$("tools").onclick=e=>{const b=e.target.closest("button");if(b){kind=b.dataset.k;draw()}};
+$("f-kind").onchange=e=>{kind=e.target.value;draw()};$("f-area").onchange=e=>{part=e.target.value;draw()};
 $("find").oninput=e=>{find=e.target.value.trim().toLowerCase();draw()};
 $("lanes").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.r)go("update-"+b.dataset.r);if(b.dataset.build)ask(b.dataset.build);if(b.dataset.back)back(b)};
 $("jump").onclick=e=>{const b=e.target.closest("button");if(b)$("lane"+b.dataset.l).scrollIntoView({inline:"start",block:"nearest"})};
-$("lanes").onscroll=e=>{const w=e.target,n=Math.min(2,Math.round(w.scrollLeft/(w.firstElementChild.offsetWidth+12)));if(n!==at){at=n;document.querySelectorAll("#jump button").forEach((b,i)=>b.setAttribute("aria-pressed",i===n))}};
+$("lanes").onscroll=e=>{const w=e.target,n=Math.min(3,Math.round(w.scrollLeft/(w.firstElementChild.offsetWidth+12)));if(n!==at){at=n;document.querySelectorAll("#jump button").forEach((b,i)=>b.setAttribute("aria-pressed",i===n))}};
 // Building a card.
 let asked=null;
 const ask=(id,note="")=>{const c=todo.find(c=>c.id===id);if(!c)return;asked=c;$("ask-t").textContent="Build: "+c.t;$("ask-p").textContent=c.p;$("note").value=note;$("ask-e").textContent="";if(!$("ask").open)$("ask").showModal()};
@@ -220,8 +241,8 @@ const link=async()=>{
 };
 setInterval(()=>{if(owner&&todo.some(busy)&&!document.querySelector("[data-sure]"))draw()},60000);
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({kind,find,card:$("ask").open&&asked?asked.id:"",note:$("note").value}));
+hot?.snapshot?.(()=>({kind,part,find,card:$("ask").open&&asked?asked.id:"",note:$("note").value}));
 addEventListener("hashchange",view);draw();view();link();
-hot?.ready?.(d=>{if(!d)return;kind=d.kind||"";find=d.find||"";$("find").value=find;draw();if(d.card)ask(d.card,d.note)});
+hot?.ready?.(d=>{if(!d)return;kind=d.kind||"";part=d.part||"";find=d.find||"";$("find").value=find;draw();if(d.card)ask(d.card,d.note)});
 }
 </script></body></html>
