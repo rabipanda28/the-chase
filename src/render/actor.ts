@@ -106,7 +106,7 @@ export class Actor {
   /** World position the bat should meet, with the action time of contact. */
   contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number }; /** How near the ball has pitched: 1 for one a stride gets right to, 0 for one it never will. */ full?: number; /** What went wrong with it, acted out. */ fault?: Fault | null } | null = null;
   /** Worked out once for each ball. */
-  private across = { of: null as Actor['contact'], by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, reach: 0, line: 0, gone: 0, foot: null as { x: number; z: number } | null, hands: undefined as Action['hands'] };
+  private across = { of: null as Actor['contact'], stay: 0, drop: 0, swing: false, ease: 0, eye: 0, by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, reach: 0, line: 0, gone: 0, foot: null as { x: number; z: number } | null, hands: undefined as Action['hands'] };
   /** Keep the head turned to a world point. */
   look: THREE.Vector3 | null = null;
   /** A batter's eyes, on the ball all the way from the hand on to the bat and for a moment where it was hit. */
@@ -180,7 +180,7 @@ export class Actor {
     this.time += dt; this.srcT += dt * ('clip' in this.src ? this.src.speed : this.rate); this.fadeT += dt;
     this.rig.step = dt * 2.4; this.evaluate(this.next);
     if (this.fadeT < this.fade) { const s = this.fadeT / this.fade; Rig.mix(this.from, this.next, s * s * (3 - 2 * s), this.cur); } else this.cur.copy(this.next);
-    if (this.look) { this.turnHead(); this.keen = 0; } else this.eyes(dt);
+    if (this.look) { this.turnHead(dt); this.keen = 0; } else { this.seen = false; this.eyes(dt); }
     this.plant(dt);
     this.rig.apply(this.cur); this.flaps();
     if (this.bat) { this.bat.position.copy(this.cur.bat); this.bat.quaternion.copy(this.cur.batQ); }
@@ -251,11 +251,21 @@ export class Actor {
     if (this.contact && s.act.usesBat) {
       // The bat meets the ball in an instant, but the body gets across to it in good time and comes back slowly.
       const u = this.srcT - this.contact.t; w = Math.exp(-((u / this.contact.width) ** 2)); move = THREE.MathUtils.smoothstep(u, -0.4, -0.1) * (1 - THREE.MathUtils.smoothstep(u, 0.08, 0.5)); T4.copy(this.contact.at); this.group.worldToLocal(T4);
-      this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7)); this.across.gone = THREE.MathUtils.smoothstep(u, -0.42, -0.1); this.across.slide = this.across.tread * (s.act.kneel ? 1 : s.act.drag ?? 0);
+      this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7)); this.across.gone = THREE.MathUtils.smoothstep(u, -0.42, -0.1); this.across.slide = this.across.tread * (s.act.kneel ? 1 : s.act.drag ?? 0); this.across.stay = s.act.flat && u > 0 ? 1 - THREE.MathUtils.smoothstep(u, 0.14, 0.5) : 0; this.across.ease = THREE.MathUtils.smoothstep(u, 0, 0.07);
     }
     if (move && this.across.of !== this.contact) {
-      const at = clonePose(), c = this.contact!; sampleAction(s.act, c.t, at); this.across.of = this.contact; this.across.hands = s.act.hands;
+      const at = clonePose(), c = this.contact!; sampleAction(s.act, c.t, at); this.across.of = this.contact; this.across.hands = s.act.hands; this.across.swing = !!s.act.still;
       const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.line = T5.y < 0.6 ? T5.x : 9; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.foot = null;
+      this.across.eye = 0;
+      if (s.act.stride && c.fault !== 'head') {
+        // The head goes to the line of the ball, and the body under it, when the hands could have reached without.
+        const eye = this.rig.joint(o, 'Head', T2), over = T5.x - eye.x, by = THREE.MathUtils.clamp(over - Math.sign(over) * 0.09, -0.15, 0.12); if (Math.abs(over) > 0.09) { this.across.by.x += by; this.across.grip.x -= by; this.across.eye = by; }
+      }
+      if (s.act.still && !c.fault) {
+        // The head stays near where it was in the stance, and the arms make up the difference. Reaching for the ball is settled again after this, so it never comes off the end of the bat.
+        const eye = this.rig.joint(o, 'Head', T2), x = eye.x + 0.05, z = eye.z + 0.15, far = Math.hypot(x, z), k = far > 0.09 ? Math.min(0.2, far - 0.09) / far : 0;
+        this.across.by.x -= x * k; this.across.grip.x += x * k; this.across.by.z -= z * k; this.across.grip.z += z * k;
+      }
       if (s.act.stride && T5.y < 0.75 && T5.x < 0.24) {
         // To the pitch of the ball: the foot lands beside its line, just inside it so the bat has room to come through, and short of the ball if it has not pitched near enough to get to.
         const yaw = (at.lf[3] * Math.PI) / 180, x = T5.x + 0.19 - 0.134 * Math.sin(yaw), z = T5.z - 0.1 - 0.1 * (1 - (c.full ?? 0.5)); this.across.foot = { x: THREE.MathUtils.clamp(x - at.lf[0], -0.62, 0.24), z: THREE.MathUtils.clamp(z - at.lf[2] - (c.fault === 'foot' ? 0.5 : 0), c.fault === 'foot' ? -0.54 : -0.25, 0.4) };
@@ -295,14 +305,20 @@ export class Actor {
     }
     const k = this.keen * this.keen * (3 - 2 * this.keen); Q3.fromArray(this.cur.q, i).slerp(this.gaze, k * 0.95).toArray(this.cur.q, i); const nk = this.rig.i('Neck') * 4; Q2.copy(cq).slerp(Q3, 0.5); Q3.fromArray(this.cur.q, nk).slerp(Q2, k).toArray(this.cur.q, nk);
   }
-  private turnHead() {
-    const h = this.rig.joint(this.cur, 'Head', T1); T2.copy(this.look!); this.group.worldToLocal(T2).sub(h);
-    const i = this.rig.i('Head') * 4, cq = Q1.fromArray(this.cur.q, this.rig.i('Spine2') * 4), f = T3.set(0, 0, 1).applyQuaternion(cq), cy = Math.atan2(f.x, f.z);
-    let yaw = Math.atan2(T2.x, T2.z) - cy; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw = THREE.MathUtils.clamp(yaw, -1.25, 1.25) + cy;
-    const pitch = THREE.MathUtils.clamp(-Math.atan2(T2.y, Math.hypot(T2.x, T2.z)), -0.5, 0.6);
-    Q2.setFromEuler(E.set(pitch, yaw, 0, 'YXZ')); Q3.fromArray(this.cur.q, i).slerp(Q2, 0.8).toArray(this.cur.q, i);
-    const nk = this.rig.i('Neck') * 4; Q2.copy(cq).slerp(Q3, 0.5).toArray(this.cur.q, nk);
+  /** A fielder's eyes stay on the ball until it is safely held: right down to the boots, or as far back as a neck goes. */
+  private turnHead(dt: number) {
+    const i = this.rig.i('Head') * 4, h = this.rig.joint(this.cur, 'Head', T1); h.y += 0.08; T2.copy(this.look!); this.group.worldToLocal(T2);
+    // In the last few metres they look to where they will take it, and watch it in there.
+    if ('act' in this.src && !this.src.act.usesBat) { this.rig.joint(this.cur, 'L Finger2', T4).lerp(this.rig.joint(this.cur, 'R Finger2', T5), 0.5); const d = T4.distanceTo(T2); if (d < 6) T2.lerp(T4, THREE.MathUtils.smoothstep(6 - d, 0, 5)); }
+    T2.sub(h); if (Math.hypot(T2.x, T2.z) < 0.3) T2.z = Math.max(T2.z, 0.25); // Overhead or at the chest: no turning round after it.
+    const cq = Q1.fromArray(this.cur.q, this.rig.i('Spine2') * 4), f = T3.set(0, 0, 1).applyQuaternion(cq), cy = Math.atan2(f.x, f.z), down = Math.asin(THREE.MathUtils.clamp(-f.y, -1, 1));
+    let yaw = Math.atan2(T2.x, T2.z) - cy; yaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -1.25, 1.25) + cy;
+    Q2.setFromEuler(E.set(THREE.MathUtils.clamp(-Math.atan2(T2.y, Math.hypot(T2.x, T2.z)), Math.max(-0.95, down - 1.0), Math.min(1.2, down + 0.75)), yaw, 0, 'YXZ'));
+    // The head comes round over a few frames rather than in one.
+    if (!this.seen) this.gaze.fromArray(this.cur.q, i); this.seen = true; this.gaze.slerp(Q2, 1 - Math.exp(-Math.max(dt, 0) * 20));
+    Q3.copy(this.gaze).toArray(this.cur.q, i); const nk = this.rig.i('Neck') * 4; Q2.copy(cq).slerp(Q3, 0.5).toArray(this.cur.q, nk);
   }
+  private seen = false;
 
   /** Moves the actor's origin forward without moving the body, so an action that travels can hand over to a clip. */
   shiftRoot(z: number) {

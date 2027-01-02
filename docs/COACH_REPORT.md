@@ -4,6 +4,86 @@ Bugs in how players bat, bowl and field, for fixing. The coaching points are in 
 
 To see a bug: run `npx vite --port 5173`, then the `look` command given. It saves a picture from the player's right, front and left. SHOTS stands for `forwardDefence,backFootDefence,pull,hook,squareCut,coverDrive,onDrive,sweep`. After an update that changes results, a ball number can show something else: run the tool on the same seeds for a fresh example.
 
+## Round 2, 2 January 2027 (Update 48)
+
+All eight bugs from Round 1 were worked on. Checked on the same eight matches (180 balls), eight new ones (seeds 41-48, 177 balls) and two more for the off-spinner (seeds 32 and 36, 48 balls). Pictures were opened for all eight, and for the two extra fixes. "Before" is Update 47 on the same seeds.
+
+**After this round, before the release**, three of the five new bugs were worked on. Counted by the person who fixed them, not by the coach again:
+
+- **Bug 1, bent front arm:** better, not gone. The ball is met further in front. The usual elbow is 125 degrees on the old seeds and 118 to 120 on seeds 41-48 (107 in this round, 140 in Update 47); the worst is 82. On good length and shorter the head is still over 15 cm on 2 pulls: seed 25, ball 3 (18 cm) and seed 41, ball 28 (21 cm). The bat now climbs 11 to 20 cm on a few full balls (1 of 21, 2 of 24), because the hands no longer drop so low that the batter squats after the shot.
+- **Bug 2, overthrow pick-ups:** fixed. 14 and 18 degrees on the two balls below, which were 64 to 69.
+- **Bug 5, lofted reverse sweep:** fixed. The knee stays down to the finish in the pictures.
+- **Bugs 3 and 4** are still open.
+
+| Bug from Round 1 | Before | Now, same seeds | New seeds | Verdict |
+|---|---|---|---|---|
+| 1. Keeper's eyes on a delivery | 12 of 12 wrong | 0 of 12 | 0 of 17 | Fixed |
+| 1. Catches and throws taken | 42 of 44 low ones wrong; seeds 21-24 alone, 34 of 44 at any height | 0 of 70 | 7 of 71 | Fixed, except overthrows (bug 2 below) |
+| 2. Bat flat for a high ball | 83 degrees | 31 degrees, same ball | did not come up | Fixed. The hands jerk up (bug 4 below) |
+| 3. Bat climbs on a pull or cut kept down | 14 of 21 | 1 of 21, by less than 1 cm | 0 of 24 | Fixed |
+| 4. Head moves while pulling | 12 of 13 | 1 of 13 | 3 of 14 | Fixed, but the front arm is now bent (bug 1 below) |
+| 5. Overarm from close in | 4 of 4 | 0 of 4 | 0 of 5 | Fixed |
+| 6. Off-spinner's back foot | 56 degrees | not bowled | 30 degrees (seed 47), 27 (32, 36) | Fixed |
+| 7. Head inside the ball on front-foot shots | 9 of 23 | 0 of 23 | 0 of 24 | Fixed |
+| 8. No knee down | 4 of 19 | 3 of 19 | 2 of 15 | Fixed for a fielder who is set. See the note |
+
+- **Bug 4:** on good length and shorter, 1 of 22 pulls is over 15 cm (21 cm). The rest over the limit are full, wide balls that the batter has to reach for.
+- **Bug 8:** do not compare this with "9 of 38" in Round 1. The tool now measures the ball's speed better, so fewer balls count as hard hit, and both columns here use the new way. By the old way it is 9 of 38 before and 8 of 38 now. The new long barrier looks right, but it was used only 3 times in 19, and once in 15 on the new seeds. Most of the others get a knee low in the ordinary pick-up. Of the five still counted, three had run 4 to 15 m and two were bowlers with about 0.6 s. None was waiting for the ball. One of the bowlers (seed 21, ball 23) has the knee down in the picture, so that reading is in doubt.
+
+**The two other fixes**
+- **Reverse sweep, back leg crammed into the front leg:** fixed. From the normal camera there is now a clear gap between the legs, the front leg no longer leans over after the shot, and the back knee is out to the side. Looked at along the ground, in the air, and to a wider ball.
+- **Dive for the crease, pads facing the sky:** fixed. Both pads face the ground all the way through the dive, and turn forward again as the batter gets up.
+
+### 1. The front arm is bent on the pull (medium, came in with the fix for the moving head)
+- **Seen:** 10 of 13 pulls on the same seeds, before 4 of 13. New seeds 11 of 14. Cuts have not changed.
+- **Should be / is:** long arms (V20). The front elbow is usually 107 degrees, before 140. At worst 64, with the elbow stuck out and the hands close to the body.
+- **Replay:** `node tools/coach.cjs look 47 3 Adwentide pull 0.62 medium SHOTS` and `node tools/coach.cjs look 21 5 Wrenfield pull 0.613`
+- **Cause:** the new `still` part in `actor.ts` and the new hip positions in `pull` and `pullUp` in `poses.ts`. The head stays back, but the hands stay near the body for a straight ball. Of the same 13 pulls, 12 have a more bent front arm than before and none is straighter.
+- **Done when:** the usual front elbow is over 120 degrees, with the head still under 15 cm on good length and shorter, and the bat still climbing less than 6 cm.
+
+### 2. A fielder picking up an overthrow looks ahead, not at the ball (small)
+- **Seen:** 6 of 6, all on the new seeds. None came up on the old ones. This is an old gap, not caused by the fixes.
+- **Should be / is:** eyes on the ball (V33). The face is 64 to 69 degrees off it.
+- **Replay:** `node tools/coach.cjs look 41 4 Hollowmere CATCH 0.3` and `node tools/coach.cjs look 48 9 Reedholm CATCH 0.3 medium SHOTS`
+- **Cause:** the overthrow part of `director.ts` clears `who.look` and then plays `CATCH_LOW` without giving the fielder the ball to look at.
+- **Done when:** under 35 degrees on these.
+
+### 3. The front-foot block is laid back for a ball that bounces up (small)
+- **Seen:** 2 of 4 front-foot blocks. One is on the old seeds and has not changed.
+- **Should be / is:** bat angled down beside the pad (V15-16). It is 42 and 51 degrees from upright, with the handle far out in front of the face. Our limit is 35.
+- **Replay:** `node tools/coach.cjs look 48 1 Adwentide forwardDefence 0.621 medium SHOTS` and `node tools/coach.cjs look 27 1 Everwend forwardDefence 0.624 medium SHOTS`
+- **Cause:** not proven. Likely the hands may not go high enough for this stroke, as it was for the back-foot block, whose fix was to raise that limit.
+- **Done when:** the lean is 5 to 35 degrees on both balls.
+
+### 4. Blocking a high ball, the hands jerk up and down (small, rare, came in with the fix)
+- **Seen:** once.
+- **Should be / is:** hands rise with the ball and stay there (V17). They go from the chest to above the helmet and back to the chest in under a quarter of a second. The bat is upright and meets the ball, so a still picture looks right.
+- **Replay:** `node tools/coach.cjs look 28 2 Thornquill backFootDefence 0.54 medium SHOTS`, then the same with 0.6 and 0.72.
+- **Cause:** the pull towards the ball in `actor.ts` lasts only an instant, and the hands now have further to go.
+- **Done when:** the hands are still above the shoulders 0.1 s after contact.
+
+### 5. In the lofted reverse sweep the back knee leaves the ground at the finish (small)
+- **Seen:** on the one ball drawn. The knee joint goes from 11 cm up to 24 cm as the hands finish high. Along the ground it stays at 9 to 15 cm. Not known if it did this before.
+- **Should be / is:** not taught in either book. By eye, the knee should stay down.
+- **Cause:** not proven. Likely the hips being lifted after the high hands.
+- **Done when:** the knee joint stays under 16 cm until the batter gets up.
+
+### Watch, not reported as bugs
+- **Back leg bent on drives:** 5 of 23, before 3 of 23, and 10 of 24 on the new seeds. Moving the head over the ball may cost a little here. It looks fine in pictures.
+- **Front arm in the overarm throw:** 28 of 64 over our limit of 30 degrees, before 29 of 66, and 37 of 60 on the new seeds. Usually 30 or 31, so it sits on the limit. It looks fine.
+- **Left elbow in the sweep:** reported to jump about 35 cm in one frame just before contact. On the ball drawn, frame by frame, it moved 14 cm at most and no jump could be seen.
+
+### The measuring tool was changed
+The changes are fair and hide nothing that was found.
+- **Speed of a hard-hit ball:** the old way read about 55% too fast, because the drawn ball is pulled on to the hands at the end. Against the ball's speed just before, the new way is usually within 10%. It still reads high for the very fastest. It does halve the number of balls counted, which is why old and new counts must not be mixed.
+- **Long barrier and underarm throw:** the knee, hands and eyes are checked on the barrier as on any pick-up. Leaving the overarm checks out of an underarm throw is right.
+- **Gap:** the underarm throw is only checked for a hand below the shoulder. Add two checks: throwing-side foot ahead, and hips low (V36).
+
+### Not checked
+- Whether an underarm throw arrives on time, diving and sliding stops, stumpings, running, and left-handers.
+- Real dives in a match: the dive was played on its own. The real size on a phone was not checked either.
+- The hook, flick, late cut and ramp were not looked at this time.
+
 ## Round 1, 1 January 2027 (Update 46)
 
 199 balls from eight computer matches on medium: seeds 21-24 as the computer plays them, 25-28 starting with SHOTS. The same seeds were watched just before Update 46 (224 balls), shown as "before". Worst first.

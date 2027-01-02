@@ -19,6 +19,8 @@ import { BAT_SWEET, type Action } from './rig';
 import { buildStadium, focusShadows, type Stadium } from './stadium';
 import type { Stage } from './stage';
 
+/** Nearer the stumps than this, a fielder throws underarm. */
+const CLOSE = 12;
 /** Everything needed to perform one ball. The same object is used live and for the replay. */
 interface Script {
   delivery: Delivery; field: FieldSetting; shot: ShotId; lofted: boolean; punch?: boolean; contact: BallRecord['contact']; /** How the body shows what went wrong. */ fault?: Fault | null; cost?: Cost; hit: HitResult | null;
@@ -382,7 +384,7 @@ export class Director {
     st.look = null;
     // Eyes on the ball out of the hand, down to where it meets the bat, and a moment longer: the head lifts after the shot, not before it.
     if (stroke !== 'ramp') { const eye = this.ball.position.clone(); this.ev(0.02, () => { st.watch = eye; }); this.movers.push((t) => { eye.copy(f.at(Math.min(tc, t + 0.06), tmp)); /* A little ahead of it, as eyes are. */ if (t > tc + 0.2 && st.watch === eye) st.watch = null; }); }
-    this.ev(0.02, () => { bowler.look = null; });
+    this.ev(0.02, () => { bowler.look = null; keeper.look = this.ball.position; });
     if (f.pitch) this.ev(f.tBounce, () => this.sfx('bounce'));
     // Bowler follows through and jogs to a halt.
     const on = d.kind === 'pace' ? 1.2 : 0.4; this.ev(1.35 - P.RELEASE_T, () => { if (this.offEarly) return; this.stepOut(bowler); bowler.clip('walk', 0.9, 0.3); });
@@ -493,9 +495,11 @@ export class Director {
       const spot = s.field.spots[h.fielder], g = ballAt(h.path, h.dropped ? dropU : cr), high = g.y > 1.15, flying = inAir(h) || h.dropped, keeper = h.fielder === 1;
       const actT = h.dropped ? dropU : cr, far = Math.hypot(g.x - spot.x, g.z - spot.z), pace = far / Math.max(0.3, actT - CONFIG.fielding.reaction), full = this.stretch, reach = full === 'dive' ? P.STRETCH.reach * taker.scale : full ? 0.42 : high ? 0.32 : 0.5;
       // On the move they take it in front of them, facing the way they are running. Otherwise they face the bat, as does a bowler with no time to turn.
-      const quick = h.fielder === 0 && actT < 0.78, dir = full || (!quick && far > 1.2 && pace > (flying ? 4.5 : 2.2)) ? Math.atan2(g.x - spot.x, g.z - spot.z) : Math.atan2(0 - g.x, CREASE_Z - g.z);
+      // Hit hard, with time to get behind it and set: a knee goes down.
+      const near = Math.max(0, actT - 0.05), then = ballAt(h.path, near), rush = Math.hypot(g.x - then.x, g.z - then.z) / (actT - near || 1), down = !full && !flying && !keeper && h.fielder !== 0 && rush > 9.5 && actT > 0.62 && far / (actT - 0.3 - CONFIG.fielding.reaction) < 6.5;
+      const quick = h.fielder === 0 && actT < 0.78, dir = full || (!quick && !down && far > 1.2 && pace > (flying ? 4.5 : 2.2)) ? Math.atan2(g.x - spot.x, g.z - spot.z) : Math.atan2(0 - g.x, CREASE_Z - g.z);
       const tx = g.x - Math.sin(dir) * reach, tz = g.z - Math.cos(dir) * reach, sx = spot.x, sz = spot.z, dd = Math.hypot(tx - sx, tz - sz); this.makeWay(sx, sz, tx, tz, tc + 0.15);
-      const lead = full === 'dive' ? P.STRETCH.take : full ? 0.24 : flying ? P.CATCH_T : 0.2, t1 = full ? tc + actT : tc + Math.max(Math.min(0.38, actT - 0.03), actT - (flying ? 0.28 : 0.18)), t0 = Math.min(tc + CONFIG.fielding.reaction, Math.max(tc + 0.02, t1 - 0.32), t1 - 0.05, h.fielder === 0 ? Math.max(tc + 0.1, t1 - Math.hypot(tx - 0.55, tz + 8) / 5.5) : Infinity); /* A bowler is already moving, so for one hit back at them they go at once instead of bursting after it. */ this.keeperGo = keeper ? (tx < 0.15 ? -1 : 1) : 0; this.heading = keeper ? null : { a: taker, x: tx, z: tz, from: taker.group.position.x, until: tc + actT + 0.6, at: (t, out) => (moving ? out.set(X0 + (tx - X0) * along(t), 0, Z0 + (tz - Z0) * along(t)) : out.copy(taker.group.position)) };
+      const lead = full === 'dive' ? P.STRETCH.take : full ? 0.24 : flying ? P.CATCH_T : down ? P.BARRIER_T : 0.2, t1 = full ? tc + actT : tc + Math.max(Math.min(0.38, actT - 0.03), actT - (flying ? 0.28 : down ? 0.3 : 0.18)), t0 = Math.min(tc + CONFIG.fielding.reaction, Math.max(tc + 0.02, t1 - 0.32), t1 - 0.05, h.fielder === 0 ? Math.max(tc + 0.1, t1 - Math.hypot(tx - 0.55, tz + 8) / 5.5) : Infinity); /* A bowler is already moving, so for one hit back at them they go at once instead of bursting after it. */ this.keeperGo = keeper ? (tx < 0.15 ? -1 : 1) : 0; this.heading = keeper ? null : { a: taker, x: tx, z: tz, from: taker.group.position.x, until: tc + actT + 0.6, at: (t, out) => (moving ? out.set(X0 + (tx - X0) * along(t), 0, Z0 + (tz - Z0) * along(t)) : out.copy(taker.group.position)) };
       // A fielder whose way crosses that of a batter on the run checks for a moment, or hurries, so the two miss each other. They still reach the ball on time.
       let hold: { a: number; b: number; c: number; d: number } | null = null, looked = false;
       const along = (t: number) => travel(t - t0 - (hold ? hold.d * ease((t - hold.a) / (hold.b - hold.a)) * (1 - ease((t - hold.b) / (hold.c - hold.b))) : 0), t1 - t0, full ? 1 : 0.12);
@@ -537,7 +541,7 @@ export class Director {
       this.ev(tc + actT - lead, () => {
         // Hands go out from where the follow-through has carried them, not from where it began.
         if (h.fielder === 0 && 'act' in taker.playing && !this.offEarly) { this.offEarly = true; this.stepOut(taker); }
-        taker.act(full === 'dive' ? P.DIVE_STOP(Math.max(0.06, g.y / taker.scale)) : full ? P.SLIDE_STOP : flying ? P.catchAt(g.y / taker.scale) : P.PICKUP, 0.12);
+        taker.act(full === 'dive' ? P.DIVE_STOP(Math.max(0.06, g.y / taker.scale)) : full ? P.SLIDE_STOP : flying ? P.catchAt(g.y / taker.scale) : down ? P.BARRIER : P.PICKUP, 0.12);
       });
       if (full) {
         this.ev(tc + actT, () => { const gap = this.hands(taker, H1, H2).distanceTo(tmp.set(g.x, Math.max(0.036, g.y), g.z)); if (gap > 0.6) this.faults.push(`${full} ended ${gap.toFixed(2)} m from the ball`); });
@@ -747,8 +751,8 @@ export class Director {
     if (!self) {
       this.ev(Math.max(now, tc + 0.6), () => { const rx = end === 'striker' ? 0.35 : 0.42, rz = stumpsZ + hz * near * 0.85, x0 = receiver.group.position.x, z0 = receiver.group.position.z, y0 = receiver.group.rotation.y, t0 = this.t - this.lastDt, far = Math.hypot(rx - x0, rz - z0), t1 = Math.max(t0 + 0.4, Math.min(arrive - (swept ? P.STUMP_T.hit : 0.35), t0 + 0.35 + far / 5.4)), { vx, vz } = this.velocity(receiver), step1 = arrive - 0.15, step0 = Math.max(relT + 0.12, step1 - 0.8); this.receiver = receiver; if (off) this.ev(Math.max(step0, t1), () => this.locomote(receiver, Math.abs(off) / (step1 - step0))); if (far > 0.3) this.locomote(receiver, Math.min(6.5, far / (t1 - t0))); this.movers.push((t) => { const q = travel(t - t0, t1 - t0, 0), on = brake(1, t - t0, 0.3), run = far > 0.6 ? Math.atan2(rx - x0, rz - z0) : y0, to = swept ? (hz * near > 0 ? Math.PI : 0) : Math.atan2(h.at.x - rx, h.at.z - rz); const y = y0 + angle(run - y0) * ease((t - t0) / turnFor(run - y0)); receiver.place(x0 + vx * on + (rx - x0 - vx * 0.15) * q + (off ? off * ease((t - step0) / (step1 - step0)) : 0), z0 + vz * on + (rz - z0 - vz * 0.15) * q, y + angle(to - y) * ease((t - t1 + 0.35) / Math.max(0.4, turnFor(to - y)))); }); if (swept) this.ev(arrive - P.STUMP_T.hit, () => { const k = receiver.scale, g = receiver.group.position, side = hz * near > 0 ? -1 : 1; receiver.look = this.ball.position; receiver.act(P.KEEPER_STUMP(((to.x - g.x) * side) / k, takeY / k, (-g.x * side) / k, Math.abs(g.z - stumpsZ) / k), 0.12); });
         else this.ev(arrive - 0.35, () => { receiver.look = this.ball.position; if (!wild) receiver.act(loose ? P.catchAt(takeY / receiver.scale) : P.CATCH_LOW, 0.2, 0.05); }); });
-      if (this.stretch === 'slide') this.turn(taker, 0, stumpsZ, gT + 0.06, THREE.MathUtils.clamp(armT - gT, 0.45, 0.75)); /* Round on the slide and up facing the throw, not a spin on one knee. */ else this.turn(taker, 0, stumpsZ, Math.max(gT + (this.stretch ? 0.32 : 0.1), armT - 0.22)); this.ev(armT, () => { taker.look = null; taker.act(P.THROW, 0.12); this.sfx('throw', 0.4); }); this.ev(armT + P.THROW.dur, () => { if (!('clip' in taker.playing)) { taker.look = this.ball.position; taker.clip('idle1', 1, 0.45); } });
-    } else { this.turn(taker, 0, stumpsZ, gT + 0.15); this.ev(gT + 0.4, () => { if (out || miss) taker.act(P.THROW, 0.12); else taker.clip('idle1', 1, 0.3); }); }
+      if (this.stretch === 'slide') this.turn(taker, 0, stumpsZ, gT + 0.06, THREE.MathUtils.clamp(armT - gT, 0.45, 0.75)); /* Round on the slide and up facing the throw, not a spin on one knee. */ else this.turn(taker, 0, stumpsZ, Math.max(gT + (this.stretch ? 0.32 : 0.1), armT - 0.22)); this.ev(armT, () => { taker.look = null; taker.act(throwM < CLOSE ? P.THROW_UNDER : P.THROW, 0.12); this.sfx('throw', 0.4); }); this.ev(armT + P.THROW.dur, () => { if (!('clip' in taker.playing)) { taker.look = this.ball.position; taker.clip('idle1', 1, 0.45); } });
+    } else { this.turn(taker, 0, stumpsZ, gT + 0.15); this.ev(gT + 0.4, () => { if (out || miss) { taker.look = null; taker.act(throwM < CLOSE ? P.THROW_UNDER : P.THROW, 0.12); } else taker.clip('idle1', 1, 0.3); }); }
     // Too late to run anyone out alone, with nobody behind the stumps to throw to: they keep hold of it.
     if (miss === 'wide') {
       // A hand's width from the stumps, on the side away from whoever is waiting behind them.
@@ -812,7 +816,7 @@ export class Director {
       this.heading = { a: who, x: w.at.x, z: w.at.z, from: x0, until: got, at: (t, o) => { const q = go * travel(t - t0, got - t0, 0.15); return o.set(x0 + Math.sin(to) * q, 0, z0 + Math.cos(to) * q); } };
       this.movers.push((t) => { const q = go * travel(t - t0, got - t0, 0.15), on = brake(1, t - t0, 0.3), past = brake(0.6, t - got, 0.45); who.place(x0 + Math.sin(to) * (q + past) + vx * on, z0 + Math.cos(to) * (q + past) + vz * on, t < got ? y0 + angle(to - y0) * ease((t - t0) / 0.3) : who.group.rotation.y); });
     });
-    this.ev(got - 0.3, () => { who.act(P.CATCH_LOW, 0.2, 0.05); });
+    this.ev(got - 0.3, () => { who.look = this.ball.position; who.act(P.CATCH_LOW, 0.2, 0.05); });
     const done = (secs: number) => { this.endAt = Math.max(this.t + 0.1, secs); }, settle = () => { this.ev(got + 0.6, () => { if (!('clip' in who.playing)) who.clip('idle1', 1, 0.4); }); done(got + 0.7); };
     const answer = (x: Overthrow) => { s.run!.loose = x; if (x.took) this.again1(s, x, at, got, who, done); else settle(); };
     if (w.saved) { settle(); return; }
@@ -828,7 +832,7 @@ export class Director {
     const far = Math.hypot(w.at.x, w.at.z - z), least = got + 0.5 + far / 36, arrive = out ? Math.max(least, due - 0.3) : Math.max(at(w.throwTime), least, due + 0.1), rel = Math.max(got + 0.4, arrive - Math.max(0.3, far / 24)), c = this.chase!, mate = this.fielders[w.end === 'striker' ? s.field.spots[1].playerId : s.bowler], taker = mate === who || out ? null : mate;
     this.extra = { from: this.t, home: h, n: s.run!.to }; Object.assign(c, { rel, arrive, out, taker }); c.to.set(out ? 0 : 0.4, out ? 0.6 : 0.95, z + (out ? 0 : Math.sign(z) * 0.4)); this.throwArrive = arrive;
     // The one who chased it may be the one who would take the throw: then they keep hold of it, unless there is a wicket to throw down.
-    const wind = Math.max(got + 0.15, rel - 0.3); this.turn(who, 0, z, got + 0.05, 0.3); if (out || taker) this.ev(wind, () => { who.look = null; who.act(P.THROW, 0.12); this.sfx('throw', 0.4); }); this.ev(wind + P.THROW.dur + 0.1, () => { if (!('clip' in who.playing)) who.clip('idle1', 1, 0.45); });
+    const wind = Math.max(got + 0.15, rel - 0.3); this.turn(who, 0, z, got + 0.05, 0.3); if (out || taker) this.ev(wind, () => { who.look = null; who.act(far < CLOSE ? P.THROW_UNDER : P.THROW, 0.12); this.sfx('throw', 0.4); }); this.ev(wind + P.THROW.dur + 0.1, () => { if (!('clip' in who.playing)) who.clip('idle1', 1, 0.45); });
     if (mate !== who) { const g = mate.group.position, x0 = g.x, z0 = g.z, x1 = 0.4, z1 = z + Math.sign(z) * 0.85, d = Math.hypot(x1 - x0, z1 - z0), t0 = this.t, T = Math.min(arrive - 0.4 - t0, 0.5 + d / 5); if (d > 0.5 && T > 0.3) { this.locomote(mate, d / T); this.movers.push((t) => { const q = travel(t - t0, T, 0); mate.place(x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, t < t0 + T ? Math.atan2(x1 - x0, z1 - z0) : mate.group.rotation.y); }); } this.turn(mate, w.at.x, w.at.z, t0 + Math.max(0.1, T), 0.3); if (taker) this.ev(arrive - 0.35, () => { mate.look = this.ball.position; mate.act(P.CATCH_LOW, 0.2, 0.05); }); }
     if (w.risk > 0) this.ev(Math.max(this.t + 0.5, arrive - 1.3), () => { this.breakEnd = w.end; if (this.cam !== 'replay' && this.cam !== 'stumps') this.setCam('stumps'); });
     if (out) { s.out = true; s.how = 'run out'; this.breakEnd = w.end; this.ev(arrive, () => { this.break(w.end, 0, 1); this.sfx('stumps'); }); this.star = who; this.ending(s, arrive + 0.1); } else done(Math.max(arrive + 0.4, Math.max(...h) + 0.55));

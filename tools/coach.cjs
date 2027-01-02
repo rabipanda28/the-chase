@@ -73,7 +73,7 @@ const RULES = [
 /** Runs in the page: plays on, and calls back with a measured moment. */
 async function watcher({ stopAt }) {
   const P = await import('/src/render/poses.ts'), { Actor } = await import('/src/render/actor.ts'), d = director, V = d.ball.position.constructor, Q = d.ball.quaternion.constructor, D = 180 / Math.PI, C = 8.84;
-  const names = new Map(Object.entries(P.SHOT_ANIMS).map(([k, v]) => [v.act, k])); for (const k of ['LEAVE', 'GUARD', 'TRIGGER', 'READY', 'KEEPER_READY', 'PICKUP', 'THROW', 'SLIDE_STOP', 'BOWL_PACE', 'BOWL_SPIN', 'BOWL_OFF', 'BOWL_LEG', 'BOWL_SLING', 'BOWL_SKID']) names.set(P[k], k);
+  const names = new Map(Object.entries(P.SHOT_ANIMS).map(([k, v]) => [v.act, k])); for (const k of ['LEAVE', 'GUARD', 'TRIGGER', 'READY', 'KEEPER_READY', 'PICKUP', 'BARRIER', 'THROW', 'THROW_UNDER', 'SLIDE_STOP', 'BOWL_PACE', 'BOWL_SPIN', 'BOWL_OFF', 'BOWL_LEG', 'BOWL_SLING', 'BOWL_SKID']) names.set(P[k], k);
   const nameOf = (a) => names.get(a) ?? (a.prone && a.dur === 0.9 ? 'DIVE_STOP' : a.keys[0] === P.CATCH.keys[0] || a.keys[0] === P.CATCH_LOW.keys[0] ? 'CATCH' : a.keys[0].p === P.KEEPER_READY.keys[0].p ? (a.dur === 0.9 ? 'KEEPER_TAKE' : 'KEEPER_STUMP') : '');
   const J = (a, n) => a.jointWorld(n, new V()), ang = (p, q, r) => p.clone().sub(q).angleTo(r.clone().sub(q)) * D, dir = (a, bone, x, y, z) => new V(x, y, z).applyQuaternion(a.rig.rotation(a.cur, bone, new Q())).applyQuaternion(a.group.quaternion);
   const gaze = (a, at) => { const h = J(a, 'Head'), f = dir(a, 'Head', 0, 0, 1); h.y += 0.08; return f.angleTo(at.clone().sub(h)) * D; };
@@ -120,18 +120,18 @@ async function watcher({ stopAt }) {
 
   /* Fielding. The moment of a catch or a pick-up is when the hands are nearest the ball. */
   const reach = (e, a) => {
-    const b = d.ball.position.clone(), h = hands(a), far = Math.max(...h.map((v) => v.distanceTo(b))), near = (h[0].distanceTo(b) + h[1].distanceTo(b)) / 2; e.speed = Math.max(e.speed ?? 0, near > 0.5 ? speed : 0); if (e.best && (e.best.near < 0.12 || near > e.best.near - 0.004)) return; // The first touch, not once it is safely held.
+    const b = d.ball.position.clone(), h = hands(a), far = Math.max(...h.map((v) => v.distanceTo(b))), near = (h[0].distanceTo(b) + h[1].distanceTo(b)) / 2; if (near > 2 || e.speed === undefined) e.speed = speed; /* Before the last stretch, where the drawn ball is closed on to the hands and looks quicker than it is. */ if (e.best && (e.best.near < 0.12 || near > e.best.near - 0.004)) return; // The first touch, not once it is safely held.
     const g = a.group.position, still = e.pos ? Math.hypot(g.x - e.pos.x, g.z - e.pos.z) * 60 : 9;
     const head = J(a, 'Head'); head.y += 0.08; const l = local(a, J(a, 'L Toe0')), r = local(a, J(a, 'R Toe0')); e.best = { near, still, t: a.actTime, m: { farHand: far, gaze: gaze(a, b), hip: J(a, 'Pelvis').y / a.scale, leftAhead: l.z - r.z, knee: Math.min(J(a, 'L Calf').y, J(a, 'R Calf').y), aboveEyes: b.y - head.y, headLine: Math.abs(head.x - b.x) } };
   };
   const reached = (e, a) => {
     const q = e.best; if (!q || q.near > 0.45) return; const k = (...n) => Object.fromEntries(n.map((i) => [i, q.m[i]])), out = (mo, m) => put(mo, a, e.name, q.t, m, { speed: +e.speed.toFixed(1) });
-    if (e.name === 'PICKUP') { out('pickup', k('farHand', 'leftAhead', 'hip', 'gaze')); if (e.speed > 12 && q.still < 2.5) out('hardPickup', k('knee')); } else if (e.name === 'CATCH') { out('catch', k('farHand', 'gaze')); if (q.m.aboveEyes > -0.3) out('highCatch', k('aboveEyes')); } else out('take', k('farHand', 'headLine', 'gaze'));
+    if (e.name === 'PICKUP' || e.name === 'BARRIER') { out('pickup', k('farHand', 'leftAhead', 'hip', 'gaze')); if (e.speed > 12 && q.still < 2.5) out('hardPickup', k('knee')); } else if (e.name === 'CATCH') { out('catch', k('farHand', 'gaze')); if (q.m.aboveEyes > -0.3) out('highCatch', k('aboveEyes')); } else out('take', k('farHand', 'headLine', 'gaze'));
   };
   const toss = (e, a) => {
     const t = a.actTime, p = a.group.position, ends = [10.06, -10.06].map((z) => new V(0, 0.7, z)), look = new V(0, 0, 1).applyQuaternion(a.group.quaternion), aim = ends.sort((x, y) => look.angleTo(x.clone().sub(p).setY(0)) - look.angleTo(y.clone().sub(p).setY(0)))[0], far = Math.hypot(aim.x - p.x, aim.z - p.z), to = aim.clone().sub(p).setY(0);
-    if (!e.a && t >= 0.13) { e.a = 1; const s = J(a, 'L UpperArm'), h = J(a, 'L Hand'), rs = J(a, 'R UpperArm'); put('wind', a, 'THROW', t, { armLevel: h.y - s.y, armOff: h.clone().sub(s).setY(0).angleTo(to) * D, elbow: elbow(a, 'R'), elbowUp: J(a, 'R Forearm').y - rs.y }, { far: +far.toFixed(1) }); }
-    if (!e.b && t >= 0.25) { e.b = 1; const s = J(a, 'R UpperArm'), h = J(a, 'R Hand'), v = h.clone().sub(s); put('letgo', a, 'THROW', t, { armTilt: v.angleTo(new V(0, 1, 0)) * D, weight: weight(a, 'L', 'R') }, { far: +far.toFixed(1) }); if (far < 12) put('nearThrow', a, 'THROW', t, { handUp: v.y }, { far: +far.toFixed(1) }); }
+    if (!e.a && t >= 0.13) { e.a = 1; const s = J(a, 'L UpperArm'), h = J(a, 'L Hand'), rs = J(a, 'R UpperArm'); if (e.name === 'THROW') put('wind', a, e.name, t, { armLevel: h.y - s.y, armOff: h.clone().sub(s).setY(0).angleTo(to) * D, elbow: elbow(a, 'R'), elbowUp: J(a, 'R Forearm').y - rs.y }, { far: +far.toFixed(1) }); }
+    if (!e.b && t >= 0.25) { e.b = 1; const s = J(a, 'R UpperArm'), h = J(a, 'R Hand'), v = h.clone().sub(s); if (e.name === 'THROW') put('letgo', a, e.name, t, { armTilt: v.angleTo(new V(0, 1, 0)) * D, weight: weight(a, 'L', 'R') }, { far: +far.toFixed(1) }); if (far < 12) put('nearThrow', a, e.name, t, { handUp: v.y }, { far: +far.toFixed(1) }); }
   };
 
   const frame = () => {
@@ -143,8 +143,8 @@ async function watcher({ stopAt }) {
     if (wasRun && !r) { B.head = J(d.batter(d.s.striker), 'Head'); const bat = J(d.batter(d.s.striker), 'Spine2'); for (const s of d.s.field.spots) { const a = d.fielders[s.playerId], k = s.slot === 'keeper'; if (s.slot === 'bowler' || (s.deep && !k)) continue; const p = a.group.position, look = new V(0, 0, 1).applyQuaternion(a.group.quaternion), to = bat.clone().sub(p).setY(0); put(k ? 'keeperReady' : 'ready', a, k ? 'KEEPER_READY' : 'READY', a.actTime, k ? { ...crouch(a), offside: p.x } : { ...crouch(a), turned: look.angleTo(to) * D, gaze: gaze(a, bat) }); } }
     wasRun = !!r; if (!live) return;
     for (const a of [...Object.values(d.batters), ...Object.values(d.fielders)]) {
-      const s = a.playing, act = 'act' in s ? s.act : null; let e = seen.get(a); if (e && (e.act !== act || a.actTime < e.last - 0.05)) { if (['PICKUP', 'CATCH', 'KEEPER_TAKE'].includes(e.name)) reached(e, a); e = null; seen.delete(a); } if (!act || !a.group.visible) continue; if (!e) seen.set(a, (e = { act, name: nameOf(act) })); e.last = a.actTime;
-      if (a.role === 'batter') { if (P.SHOT_ANIMS[e.name] && d.running) stroke(e, a); } else if (['PICKUP', 'CATCH', 'KEEPER_TAKE'].includes(e.name)) { reach(e, a); e.pos = a.group.position.clone(); } else if (e.name === 'THROW') toss(e, a);
+      const s = a.playing, act = 'act' in s ? s.act : null; let e = seen.get(a); if (e && (e.act !== act || a.actTime < e.last - 0.05)) { if (['PICKUP', 'BARRIER', 'CATCH', 'KEEPER_TAKE'].includes(e.name)) reached(e, a); e = null; seen.delete(a); } if (!act || !a.group.visible) continue; if (!e) seen.set(a, (e = { act, name: nameOf(act) })); e.last = a.actTime;
+      if (a.role === 'batter') { if (P.SHOT_ANIMS[e.name] && d.running) stroke(e, a); } else if (['PICKUP', 'BARRIER', 'CATCH', 'KEEPER_TAKE'].includes(e.name)) { reach(e, a); e.pos = a.group.position.clone(); } else if (e.name === 'THROW' || e.name === 'THROW_UNDER') toss(e, a);
       if (stopAt && ball === stopAt.ball && a.player.name.includes(stopAt.who) && (e.name === stopAt.name) && a.actTime >= stopAt.at - 0.004) { window.found = a; return true; }
     }
   };
