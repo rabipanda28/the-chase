@@ -121,9 +121,9 @@ export class Screens {
   private toBoard() { this.root.querySelector<HTMLIFrameElement>('#tickets')?.contentWindow?.postMessage({ tickets: this.reports.tickets() }, '*'); }
   reported(back: string) {
     this.reportsBack = back; const R = this.reports, list = [...R.items].reverse(), waiting = R.items.filter((r) => R.unsent(r.id)).length, top = this.current === 'reports' ? this.root.scrollTop : 0;
-    const say = !list.length ? 'Nothing reported yet. Use Report while you play.' : R.state === 'sending' ? 'Saving your reports.' : waiting ? `${S(waiting, 'report')} kept on this device only. Use Copy to send them yourself.` : 'All on the board.';
+    const say = !list.length ? 'Nothing reported yet. Use Report while you play.' : R.state === 'sending' ? 'Saving your reports.' : waiting ? `${S(waiting, 'report')} kept on this device only. ${R.posts ? 'They go by themselves once you are online.' : 'Use Copy to send them yourself.'}` : R.posts ? 'All sent.' : 'All on the board.';
     this.show('reports', `<div class="sheet rep"><h2>Reported balls</h2><p class="dim">${say}</p>${list.map((r) => `<div class="report"><div><b>${esc(r.title)}</b>${whoOf(r) ? `<span class="dim">${esc(whoOf(r))}</span>` : ''}<span>${esc([...r.issues, r.note].filter(Boolean).join('. '))}</span><span class="dim">${r.status === 'fixed' ? 'Fixed' : R.unsent(r.id) ? 'On this device' : 'Saved'}</span></div><button class="tog" data-go="rdel" data-v="${esc(r.id)}">Remove</button></div>`).join('')}
-      <div class="row-b">${btn(back, 'Back', 'go')}${btn('rboard', 'Open the board')}${R.open ? btn('rcopy', 'Copy as text') : ''}</div></div>`); this.root.scrollTop = top;
+      <div class="row-b">${btn(back, 'Back', 'go')}${R.posts ? '' : btn('rboard', 'Open the board')}${R.open ? btn('rcopy', 'Copy as text') : ''}</div></div>`); this.root.scrollTop = top;
   }
   /** The browser would not copy: try the old way, and leave the text up to be selected or photographed if that fails too. True if it was copied. */
   copyBox(text: string): boolean {

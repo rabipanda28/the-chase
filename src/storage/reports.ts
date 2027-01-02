@@ -41,7 +41,7 @@ export class Reports {
   /** 'local' means kept in this browser only. */
   state: 'local' | 'sending' | 'sent' = 'local'; onChange: () => void = () => {};
   /** Whether the person playing made the game. Nobody else can save to its database, unless they are invited to edit it. */
-  owner = false; private waiting = false;
+  owner = false; /** On the public web page, where reports go to the owner's form. */ posts = false; private waiting = false;
   get who() { try { return this.backend?.getItem(WHO) ?? ''; } catch { return ''; } }
   set who(s: string) { try { this.backend?.setItem(WHO, s); } catch { /* asked again next time */ } }
   constructor(private backend: Pick<Storage, 'getItem' | 'setItem'> | null) {
@@ -51,7 +51,7 @@ export class Reports {
     let b: Storage | null = null; try { b = window.localStorage; } catch { b = null; } const r = new Reports(b), c = (window as unknown as { claude?: Claude }).claude;
     if (c?.use) { r.waiting = true; void c.use('db').then((db) => { if (db) return r.connect(db); }).catch(() => {}).finally(() => { r.waiting = false; }); void c.use('user').then((u) => u?.isOwner()).then((o) => { r.owner = !!o; }).catch(() => {}); }
     // On the public web page there is no database, and reports go to the owner's form. The id comes first, as a ball reported while in play is sent again with its result.
-    else if (FORM) void r.connect(formDb(FORM, (x) => `${x.id}\n${r.text(x.id)}`));
+    else if (FORM) { r.posts = true; void r.connect(formDb(FORM, (x) => `${x.id}\n${r.text(x.id)}`)); window.addEventListener('online', () => void r.sync()); }
     return r;
   }
   get open() { return this.items.filter((r) => r.status === 'open').length; }

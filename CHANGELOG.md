@@ -2,6 +2,14 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.35.0] - 2027-01-02
+
+Testers' reports arrive by themselves
+
+### Added
+
+- Testers' reports arrive by themselves. The game has its own web page now, rabipanda28.github.io/the-chase. Anyone can play without a Claude account, and reports go straight to your form
+
 ## [0.34.0] - 2027-01-02
 
 Reports go straight onto the board

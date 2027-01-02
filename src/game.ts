@@ -177,7 +177,7 @@ export class Game {
       device: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, touch: matchMedia('(pointer: coarse)').matches, quality: this.store.data.settings.quality, drawn: [this.stage.canvas.width, this.stage.canvas.height], sound: this.audio.state(), build: import.meta.url.split('/').pop()!.split('?')[0], about: about(), gpu: this.stage.chip() },
     };
     this.reports.put(rep); this.screens.sending(); const b = this.reportFrom, back = b || 'rcancel';
-    void this.reports.arrived(rep.id).then((ok) => { if (this.screens.current !== 'sending') return; if (!ok) this.screens.handOver(this.reports.text(rep.id), rep.id, back); else if (b) this.go(b); else { this.resume(); this.hud.flash('Reported', 'On the board'); } });
+    void this.reports.arrived(rep.id).then((ok) => { if (this.screens.current !== 'sending') return; if (!ok && !this.reports.posts) this.screens.handOver(this.reports.text(rep.id), rep.id, back); else if (b) this.go(b); else { this.resume(); this.hud.flash('Reported', !ok ? 'Goes when you are online' : this.reports.posts ? 'Sent' : 'On the board'); } });
   }
 
   /** `from` sets the situation, and with `balls` the same situation with other balls. */
