@@ -32,7 +32,7 @@ const wayOf = (c: Pick): Way => (c.punch ? 'punch' : c.lofted ? 'lofted' : 'full
 export class Game {
   match: Match | null = null; private paused = false; private token = 0; private bot: Bot | null = null;
   private waits: { left: number; total: number; tick?: (left: number) => void; done: () => void }[] = [];
-  private shotDone: ((s: ShotId) => void) | null = null; private runDone: ((n: number) => void) | null = null; private skippable: (() => void) | null = null; private inReplay = false; private showTags = false; private lastDifficulty: Difficulty;
+  private shotDone: ((s: ShotId) => void) | null = null; private runDone: ((n: number) => void) | null = null; private skippable: (() => void) | null = null; private inReplay = false; private lastDifficulty: Difficulty;
   private talk = new Commentary(); readonly audits: string[] = []; private seedUsed = false;
 
   constructor(private stage: Stage, private dir: Director, private hud: Hud, private screens: Screens, private store: Store, private reports: Reports, private saved: Resume, private audio: GameAudio, private voice: Voice, private dbg: DebugOptions) {
@@ -63,7 +63,7 @@ export class Game {
     if (this.onShow && !this.dbg.skipRender) { this.seen++; if (this.calm && this.seen > 40) return; if (this.seen > 60 && !this.calm) { this.slow += (dt - this.slow) * 0.03; if (this.slow > 0.07) { this.calm = true; document.body.classList.remove('dip'); } } if (this.calm) dt = 0; }
     const steps = this.dbg.speed; for (let i = 0; i < steps; i++) this.step(steps > 1 ? 1 / 30 : dt); if (this.dbg.skipRender) return;
     document.body.classList.toggle('action', ['stumps', 'boundary', 'celebrate', 'leaving', 'finale'].includes(this.dir.view) && !!this.match && !this.shotDone);
-    this.hud.tags(this.showTags && !this.paused ? this.match!.field : null, (v) => this.dir.project(v)); this.hud.marks(!this.paused && this.dir.still && this.inReplay ? this.dir.marked : null); this.stage.render(dt);
+    this.hud.marks(!this.paused && this.dir.still && this.inReplay ? this.dir.marked : null); this.stage.render(dt);
     const run = this.dir.showRun && !!this.match; this.hud.running(run); if (run) this.stage.inset(this.dir.runCam, this.hud.runBox(), this.dir.stadium.people);
   }
   private step(dt: number) {
@@ -146,7 +146,7 @@ export class Game {
   private reelWaits: { left: number; done: () => void }[] = [];
   private endReel() { this.reel++; this.onShow = null; this.reelWaits = []; document.body.classList.remove('dip'); }
 
-  private stopMatch() { this.token++; this.calling = this.waiting = false; this.moreDone = null; this.hud.skip(false); this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); if (!this.onShow) { this.dir.clearGuide(); this.dir.setCam('orbit'); } this.voice.stop(); }
+  private stopMatch() { this.token++; this.calling = this.waiting = false; this.moreDone = null; this.hud.skip(false); this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); if (!this.onShow) { this.dir.clearGuide(); this.dir.setCam('orbit'); } this.voice.stop(); }
   pause() { if (!this.match || this.match.result || this.screens.current || this.paused) return; this.paused = true; this.voice.stop(); this.screens.pause(!!this.daily); }
   private resume() { this.paused = false; this.screens.hide(); }
 
@@ -202,13 +202,13 @@ export class Game {
       const need = m.runsNeeded / Math.max(1, m.ballsLeft), tight = Math.min(1, 0.25 + 0.5 * (1 - m.ballsLeft / 30) + (need > 0.5 && need < 2.6 ? 0.3 : 0)); this.audio.setTension(tight); this.dir.stadium.setExcitement(m.tense ? 0.9 : tight * 0.35);
       h.score(m); h.bowler(m, h.setField(field, first) ? plan(field) : ''); h.clearDelivery(); h.setWay('full', false);
       const pre = unseen ? '' : this.talk.before(m, newOver); unseen = false; if (pre) { if (m.tense) h.talk(''); else h.talk(pre); this.voice.say(pre, this.store.data.settings); }
-      this.dir.showField(field, m.bowlerId, changed || newOver); this.showTags = changed || newOver;
+      this.dir.showField(field, m.bowlerId, changed || newOver);
       if (!go && !(m.tense && !changed && !newOver)) go = await this.between(changed || newOver || m.history[m.history.length - 1]?.wicket ? CONFIG.presentation.fieldShowSeconds : 1.3, () => this.dir.showField(field, m.bowlerId, false)); if (dead()) return; // The longer pause gives a new batter time to reach the crease.
       if (m.tense && !go) {
         // The last over builds: at most two seconds more, from down on the turf. The same tap that bowls skips it.
-        this.showTags = false; const c = this.talk.countdown(m), low = () => { this.dir.setCam('tense'); h.flash(c.big, c.small, undefined, true, true); }; low(); await this.between(m.history[m.history.length - 1]?.wicket ? 2.4 : 1.9, low); h.unflash(); if (dead()) return;
+        const c = this.talk.countdown(m), low = () => { this.dir.setCam('tense'); h.flash(c.big, c.small, undefined, true, true); }; low(); await this.between(m.history[m.history.length - 1]?.wicket ? 2.4 : 1.9, low); h.unflash(); if (dead()) return;
       }
-      this.showTags = false; go = false; this.audio.hush(true);
+      go = false; this.audio.hush(true);
       h.openShots(m, true); h.openShots(m, false); this.dir.lift = Math.min(0.3, h.panelShare * 0.55);
       h.settled(); await this.dir.bowl(delivery, field, m.bowlerId); if (dead()) return;
 
@@ -248,7 +248,7 @@ export class Game {
     const me = this.token, h = this.hud;
     for (;;) {
       this.wantAgain = this.wantBall = false; this.waiting = true; h.skip(true, this.dir.canReplay); await this.pauseFor(secs); if (me !== this.token) return false; this.waiting = false; h.skip(false); if (!this.wantAgain) return this.wantBall;
-      this.showTags = false; await this.showReplay(true); if (me !== this.token) return false; after?.(); secs = 1.6;
+      await this.showReplay(true); if (me !== this.token) return false; after?.(); secs = 1.6;
     }
   }
   private waiting = false; private wantAgain = false; private wantBall = false;

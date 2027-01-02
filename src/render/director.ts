@@ -1038,6 +1038,4 @@ export class Director {
     this.umpires[0].act(P.UMP_READY, 0.3); this.setCam('finale');
   }
 
-  /** Screen positions of the fielders, for name tags. */
-  project(v: { x: number; z: number }, y = 2.3): { x: number; y: number; ok: boolean } { tmp.set(v.x, y, v.z).project(this.stage.camera); return { x: (tmp.x + 1) / 2, y: (1 - tmp.y) / 2, ok: tmp.z < 1 }; }
 }

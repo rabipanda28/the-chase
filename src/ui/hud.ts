@@ -231,10 +231,4 @@ export class Hud {
   }
   /** The Bowl button, with Watch again beside it once there is a ball to watch. */
   skip(on: boolean, again = false) { $('skip').classList.toggle('on', on); $('skip').querySelector<HTMLElement>('[data-act=again]')!.hidden = !again; }
-
-  tags(f: FieldSetting | null, project: ((v: { x: number; z: number }) => { x: number; y: number; ok: boolean }) | null) {
-    const t = document.getElementById('tags')!; if (!f || !project) { if (t.childElementCount) t.innerHTML = ''; return; }
-    if (t.childElementCount !== f.spots.length) t.innerHTML = f.spots.map((s) => `<span class="${s.deep ? 'deep' : ''}">${s.label}</span>`).join('');
-    const solid = ['left', 'radar', 'tools', 'skip', 'board'].map((id) => $(id).getBoundingClientRect()), W = innerWidth, H = innerHeight, used: { x: number; y: number; w: number }[] = []; f.spots.forEach((s, i) => { const p = project(s), e = t.children[i] as HTMLElement; e.style.display = p.ok ? '' : 'none'; const w = e.offsetWidth / 2, x = Math.min(W - w * 2 - 4, Math.max(4, p.x * W - w)); let y = p.y * H - 20; for (const u of used) if (x < u.x + u.w + 3 && u.x < x + w * 2 + 3 && Math.abs(u.y - y) < 23) y = u.y - 24; used.push({ x, y, w: w * 2 }); e.style.visibility = solid.some((q) => q.height && x < q.right && x + w * 2 > q.left && y < q.bottom && y + 22 > q.top) ? 'hidden' : ''; e.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; });
-  }
 }

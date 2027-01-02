@@ -52,7 +52,6 @@ kbd { font:600 13px/1 var(--cond); display:inline-grid; place-items:center; min-
 @keyframes flash { 0%{opacity:0;transform:translate(-50%,-50%) scale(1.25)} 12%{opacity:1;transform:translate(-50%,-50%)} 75%{opacity:1} 100%{opacity:0} }
 #replay { position:absolute; left:50%; top:20px; transform:translateX(-50%); display:none; padding:9px 18px; font:700 21px/1 var(--cond); gap:14px; align-items:center; } #replay.on { display:flex; } #replay i { width:11px; height:11px; border-radius:50%; background:var(--red); } #replay button { font:600 16px/1 var(--cond); color:var(--dim); }
 #skip { position:absolute; left:50%; bottom:94px; transform:translateX(-50%); display:none; gap:8px; } #skip.on { display:flex; } #skip button { padding:0 16px; min-height:44px; font:600 16px/1 var(--cond); white-space:nowrap; } #skip [hidden] { display:none; }
-#tags { position:fixed; inset:0; pointer-events:none; overflow:hidden; } #tags span { position:absolute; left:0; top:0; font:600 14px/1.15 var(--cond); padding:2px 7px; background:rgba(9,18,32,.78); border-radius:4px; white-space:nowrap; } #tags span.deep { color:var(--gold); }
 body.action #radar,body.action #card { opacity:0; } #radar,#card { transition:opacity .25s; }
 body.replaying #left,body.replaying #radar,body.replaying #shots { opacity:0; }
 
@@ -99,7 +98,7 @@ body.replaying #left,body.replaying #radar,body.replaying #shots { opacity:0; }
   #board { left:6px; right:6px; bottom:6px; grid-template-columns:auto minmax(0,1fr); min-height:0; } #board > div { padding:4px 9px; } .b-score .t { display:none; } .b-score .s { font-size:26px; } .b-score .s small { font-size:14px; margin-left:5px; } .b-need .n { font-size:18px; } .b-need .r { font-size:min(13px,3.45vw); word-spacing:-.5px; }
   .b-bat { border-left:0!important; border-top:1px solid var(--line)!important; } .b-bat .row { font-size:15px; grid-template-columns:12px minmax(0,76px) 26px auto; gap:3px; } .b-bat .row .tag { font-size:13px; } .b-over { border-top:1px solid var(--line)!important; } .b-over .lab { font-size:12.5px; margin-bottom:2px; } .balls { gap:3px; flex-wrap:wrap; } .b-over .ball { min-width:20px; height:20px; font-size:12.5px; line-height:20px; padding:0 2px; }
   .scroll tr { display:grid; grid-template-columns:minmax(0,1fr) 34px 36px 22px 22px 34px 50px; align-items:end; border-bottom:1px solid var(--line); padding:4px 0; } .scroll td,.scroll th { border:0; padding:0 2px; white-space:normal; line-height:1.15; } .scroll td:nth-child(2) { grid-row:2; grid-column:1/-1; font-size:14px; opacity:.75; } .scroll th:nth-child(2) { display:none; }
-  #flash { top:47%; } #tags span { font-size:11.5px; padding:1px 5px; }
+  #flash { top:47%; }
 }
 @media (max-width:350px) { #board { grid-template-columns:auto auto; } .b-need .r span:last-child,.b-bat .row .tag { display:none; } #board > div { padding:4px 7px; } .b-need .n { font-size:17px; } .scroll td,.scroll th { font-size:14px; } #tools button { padding:7px 8px; } #card .meta { font-size:13.5px; } }
 /* Phones held sideways, and very short windows. */
@@ -115,7 +114,7 @@ body.replaying #left,body.replaying #radar,body.replaying #shots { opacity:0; }
   .groups { grid-template-columns:repeat(8,minmax(0,1fr)); gap:4px; } .group,.set { display:contents; } .shot { padding:2px 4px; min-height:36px; align-content:center; text-align:center; } .shot strong { font-size:13.5px; line-height:1; } .shot.up strong::after { content:'↑'; } .shot.firm strong::after { content:'→'; } .group.on .shot { box-shadow:inset 0 0 0 1px var(--gold); }
   .group[data-dir=off] .shot { order:1; } .group[data-dir=straight] .shot { order:2; } .group[data-dir=leg] .shot { order:3; } .group[data-dir=behind] .shot { order:4; }
   #run { left:50%; right:auto; transform:translateX(-50%); padding:7px 9px 9px; width:min(620px,calc(100vw - 16px)); } #run p { font-size:15.5px; margin-bottom:4px; } #run .timer { height:8px; margin-bottom:6px; } .opt { padding:5px 9px; gap:0; } .opt strong { font-size:17px; } .opt span { font-size:15px; } .opt small { font-size:12px; } #skip { padding:8px 14px; }
-  #screen.title .lede { font-size:18px; margin:10px 0 12px; max-width:none; } .row-b { margin-top:12px; } .wrap { padding:12px; } .sheet { padding:16px 20px; } .btn { padding:11px 16px; font-size:17px; } #tags span { font-size:11.5px; padding:1px 5px; } #flash { top:36%; font-size:64px; } #replay { top:8px; padding:7px 13px; font-size:17px; }
+  #screen.title .lede { font-size:18px; margin:10px 0 12px; max-width:none; } .row-b { margin-top:12px; } .wrap { padding:12px; } .sheet { padding:16px 20px; } .btn { padding:11px 16px; font-size:17px; } #flash { top:36%; font-size:64px; } #replay { top:8px; padding:7px 13px; font-size:17px; }
 }
 
 /* Slim display: say it once, keep it at the edges, leave the pitch in view. */

@@ -2,6 +2,14 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.36.2] - 2027-01-02
+
+A clearer field view
+
+### Fixed
+
+- No fielder names on the field. Asked for by a tester. The fielders and the corner map stay. The map has names on a laptop, dots on a phone
+
 ## [0.36.1] - 2027-01-02
 
 A proper grip on the bat
