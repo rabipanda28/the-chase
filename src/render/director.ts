@@ -363,9 +363,13 @@ export class Director {
     if (f.pitch && d.kind === 'pace' && d.length === 'yorker') depth = Math.min(depth, 0.35);
     // Further down the pitch to a fuller ball: 1 for one pitched right up, 0 for a good length that no stride will get to.
     const full = f.pitch ? THREE.MathUtils.clamp((6.6 - d.pitchM) / 3.6, 0, 1) : 0.5; if (anim.act.stride && depth === anim.z) depth += -0.08 + 0.26 * full;
+    // A pull at one pitched right up is met later and nearer the body, or the batter would have to dive after it.
+    if (f.pitch && (stroke === 'pull' || stroke === 'pullUp')) depth = Math.max(0.2, depth - 0.3 * THREE.MathUtils.smoothstep(full, 0.3, 0.75));
     const tc = (this.tc = f.timeAt(depth)); const cp = f.at(tc, this.contactPos), touches = (!!s.hit && !s.hit.off) || s.contact === 'edge';
     // Miss: the bat goes close to the ball but not to it.
     const target = cp.clone(); if (!touches && s.contact === 'miss') target.add(new THREE.Vector3(d.x > 0.2 ? -0.16 : 0.13, cp.y > 0.5 ? -0.15 : 0.16, 0));
+    // One over the head is taken high on the blade, near the splice. Reaching up to middle it, the hands run out of height and the toe tips back into the chest.
+    if (stroke === 'backFootDefence') target.y -= 0.85 * Math.max(0, target.y - 1.36 * st.scale);
     // Nor does a miss chase a ball the stroke was never going to reach: a hook at a full one swings over the top.
     if (!touches && stroke !== 'leave') { const b = anim.act.keys.find((k) => k.t === P.CONTACT_T)?.p.bat; if (b) { const high = b[1] + (BAT_SWEET * b[4]) / Math.hypot(b[3], b[4], b[5]); target.y = THREE.MathUtils.clamp(target.y, high - 0.3, high + 0.3); } }
     // The pull towards the ball belongs to the stroke alone. Set any earlier it drags the waiting batter down the pitch.

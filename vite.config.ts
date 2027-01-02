@@ -15,8 +15,8 @@ const pictures = (): Plugin => ({
   load: (id) => { const d = new URL('./public/assets/tex/', import.meta.url); return id === 'picture-files' ? `export default ${JSON.stringify(Object.fromEntries(readdirSync(d).map((f) => [f, readFileSync(new URL(f, d)).toString('base64')])))}` : undefined; },
 });
 
-/** The loading page shows the release number in its messages, even if the game's own script never runs. */
-const release = (): Plugin => ({ name: 'release', transformIndexHtml: (h) => h.replace('%RELEASE%', /RELEASE = (\d+)/.exec(readFileSync(new URL('./src/version.ts', import.meta.url), 'utf8'))![1]) });
+/** The loading page shows the version in its messages, even if the game's own script never runs. */
+const release = (): Plugin => ({ name: 'release', transformIndexHtml: (h) => h.replace('%VERSION%', JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) });
 
 export default defineConfig({
   base: './',

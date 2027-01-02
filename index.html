@@ -33,7 +33,7 @@ body { margin:0; background:#170934; }
 /* If the game never starts, the loading page says why, so that a picture of it is enough to go on. Plain script: it must run where the game's own may not. */
 (function () {
   var ua = navigator.userAgent, why = '', t0 = Date.now(), bit = function (r) { var m = r.exec(ua); return m ? m[0].replace('/', ' ') : ''; };
-  self.about = function () { return ['Update %RELEASE%', bit(/Android [\d.]+|iPhone OS [\d_]+/), bit(/Chrome\/\d+/), /; wv\)/.test(ua) ? 'in an app' : ''].filter(Boolean).join(', '); };
+  self.about = function () { return ['v%VERSION%', bit(/Android [\d.]+|iPhone OS [\d_]+/), bit(/Chrome\/\d+/), /; wv\)/.test(ua) ? 'in an app' : ''].filter(Boolean).join(', '); };
   function tell() {
     var c = document.getElementById('cover'); if (!c || c.className === 'gone') return;
     var p = document.getElementById('stuck'); if (!p) { p = document.createElement('p'); p.id = 'stuck'; c.lastElementChild.appendChild(p); }

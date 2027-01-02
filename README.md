@@ -15,9 +15,14 @@ Open the address it prints (normally http://localhost:5173). For a production co
 
 | Command | What it does |
 |---|---|
-| `npm test` | 135 automated tests |
+| `npm test` | 164 automated tests |
+| `node tools/changelog.cjs` | Works out the version from the log on the board and writes `CHANGELOG.md` |
 | `npm run simulate` | 10,000 matches per difficulty for every strategy, about 2 minutes on 4 cores. Writes `balance-report.txt`. On Windows without a Unix shell, use `npx tsx scripts/simulate.ts 10000` |
 | `node tools/coach.cjs 1,2,3,4` | Watches four computer matches and lists batting, bowling and fielding faults against `docs/COACHING.md`. Needs `npx vite --port 5173` running. The `cricket-coach` agent uses it and writes `docs/COACH_REPORT.md` |
+
+## Versions
+
+[Semantic Versioning](https://semver.org/). The game is in beta, so the version is below 1.0.0: `0.MINOR.PATCH`. Something new raises the middle number, and only fixes raise the last. Leaving beta makes it 1.0.0. After that, something new is a minor version, fixes a patch, and a change that older saved matches or careers could not be read with is a major one. Each release is tagged `vX.Y.Z` in git. Updates 1 to 49 came before this and were numbered afterwards: Update 49 is 0.29.2.
 
 ## Controls
 
@@ -82,7 +87,7 @@ The bat follows a hand-keyed path. How both arms reach the handle is worked out 
 
 ## Today's chase
 
-One chase a day, set by the date on the device's own clock, so the same date gives everyone the same target, players and balls. Medium in the week, Hard at weekends. The first attempt counts from the walk out to bat: it can be resumed after a reload, and leaving it uses it up. If an update of the game means it cannot be resumed, it may be played again. Later goes are practice, with other balls.
+One chase a day, set by the date on the device's own clock, so the same date gives everyone the same target, players and balls. You pick Easy, Medium or Hard, each with its own target, and get one attempt a day at one level. That attempt counts from the walk out to bat: it can be resumed after a reload, and leaving it uses it up. If an update of the game means it cannot be resumed, it may be played again. Later goes are practice, with other balls.
 
 A match has two seeds: `seed` sets the situation, and `ballSeed`, when there is one, the balls. "Same chase again" keeps the first and draws a new second. `?seed=1&balls=2` opens a chosen pair.
 

@@ -78,7 +78,7 @@ export class Game {
     if (a !== 'set') try { this.audio.click(); } catch { /* a button works without its sound */ }
     const s = this.screens;
     switch (a) {
-      case 'title': this.toTitle(); break; case 'difficulty': case 'fresh': this.stopMatch(); if (a === 'difficulty' && this.unfinished()) s.askNew(this.kept as Resumed); else if (v === 'today') this.startToday(); else s.difficulty(); break; case 'today': this.today(); break; case 'practise': this.startToday(true); break; case 'restart': if (!this.daily) s.restart(this.match!); break; case 'same': case 'restartyes': { const m = this.match!; this.start(m.difficulty, { seed: m.seed, balls: randomInt() }); break; } case 'card': s.scorecard(this.match!); break; case 'lastball': void this.lastBall(); break; case 'goback': this.goBack(); break; case 'style': s.style(styleOf(this.store.played)); break; case 'carryon': this.carryOn(); break; case 'howto': s.howto('title'); break; case 'tipsagain': { this.store.set({ tips: [] }); this.told = {}; const b = document.querySelector('[data-go=tipsagain]'); if (b) b.textContent = 'Tips are on'; break; } case 'teams': s.teams(); break; case 'career': s.career(); break; case 'settings': s.settings('title'); break;
+      case 'title': this.toTitle(); break; case 'difficulty': case 'fresh': this.stopMatch(); if (a === 'difficulty' && this.unfinished()) s.askNew(this.kept as Resumed); else if (v === 'today') this.pickDay(); else s.difficulty(); break; case 'pickday': this.pickDay(); break; case 'daystart': this.startToday(v as Difficulty); break; case 'today': this.today(); break; case 'practise': this.startToday(this.store.day(dateKey())?.difficulty ?? this.lastDifficulty, true); break; case 'restart': if (!this.daily) s.restart(this.match!); break; case 'same': case 'restartyes': { const m = this.match!; this.start(m.difficulty, { seed: m.seed, balls: randomInt() }); break; } case 'card': s.scorecard(this.match!); break; case 'lastball': void this.lastBall(); break; case 'goback': this.goBack(); break; case 'style': s.style(styleOf(this.store.played)); break; case 'carryon': this.carryOn(); break; case 'howto': s.howto('title'); break; case 'tipsagain': { this.store.set({ tips: [] }); this.told = {}; const b = document.querySelector('[data-go=tipsagain]'); if (b) b.textContent = 'Tips are on'; break; } case 'teams': s.teams(); break; case 'career': s.career(); break; case 'settings': s.settings('title'); break;
       case 'reset': s.career(true); break; case 'resetyes': this.store.resetCareer(dateKey()); s.career(); break;
       case 'start': this.start(v as Difficulty); break; case 'again': this.start(this.lastDifficulty); break;
       case 'begin': s.hide(); void this.playMatch(); break;
@@ -105,14 +105,15 @@ export class Game {
   /* ---------- Today's chase ---------- */
   /** The date whose one attempt this match is, if it is one. */
   private daily: string | null = null;
-  private todayText() { const k = dateKey(), d = this.store.day(k); if (d && d.result !== 'playing') return `Today’s chase: ${{ win: 'won', loss: 'lost', tie: 'tied', left: 'left early' }[d.result]}`; const { seed, difficulty } = dailyOf(k), m = new Match(difficulty, seed); return `Today’s chase: ${m.target - m.setup.runs} from ${m.totalBalls}`; }
+  private todayText() { const k = dateKey(), d = this.store.day(k); if (d && d.result !== 'playing') return `Today’s chase: ${{ win: 'won', loss: 'lost', tie: 'tied', left: 'left early' }[d.result]}`; return 'Today’s chase'; }
   private today() {
     const k = dateKey(), d = this.store.day(k), kept = this.unfinished() ? this.kept as Resumed : null;
-    if (kept?.daily === k) this.carryOn(); else if (d && d.result !== 'playing') this.screens.today(d, this.week(k)); else if (kept) this.screens.askNew(kept, 'today'); else this.startToday();
+    if (kept?.daily === k) this.carryOn(); else if (d && d.result !== 'playing') this.screens.today(d, this.week(k)); else if (kept) this.screens.askNew(kept, 'today'); else this.pickDay();
   }
-  private startToday(practise = false) { const k = dateKey(), { seed, difficulty } = dailyOf(k); this.start(difficulty, { seed, balls: practise || this.store.day(k) ? randomInt() : undefined, daily: practise || this.store.day(k) ? null : k }); }
+  private pickDay() { const seed = dailyOf(dateKey()), need = (d: Difficulty) => { const m = new Match(d, seed); return `${m.target - m.setup.runs} from ${m.totalBalls} balls`; }; this.stopMatch(); this.dir.setCam('orbit'); this.screens.pickDay({ easy: need('easy'), medium: need('medium'), hard: need('hard') }); }
+  private startToday(difficulty: Difficulty, practise = false) { const k = dateKey(), seed = dailyOf(k); this.start(difficulty, { seed, balls: practise || this.store.day(k) ? randomInt() : undefined, daily: practise || this.store.day(k) ? null : k }); }
   private week(k: string) { return weekTo(k).map((d) => ({ ...d, result: this.store.day(d.key)?.result ?? null })); }
-  private extra(): Extra { const m = this.match!, k = this.daily ?? dateKey(); return { week: this.daily ? this.week(k) : null, practice: !this.daily && !m.forks.length && m.seed === dailyOf(k).seed, replay: this.dir.canReplay, look: this.looked, real: this.real }; }
+  private extra(): Extra { const m = this.match!, k = this.daily ?? dateKey(); return { week: this.daily ? this.week(k) : null, practice: !this.daily && !m.forks.length && m.seed === dailyOf(k), replay: this.dir.canReplay, look: this.looked, real: this.real }; }
   private card() { this.dir.setCam('orbit'); this.screens.result(this.match!, this.extra()); }
 
   /* ---------- Picking up a match after a reload ---------- */

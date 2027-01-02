@@ -21,6 +21,11 @@ All eight bugs from Round 1 were worked on. Checked on the same eight matches (1
 - **Bug 3, front-foot block laid back:** fixed. The two balls lean 22 to 29 degrees (42 and 51 before). To a ball that bounces up the batter stands taller off a shorter stride.
 - **Bug 4, hands jerking on the high block:** fixed. The hands go up sooner and stay above the shoulders for more than 0.3 s after the ball. A ball over the head is only fended at, and there the bat can still touch the shirt, as before.
 
+**Version 0.30.0** took on the two things left over, counted by the same person:
+
+- **Block to a bouncer:** the bat went into the shirt on 12 of 38 balls above head height, and now on none of 42. The batter sways back and takes the ball high on an upright blade.
+- **Head on the pull to a full ball:** the hands go lower and the arms reach. Seeds 35, 38, 43 and 46, ball 3, move 10, 21, 7 and 3 cm. The first two were 33 and 54, and the last 26. A yorker about 70 cm wide still moves it 30 to 45 cm (54 before): the bat cannot get there from a still head.
+
 None of Round 2's bugs is open. The coach has not looked at these again yet.
 
 | Bug from Round 1 | Before | Now, same seeds | New seeds | Verdict |

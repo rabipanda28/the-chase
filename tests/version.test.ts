@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { expect, it } from 'vitest';
-import { RELEASE } from '../src/version';
+import { VERSION } from '../src/version';
 
-it('the release number on the front page matches the log', () => {
-  const s = readFileSync('docs/board/index.html', 'utf8'), log = s.slice(s.indexOf('const REL'), s.indexOf('const TODO')); expect(log.match(/^\["\d{4}-\d\d-\d\dT/gm)).toHaveLength(RELEASE);
+const { releases } = createRequire(import.meta.url)('../tools/changelog.cjs') as { releases: () => { version: string }[] };
+
+it('the version is the one the log works out to, and the change log and lock file agree', () => {
+  expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/); expect(releases().at(-1)!.version).toBe(VERSION);
+  expect(readFileSync('CHANGELOG.md', 'utf8')).toMatch(new RegExp(`^# Changelog[^]*?\\n## \\[${VERSION}\\]`)); expect(JSON.parse(readFileSync('package-lock.json', 'utf8')).version).toBe(VERSION);
 });

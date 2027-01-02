@@ -15,10 +15,10 @@ const LV: Difficulty[] = ['easy', 'medium', 'hard'], day = (date: string, result
 describe('today’s chase', () => {
   it('turns over at midnight on this device, and gives one date one chase', () => {
     expect(dateKey(new Date(2026, 11, 31, 23, 59, 59))).toBe('2026-12-31'); expect(dateKey(new Date(2027, 0, 1, 0, 0, 0))).toBe('2027-01-01');
-    const seen = new Set<number>(); for (const { key } of Array.from({ length: 60 }, (_, i) => weekTo(dateKey(new Date(2027, 0, 1 + i)))[6])) { const a = dailyOf(key); expect(dailyOf(key)).toEqual(a); seen.add(a.seed); } expect(seen.size).toBe(60);
-    expect(new Match('medium', dailyOf('2027-01-04').seed).setup).toEqual(new Match('medium', dailyOf('2027-01-04').seed).setup);
+    const seen = new Set<number>(); for (const { key } of Array.from({ length: 60 }, (_, i) => weekTo(dateKey(new Date(2027, 0, 1 + i)))[6])) { const a = dailyOf(key); expect(dailyOf(key)).toEqual(a); seen.add(a); } expect(seen.size).toBe(60);
+    for (const l of LV) expect(new Match(l, dailyOf('2027-01-04')).setup).toEqual(new Match(l, dailyOf('2027-01-04')).setup);
   });
-  it('is Hard at weekends and Medium otherwise', () => { expect(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map((k) => dailyOf(k).difficulty)).toEqual(['medium', 'hard', 'hard', 'medium']); });
+  it('asks for more at each harder level, every day', () => { for (const { key } of weekTo('2027-01-07')) { const need = LV.map((l) => { const m = new Match(l, dailyOf(key)); return m.target - m.setup.runs; }); expect(need[0]).toBeLessThan(need[2]); } });
   it('shows seven days in a row, over the turn of the year and a leap day', () => {
     expect(weekTo('2027-01-02').map((d) => d.key)).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']); expect(weekTo('2028-03-01')[5].key).toBe('2028-02-29'); expect(weekTo('2027-01-02')[6].day).toBe('S');
   });
