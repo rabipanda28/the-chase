@@ -17,7 +17,7 @@ const WIDE: Record<string, number> = { offDrive: 0.25, offDriveUp: 0.25, coverDr
 /** Strokes that swing on through the ball. A front elbow that is up at contact would have to flip over just after it, so it stays under the shoulder. */
 const UNDER = ['offDriveUp', 'flick', 'flickUp', 'sweep', 'sweepUp', 'straightDriveUp', 'coverDriveUp', 'onDriveUp'], under = (k: string, s: string, i: number, y: number) => (s === 'L' && !real && UNDER.includes(k) && i * GRIP_STEP > 0.36 && i * GRIP_STEP < 0.78 ? Math.max(0, y + 0.12) ** 2 * 700 : 0);
 /* Letting a ball go, the front elbow stays down too: left to the wrists alone it stuck out level with the shoulder, and the shirt broke there. */
-UNDER.push('leave', 'sway', 'duck');
+UNDER.push('leave', 'sway', 'duck', 'upright');
 /** The back elbow stays by the ribs as the hands come down high. */
 const tuck = (k: string, s: string, i: number, y: number) => (s === 'R' && !real && k === 'backFootDrive' && i * GRIP_STEP > 0.36 && i * GRIP_STEP < 0.66 ? Math.max(0, y + 0.16) ** 2 * 900 : 0);
 

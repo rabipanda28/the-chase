@@ -2,6 +2,19 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.38.1] - 2027-01-02
+
+Natural drives again, and better leaving
+
+### Fixed
+
+- Flick and drives look natural again. The change that kept the bat out of the back leg made the elbows and feet look odd, so it has been taken out.
+- Standing up to a wide bouncer. The batter stays tall and lets a wide one go, instead of sinking under it.
+- Up again after ducking. After a duck or a leave the batter comes back up.
+- Duck, sway and collar. Arms are less bent in a duck, the knees sink less in a sway, and the gap at the collar is gone.
+- Finish of the lofted pull. The batter stays forward over the ball.
+- Wrist on the lofted straight drive. The lower wrist no longer twists, and the top one twists less.
+
 ## [0.38.0] - 2027-01-02
 
 Slower if you like, simpler shot buttons and batting fixes
