@@ -15,6 +15,19 @@ Measured on 2 January 2027 at v0.30.0, for the owner, who could not see the bene
 - **Where it is best:** a tailender, an attacking field, a yorker.
 - **Whole matches** (8,000 at each level): following the advice wins 73.0, 56.5 and 36.8 in 100 on Easy, Medium and Hard. Without the punch: 69.8, 53.8 and 35.7.
 
+## What was done: v0.32.0
+
+The owner chose option 3 with option 1. A middled punch leaves the bat at 20 to 27 m/s (16 to 21 before) and can be steered 24 degrees (14 before). Matches begun under rules 8 or earlier keep the old punch.
+
+| Per 100 balls | Runs | 1s | 2s | 4s | Out | Run out | Win chance against full |
+|---|---|---|---|---|---|---|---|
+| Full | 73 | 17 | 11 | 7.3 | 4.1 | 1.1 | |
+| Punched | 77 | 30 | 19 | 1.3 | 1.6 | 1.9 | level |
+
+(399 balls, each tried 120 times each way.) Following the advice now wins 72.5, 56.8 and 38.0 in 100 (2,500 matches a level). Without the punch: 71.0, 55.6 and 36.4. The bat now travels 16 to 42% as far after the ball as in the full shot, where it was 47 to 74%, and then it holds. The shot tile carries an arrow and the map shows the gap it is going for.
+
+Everything below is the study as it was before the change.
+
 ## Why it is hard to see
 
 1. What it gives is a wicket that does not fall, about one every three matches. What you see is a slower ball and no fours.

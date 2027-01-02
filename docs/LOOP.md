@@ -82,3 +82,4 @@ Focus by round:
 - Cloud sessions for this project: use the environment `the-chase`, which also allows play.nzc.nz and researchsystem.canberra.edu.au
 - From 2 January 2027 (owner): every request gets a ticket in `WORK` on the board before work starts, and independent jobs go to agents at once, each in its own `git worktree` and on its own port. Agents do not push or publish: one session merges, tests and releases
 - v0.31.0: front page option A, chosen by the owner. `playReel` in game.ts plays the first ball of four set matches behind the menus (camera `front`). public/loading-*.jpg are its first frame with the menus hidden, so take them again after changing that camera
+- v0.32.0: RULES 9, the firmer punch (docs/PUNCH.md). `soft` in the shot context keeps the old one for matches begun before it. src/engine/worth.data.ts made again. The bat runs on for RUN_ON seconds after a punch (rig.ts)

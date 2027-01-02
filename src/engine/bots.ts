@@ -22,8 +22,8 @@ function value(m: Match, { shot: id, lofted: loft, punch }: Pick, outCost: numbe
   if (cls.tier === 'wrong') return safe ? 0 : -99;
   if (id === 'leave') return d.wide ? 1.6 : 0;
   const lofted = isLofted(id, loft), s = SHOTS[id], st = m.player(m.striker);
-  const p = sigmoid(contactScore({ striker: st, strikerBalls: m.batters[m.striker].balls, isSetBatter: m.striker === m.setup.setBatter, bowler: m.bowler.bowl!, field: m.field, players: (x) => ALL_PLAYERS[x], delivery: d, shot: id, lofted, punch, difficulty: m.difficulty, repeats: m.repeatsOf(id), recentLofts: m.recentLofts, requiredRate: m.requiredRate, freeHit: m.freeHit }, cls, lofted));
-  const angle = s.angle + d.x * 12, inner = coverage(m.field, angle, false), deep = coverage(m.field, angle, true), gap = punch ? coverage(m.field, gapNear(m.field, angle, CONFIG.batting.punchPlace), false) : 0;
+  const p = sigmoid(contactScore({ striker: st, strikerBalls: m.batters[m.striker].balls, isSetBatter: m.striker === m.setup.setBatter, bowler: m.bowler.bowl!, field: m.field, players: (x) => ALL_PLAYERS[x], delivery: d, shot: id, lofted, punch, soft: m.soft, difficulty: m.difficulty, repeats: m.repeatsOf(id), recentLofts: m.recentLofts, requiredRate: m.requiredRate, freeHit: m.freeHit }, cls, lofted));
+  const angle = s.angle + d.x * 12, inner = coverage(m.field, angle, false), deep = coverage(m.field, angle, true), gap = punch ? coverage(m.field, gapNear(m.field, angle, m.soft ? CONFIG.batting.softPunch.place : CONFIG.batting.punchPlace), false) : 0;
   let runs: number, out: number;
   if (s.bat === 'defence') { runs = 0.08; out = (1 - p) * 0.12; }
   else if (punch) { runs = p * (1.2 - 0.9 * gap) * s.power + 0.1; out = (1 - p) * 0.1; }
@@ -112,7 +112,7 @@ export interface Odds { /** Four or six. */ rope: number; out: number }
 export function oddsOf(m: Match, { shot, lofted, punch }: Pick, tries = TRIES): Odds {
   const rng = new Rng(7919 * m.history.length + 11), st = m.player(m.striker); let rope = 0, out = 0;
   for (let i = 0; i < tries; i++) {
-    const o = playShot({ striker: st, strikerBalls: m.batters[m.striker].balls, isSetBatter: m.striker === m.setup.setBatter, bowler: m.bowler.bowl!, field: m.field, players: (x) => ALL_PLAYERS[x], delivery: m.delivery, shot, lofted, punch, difficulty: m.difficulty, repeats: m.repeatsOf(shot), recentLofts: m.recentLofts, requiredRate: m.requiredRate, freeHit: m.freeHit }, rng);
+    const o = playShot({ striker: st, strikerBalls: m.batters[m.striker].balls, isSetBatter: m.striker === m.setup.setBatter, bowler: m.bowler.bowl!, field: m.field, players: (x) => ALL_PLAYERS[x], delivery: m.delivery, shot, lofted, punch, soft: m.soft, difficulty: m.difficulty, repeats: m.repeatsOf(shot), recentLofts: m.recentLofts, requiredRate: m.requiredRate, freeHit: m.freeHit }, rng);
     if (o.out) out++; else if (o.hit?.kind === 'four' || o.hit?.kind === 'six') rope++;
   }
   return { rope: rope / tries, out: out / tries };

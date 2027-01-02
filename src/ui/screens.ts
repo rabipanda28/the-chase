@@ -27,7 +27,7 @@ const weekRow = (w: Week) => `<div class="week" role="img" aria-label="Your week
 const HOWTO = `
   <div class="how"><p><b>Pick a shot.</b> The game stops as the ball leaves the hand. Take as long as you like.</p>
   <ul class="marks"><li><i class="m-best"></i>The best shot for this ball, or the safe one</li><li><i class="m-dare"></i>The bold one: more boundaries, more wickets</li><li><i class="m-fav"></i>A shot this batter plays well</li><li><i class="m-out"></i>Out for certain</li></ul>
-  <p><b>Full, Lofted, Punch.</b> Tap the switch to change how you hit it. Lofted goes in the air: more runs, more risk. A punch is steered into a gap along the ground: safer, for ones and twos.</p>
+  <p><b>Full, Lofted, Punch.</b> Tap the switch to change how you hit it. Lofted goes in the air: more runs, more risk. A punch is steered into a gap along the ground: safer, for ones and twos. The map shows the gap.</p>
   <p><b>Pull or hook?</b> Pull a ball at the waist or chest, hook one at the head. The button says which. Both are harder against quick bowling.</p>
   <p><b>Run.</b> Each button shows the risk of a run-out. You are asked before anyone knows if it will be caught or reach the rope. While they run, <b>Get back</b> turns them round and <b>Go for 2</b> takes one more, until the fielder throws.</p>
   <p><b>Keep the set batter facing.</b> Only one of the two is well set. Take a single late in the over, not early.</p>

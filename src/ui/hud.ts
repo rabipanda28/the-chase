@@ -6,10 +6,10 @@ import { MOODS } from '../engine/confidence';
 import { CONFIG } from '../engine/config';
 import type { Match } from '../engine/match';
 import { ALL_PLAYERS, HALCYON } from '../engine/players';
-import { certainOut, type Direction, hasWays, isLofted, type Pick, riseOf, SHOT_IDS, SHOTS, SHOTS_BY_DIR } from '../engine/shots';
+import { certainOut, type Direction, hasWays, isLofted, isPunched, type Pick, riseOf, SHOT_IDS, SHOTS, SHOTS_BY_DIR } from '../engine/shots';
 import { CONTACT, dirOf, ropeDistance } from '../engine/trajectory';
 import type { Appeal, BallRecord, Delivery, FieldSetting, Overthrow, ShotId, Zone } from '../engine/types';
-import type { RunAnalysis } from '../engine/outcome';
+import { gapNear, type RunAnalysis } from '../engine/outcome';
 
 export const DIRS: { dir: Direction; arrow: string; code: string; title: string }[] = [
   { dir: 'off', arrow: '←', code: 'ArrowLeft', title: 'Off side' }, { dir: 'straight', arrow: '↓', code: 'ArrowDown', title: 'Straight' },
@@ -88,7 +88,8 @@ export class Hud {
   settled() { this.moved = []; this.drawRadar(); const e = $('bowlcard').querySelector('.plan'); if (e) e.textContent = ''; }
   private drawRadar(shots: ShotId[] = [], act = -1, ball?: { x: number; z: number }) {
     this.lastRadar = [shots, act, ball]; if (!this.field) return; const P = (x: number, z: number) => `${(-x).toFixed(1)},${(-z).toFixed(1)}`, C = CONFIG.fielding, svg = $('radar').querySelector('svg')!;
-    const wedge = (a: number) => { const pts = [P(CONTACT.x, CONTACT.z)]; for (let d = -13; d <= 13; d += 3) { const v = dirOf(a + d), r = ropeDistance(a + d); pts.push(P(CONTACT.x + v.x * r, CONTACT.z + v.z * r)); } return `<polygon class="zone" points="${pts.join(' ')}"/>`; };
+    // A punch is steered: its wedge is narrower and lies where the gap is.
+    const wedge = (s: ShotId) => { const p = !!this.ball && isPunched(s, this.pickOf(s).punch), a = p ? gapNear(this.field!, SHOTS[s].angle + this.ball!.x * 12, CONFIG.batting.punchPlace) : SHOTS[s].angle, w = p ? 8 : 13; const pts = [P(CONTACT.x, CONTACT.z)]; for (let d = -w; d <= w + 0.1; d += w / 4) { const v = dirOf(a + d), r = ropeDistance(a + d); pts.push(P(CONTACT.x + v.x * r, CONTACT.z + v.z * r)); } return `<polygon class="zone${p ? ' punch' : ''}" points="${pts.join(' ')}"/>`; };
     // Labels keep a readable size on screen. Each tries four sides of its dot, and one with no clear space is left off rather than printed over another.
     const px = Math.max(80, svg.clientWidth || 300), fs = Math.max(6.6, Math.min(12, (10.5 * 160) / px)), boxes = this.field.spots.map((s) => ({ x: -s.x - 3.4, y: -s.z - 3.4, r: -s.x + 3.4, b: -s.z + 3.4 })), order = this.field.spots.map((_, i) => i).sort((a, b) => (a === act ? -1 : b === act ? 1 : (a < 2 ? 1 : 0) - (b < 2 ? 1 : 0)));
     // On a phone the map is too small for names: dots only, plus whoever has the ball.
@@ -102,7 +103,7 @@ export class Hud {
       }
       return '';
     }).join('');
-    svg.innerHTML = `<circle r="${C.boundary + 4}" fill="#1d3a20"/><circle r="${C.boundary}" fill="#2f6a34" stroke="#f2ede0" stroke-width="1.2"/><circle r="${C.circle}" fill="#3a7a3f" stroke="#f2ede0" stroke-width=".7" stroke-dasharray="3 2.4"/>${shots.filter((s) => s !== 'leave').map((s) => wedge(SHOTS[s].angle)).join('')}<rect x="-1.8" y="-10.5" width="3.6" height="21" fill="#d6bf8b"/><circle cx="0" cy="-8.8" r="1.7" fill="#143f74" stroke="#fff" stroke-width=".7"/>${ball ? `<line x1="0" y1="-8.6" x2="${-ball.x}" y2="${-ball.z}" stroke="#fff" stroke-width="1.2"/><circle cx="${-ball.x}" cy="${-ball.z}" r="2.2" fill="#d5404f" stroke="#fff" stroke-width=".7"/>` : ''}`
+    svg.innerHTML = `<circle r="${C.boundary + 4}" fill="#1d3a20"/><circle r="${C.boundary}" fill="#2f6a34" stroke="#f2ede0" stroke-width="1.2"/><circle r="${C.circle}" fill="#3a7a3f" stroke="#f2ede0" stroke-width=".7" stroke-dasharray="3 2.4"/>${shots.filter((s) => s !== 'leave').map(wedge).join('')}<rect x="-1.8" y="-10.5" width="3.6" height="21" fill="#d6bf8b"/><circle cx="0" cy="-8.8" r="1.7" fill="#143f74" stroke="#fff" stroke-width=".7"/>${ball ? `<line x1="0" y1="-8.6" x2="${-ball.x}" y2="${-ball.z}" stroke="#fff" stroke-width="1.2"/><circle cx="${-ball.x}" cy="${-ball.z}" r="2.2" fill="#d5404f" stroke="#fff" stroke-width=".7"/>` : ''}`
       + this.field.spots.map((s, i) => { const m = this.moved.find((x) => x.i === i); return `<circle class="f ${s.deep ? 'deep' : ''} ${i === act ? 'act' : ''}${m ? ' mv' : ''}"${m ? ` style="--fx:${(s.x - m.x).toFixed(1)}px;--fy:${(s.z - m.z).toFixed(1)}px"` : ''} cx="${-s.x}" cy="${-s.z}" r="2.7"/>`; }).join('') + labels;
   }
   /** What the map marks when no shot is being pointed at. */
@@ -122,7 +123,7 @@ export class Hud {
   }
   /** Gold for the shots this batter plays best, faded for the ones that are out for certain to this ball. Faded shots can still be played. */
   private mark(m: Match, active: boolean) {
-    const strong = m.player(m.striker).bat.strong; for (const s of SHOT_IDS) {
+    this.ball = active ? m.delivery : null; const strong = m.player(m.striker).bat.strong; for (const s of SHOT_IDS) {
       const e = this.root.querySelector<HTMLElement>(`[data-shot=${s}]`)!, out = active && certainOut(s, m.delivery, m.freeHit), fav = strong.includes(s); e.classList.toggle('doomed', out); e.classList.toggle('strong', fav);
       const name = `${SHOTS[s].name}${out ? ', certain wicket' : fav ? ', a strong shot for this batter' : ''}`; const rise = active && !out ? riseOf(s, m.delivery) : null, i = e.querySelector('.rise'); if (i) { i.textContent = rise?.text ?? ''; i.classList.toggle('bad', !!rise?.bad); } e.setAttribute('aria-label', rise ? `${name}, ${rise.text}` : name);
     }
@@ -139,12 +140,15 @@ export class Hud {
   get panelShare() { return $('shots').offsetHeight / innerHeight; }
   closeShots() { $('shots').classList.remove('on'); this.root.classList.remove('picking'); this.setDir(null); }
   timer(frac: number) { const t = $('run').querySelector<HTMLElement>('.timer')!; (t.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.max(0, frac)})`; t.className = `timer ${frac < 0.3 ? 'low' : frac < 0.6 ? 'mid' : ''}`; }
-  setWay(way: Way, chosen = true) { this.way = way; this.waySet = chosen; this.showWay(); }
+  private ball: Delivery | null = null;
+  setWay(way: Way, chosen = true) { this.way = way; this.waySet = chosen; this.showWay(); if (this.ball && this.best) this.rest(); }
   /** One tap on the switch: full, lofted, punched, and round again. */
-  nextWay() { this.setWay(this.way === 'full' ? 'lofted' : this.way === 'lofted' ? 'punch' : 'full'); }
+  nextWay() { const w = this.wayShown; this.setWay(w === 'full' ? 'lofted' : w === 'lofted' ? 'punch' : 'full'); }
+  /** What the switch reads: how the marked shot would be hit, until the player sets it. */
+  private get wayShown(): Way { const b = this.best; return this.waySet || !b || !hasWays(b.shot) ? this.way : b.punch ? 'punch' : b.lofted ? 'lofted' : 'full'; }
   /** How tapping this shot now would hit it: as marked, unless the switch has been used. */
   pickOf(s: ShotId): Pick { const a = this.best?.shot === s ? this.best : this.bold?.shot === s ? this.bold : null; return !this.waySet && a ? a : { shot: s, lofted: this.way === 'lofted', ...(this.way === 'punch' && hasWays(s) ? { punch: true } : {}) }; }
-  private showWay() { const best = this.best, b = $('shots').querySelector<HTMLElement>('.loft')!; b.classList.toggle('on', this.way !== 'full'); b.setAttribute('aria-label', `How to hit it: ${WAY[this.way]}. Tap to change`); b.querySelector('span')!.innerHTML = `${WAY[this.way]}<i class="pips">${(Object.keys(WAY) as Way[]).map((w) => `<i${w === this.way ? ' class="on"' : ''}></i>`).join('')}</i>`; this.root.querySelectorAll<HTMLElement>('.shot').forEach((e) => { const id = e.dataset.shot as ShotId; e.classList.toggle('up', isLofted(id, this.pickOf(id).lofted)); });
+  private showWay() { const best = this.best, way = this.wayShown, b = $('shots').querySelector<HTMLElement>('.loft')!; b.classList.toggle('on', way !== 'full'); b.classList.toggle('told', way !== 'full' && !this.waySet); b.setAttribute('aria-label', `How to hit it: ${WAY[way]}. Tap to change`); b.querySelector('span')!.innerHTML = `${WAY[way]}<i class="pips">${(Object.keys(WAY) as Way[]).map((w) => `<i${w === way ? ' class="on"' : ''}></i>`).join('')}</i>`; this.root.querySelectorAll<HTMLElement>('.shot').forEach((e) => { const id = e.dataset.shot as ShotId; const c = this.pickOf(id); e.classList.toggle('up', isLofted(id, c.lofted) && !c.punch); e.classList.toggle('firm', isPunched(id, c.punch)); });
     // The advice says so when it differs from the switch the player has set.
     const bold = this.bold, say = (b: Pick) => `${SHOTS[b.shot].name.toLowerCase()}${!hasWays(b.shot) ? '' : b.punch ? ', punched' : b.lofted ? ', lofted' : this.way !== 'full' ? ', full' : ''}`;
     $('shots').querySelector('.best span')!.textContent = best ? `${bold ? 'Safe' : 'Best'}: ${say(best)}` : 'Watch the ball'; if (bold) $('shots').querySelector('.bold span')!.textContent = `Bold: ${say(bold)}`;

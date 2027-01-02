@@ -15,6 +15,8 @@ export interface ShotContext {
   shot: ShotId;
   lofted: boolean;
   punch?: boolean;
+  /** A match begun before rules 9, when a punch was softer. */
+  soft?: boolean;
   difficulty: Difficulty;
   /** How many of the last few balls this pair have played this same shot. */
   repeats: number;
@@ -203,7 +205,7 @@ export function playShot(c: ShotContext, rng: Rng): ShotOutcome {
   }
 
   const q = contact as 'middled' | 'good' | 'mistimed';
-  const angle = norm((punch && q !== 'mistimed' ? gapNear(c.field, base, B.punchPlace) : base) + jitter(B.angleSpread[q] * (punch ? 0.8 : 1)));
+  const angle = norm((punch && q !== 'mistimed' ? gapNear(c.field, base, c.soft ? B.softPunch.place : B.punchPlace) : base) + jitter(B.angleSpread[q] * (punch ? 0.8 : 1)));
   let path: HitPath;
   if (shot.bat === 'defence') {
     const [a, b] = B.groundSpeed.defence;
@@ -212,7 +214,7 @@ export function playShot(c: ShotContext, rng: Rng): ShotOutcome {
     const [a, b] = B.loftCarry[q];
     path = aerialPath(angle, rng.range(a, b) * power, (q === 'mistimed' ? rng.range(...B.loftHang.mistimed) : q === 'good' ? rng.range(...B.loftHang.good) : rng.range(...B.loftHang.middled)) * (c.shot === 'ramp' ? 0.75 : 1), 0.9);
   } else {
-    const [a, b] = punch ? B.punchSpeed[q] : B.groundSpeed[q];
+    const [a, b] = punch ? (c.soft ? B.softPunch.speed : B.punchSpeed)[q] : B.groundSpeed[q];
     const uppish = punch ? (q === 'mistimed' ? 0.1 : 0.01) : q === 'mistimed' ? (shot.bat === 'crossBat' ? 0.5 : 0.28) : c.shot === 'hook' ? 0.3 : 0.04;
     const speed = rng.range(a, b) * power;
     path = rng.chance(uppish) ? aerialPath(angle, speed * rng.range(0.8, 1.8), rng.range(0.7, 1.7), 0.8) : groundPath(angle, speed, 0.55);

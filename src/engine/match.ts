@@ -14,8 +14,8 @@ import type { Appeal, BallRecord, HitResult, BatterInnings, BowlerFigures, Deliv
 /** What the batters are doing once the ball is in play. `out` is only revealed by the throw. */
 export interface RunPlan { n: number; /** The run on which the wicket falls, or 0. Never later than n. */ fall: number; option: RunAnalysis | null; out: boolean; back: { u: number; striker: Returning; nonStriker: Returning } | null; /** Seconds later than usual that they set off, having first stayed. */ late: number }
 
-/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. 6: before the height and pace of the ball changed the pull and the hook. 7: before a throw could go wild. A saved match keeps the rules it began with. */
-export const RULES = 8;
+/** Goes up when the same choices would no longer play out the same way. 1: before bowlers had confidence. 2: before umpires made mistakes. 3: before a catch off a free hit left the ball live, and before they were asked to run for balls that will be caught or reach the rope. 4: before being bowled or nicking it off a free hit left the ball live. 5: before they could run a fourth, and before a ball over head high was a wide. 6: before the height and pace of the ball changed the pull and the hook. 7: before a throw could go wild. 8: before a punch was firm. A saved match keeps the rules it began with. */
+export const RULES = 9;
 
 /** A match gone back to: new luck from the ball after this many. */
 export interface Fork { after: number; seed: number }
@@ -84,6 +84,8 @@ export class Match {
   get currentRate() { return (this.runs / (CONFIG.match.totalOvers * 6 - this.totalBalls + this.balls)) * 6; }
   player(i: number): Player { return HALCYON.players[i]; }
   get bowler(): Player { return ALL_PLAYERS[this.bowlerId]; }
+  /** The punch was softer before rules 9. */
+  get soft() { return this.rules < 9; }
   /** How sure of themselves the bowler is, -1 to 1. */
   confidence(id = this.bowlerId): number { return this.rules < 2 ? 0 : confidenceOf(this.history, id); }
   mood(id = this.bowlerId): Mood { return moodOf(this.confidence(id)); }
@@ -138,7 +140,7 @@ export class Match {
     if (this.phase !== 'select') throw new Error(`play() called while ${this.phase}`);
     const outcome = playShot({
       striker: this.player(this.striker), strikerBalls: this.batters[this.striker].balls, isSetBatter: this.striker === this.setup.setBatter,
-      bowler: this.bowler.bowl!, field: this.field, players: (id) => ALL_PLAYERS[id], delivery: this.delivery, shot, lofted, punch,
+      bowler: this.bowler.bowl!, field: this.field, players: (id) => ALL_PLAYERS[id], delivery: this.delivery, shot, lofted, punch, soft: this.soft,
       difficulty: this.difficulty, repeats: this.repeatsOf(shot), recentLofts: this.recentLofts, requiredRate: this.requiredRate, freeHit: this.freeHit,
     }, this.rng);
     if (this.rules > 3 && outcome.reprieve && outcome.hit?.kind === 'caught') outcome.hit = stillLive(outcome.hit);

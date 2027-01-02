@@ -2,6 +2,19 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.32.0] - 2027-01-02
+
+A firmer punch you can see
+
+### Added
+
+- Firmer punch. Quicker off the bat and steered further, so cuts, flicks, pulls and sweeps bring far more twos. It still gets you out less than half as often as hitting full.
+- You can see it. An arrow on the shot, the gap on the field map, and the switch shows how the marked shot will be hit.
+
+### Fixed
+
+- A punch no longer looks like the full shot. The bat stops after the ball on every stroke, the pull, hook, flick and sweeps too.
+
 ## [0.31.0] - 2027-01-02
 
 New front page, behind the stumps

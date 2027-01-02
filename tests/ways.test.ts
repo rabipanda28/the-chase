@@ -47,6 +47,11 @@ describe('punch, full or lofted', () => {
     expect(punch / all).toBeGreaterThan(0.08); expect(punch / all).toBeLessThan(0.4);
     let won = 0; for (let i = 0; i < 100; i++) if (playOut(new Match('easy', i), new SensibleBot({ allPunch: true })).result === 'win') won++; expect(won).toBeLessThan(20);
   });
+  it('beats the ring for twos, and stays soft in matches begun under the older rules', () => {
+    const twos = (shot: ShotId, rules?: number) => { let two = 0, n = 0; for (let i = 0; i < 600; i++) { const x = new Match('medium', i, undefined, rules), b = new SensibleBot({ noise: 0 }); x.prepare(); if (x.delivery.wide || classify(shot, x.delivery).tier !== 'sensible') continue; n++; const r = x.play(shot, false, true) ?? (x.phase === 'review' ? x.review(false) : x.run(b.runs(x))); if (r.batRuns === 2 || r.batRuns === 3) two++; } return two / n; };
+    for (const s of ['flick', 'squareCut'] as const) expect(twos(s)).toBeGreaterThan(twos(s, 8) + 0.1);
+    expect(new Match('easy', 1, undefined, 8).soft).toBe(true); expect(new Match('easy', 1).soft).toBe(false);
+  });
   it('is kept with the match and rebuilt from the choices', () => {
     for (let s = 0; s < 40; s++) { const x = new Match('hard', s), b = new SensibleBot({}, new Rng(s)), log: Choice[] = []; while (!x.result) { x.prepare(); const c: Choice = { ...b.shot(x) }; log.push(c); if (!x.play(c.shot, c.lofted, c.punch)) { if (x.phase === 'review') { c.review = true; x.review(true); } else { c.run = b.runs(x); x.run(c.run); } } } expect(rerun('hard', s, JSON.parse(JSON.stringify(log)) as Choice[]).match.history).toEqual(x.history); }
   });
