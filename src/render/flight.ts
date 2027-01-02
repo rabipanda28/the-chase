@@ -20,7 +20,10 @@ export class Flight {
   }
   at(t: number, out = new THREE.Vector3()): THREE.Vector3 {
     if (t <= this.tBounce) {
-      const s = t / Math.min(this.tBounce, this.tStumps); return out.set(this.from.x + (this.x2 - this.from.x) * s, Math.max(0.036, this.from.y + this.vy1 * t - 0.5 * G * t * t), this.from.z + this.v * t);
+      const s = t / Math.min(this.tBounce, this.tStumps);
+      // A yorker pitches about where it meets the pad, so a turn at the bounce would look like one off the pad. It comes in bending until it is straight, and stays straight.
+      const x = this.d.length === 'yorker' ? this.x2 + (this.from.x - this.x2) * (1 - s) ** 2 : this.from.x + (this.x2 - this.from.x) * s;
+      return out.set(x, Math.max(0.036, this.from.y + this.vy1 * t - 0.5 * G * t * t), this.from.z + this.v * t);
     }
     const u = t - this.tBounce, s = u / (this.tStumps - this.tBounce); let y = 0.036 + this.vy2 * u - 0.5 * G * u * u;
     if (y < 0.036) { const land = (2 * this.vy2) / G, w = u - land, vb = this.vy2 * 0.45; y = Math.max(0.036, 0.036 + vb * w - 0.5 * G * w * w); }

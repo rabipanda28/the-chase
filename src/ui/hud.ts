@@ -90,21 +90,8 @@ export class Hud {
     this.lastRadar = [shots, act, ball]; if (!this.field) return; const P = (x: number, z: number) => `${(-x).toFixed(1)},${(-z).toFixed(1)}`, C = CONFIG.fielding, svg = $('radar').querySelector('svg')!;
     // A punch is steered: its wedge is narrower and lies where the gap is.
     const wedge = (s: ShotId) => { const p = !!this.ball && isPunched(s, this.pickOf(s).punch), a = p ? gapNear(this.field!, SHOTS[s].angle + this.ball!.x * 12, CONFIG.batting.punchPlace) : SHOTS[s].angle, w = p ? 8 : 13; const pts = [P(CONTACT.x, CONTACT.z)]; for (let d = -w; d <= w + 0.1; d += w / 4) { const v = dirOf(a + d), r = ropeDistance(a + d); pts.push(P(CONTACT.x + v.x * r, CONTACT.z + v.z * r)); } return `<polygon class="zone${p ? ' punch' : ''}" points="${pts.join(' ')}"/>`; };
-    // Labels keep a readable size on screen. Each tries four sides of its dot, and one with no clear space is left off rather than printed over another.
-    const px = Math.max(80, svg.clientWidth || 300), fs = Math.max(6.6, Math.min(12, (10.5 * 160) / px)), boxes = this.field.spots.map((s) => ({ x: -s.x - 3.4, y: -s.z - 3.4, r: -s.x + 3.4, b: -s.z + 3.4 })), order = this.field.spots.map((_, i) => i).sort((a, b) => (a === act ? -1 : b === act ? 1 : (a < 2 ? 1 : 0) - (b < 2 ? 1 : 0)));
-    // On a phone the map is too small for names: dots only, plus whoever has the ball.
-    const labels = order.map((i) => {
-      if (px < 165 && i !== act) return '';
-      const s = this.field!.spots[i], x = -s.x, y = -s.z, w = s.label.length * fs * 0.43 + 1, h = fs * 0.86;
-      for (const [cx, cy] of [[x, y - 4 - h / 2], [x, y + 4 + h / 2], [x + 5 + w / 2, y], [x - 5 - w / 2, y], [x + w / 2, y - 4 - h / 2], [x - w / 2, y - 4 - h / 2], [x + w / 2, y + 4 + h / 2], [x - w / 2, y + 4 + h / 2]]) {
-        const mx = Math.max(-79 + w / 2, Math.min(79 - w / 2, cx)), q = { x: mx - w / 2, y: cy - h / 2, r: mx + w / 2, b: cy + h / 2 };
-        if (q.y < -79 || q.b > 79 || boxes.some((o) => Math.min(q.r, o.r) - Math.max(q.x, o.x) > 0.2 && Math.min(q.b, o.b) - Math.max(q.y, o.y) > 0.2)) continue;
-        boxes.push(q); return `<text x="${mx.toFixed(1)}" y="${(cy + h * 0.38).toFixed(1)}" text-anchor="middle" style="font-size:${fs.toFixed(1)}px">${s.label}</text>`;
-      }
-      return '';
-    }).join('');
     svg.innerHTML = `<circle r="${C.boundary + 4}" fill="#1d3a20"/><circle r="${C.boundary}" fill="#2f6a34" stroke="#f2ede0" stroke-width="1.2"/><circle r="${C.circle}" fill="#3a7a3f" stroke="#f2ede0" stroke-width=".7" stroke-dasharray="3 2.4"/>${shots.filter((s) => s !== 'leave').map(wedge).join('')}<rect x="-1.8" y="-10.5" width="3.6" height="21" fill="#d6bf8b"/><circle cx="0" cy="-8.8" r="1.7" fill="#143f74" stroke="#fff" stroke-width=".7"/>${ball ? `<line x1="0" y1="-8.6" x2="${-ball.x}" y2="${-ball.z}" stroke="#fff" stroke-width="1.2"/><circle cx="${-ball.x}" cy="${-ball.z}" r="2.2" fill="#d5404f" stroke="#fff" stroke-width=".7"/>` : ''}`
-      + this.field.spots.map((s, i) => { const m = this.moved.find((x) => x.i === i); return `<circle class="f ${s.deep ? 'deep' : ''} ${i === act ? 'act' : ''}${m ? ' mv' : ''}"${m ? ` style="--fx:${(s.x - m.x).toFixed(1)}px;--fy:${(s.z - m.z).toFixed(1)}px"` : ''} cx="${-s.x}" cy="${-s.z}" r="2.7"/>`; }).join('') + labels;
+      + this.field.spots.map((s, i) => { const m = this.moved.find((x) => x.i === i); return `<circle class="f ${s.deep ? 'deep' : ''} ${i === act ? 'act' : ''}${m ? ' mv' : ''}"${m ? ` style="--fx:${(s.x - m.x).toFixed(1)}px;--fy:${(s.z - m.z).toFixed(1)}px"` : ''} cx="${-s.x}" cy="${-s.z}" r="2.7"/>`; }).join('');
   }
   /** What the map marks when no shot is being pointed at. */
   private rest() { this.zone(this.dir ? SHOTS_BY_DIR(this.dir) : this.best ? [this.best.shot, ...(this.bold ? [this.bold.shot] : [])] : []); }

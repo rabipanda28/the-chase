@@ -2,6 +2,15 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.37.1] - 2027-01-02
+
+Clear field map and a straighter tracker
+
+### Fixed
+
+- Field names off the small map. Position names no longer print on the corner field map. The dots show where the fielders are.
+- Ball appeared to turn off the pad. On the ball tracker, a yorker now runs straight from the pad to the stumps.
+
 ## [0.37.0] - 2027-01-02
 
 Report the wrists

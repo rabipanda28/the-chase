@@ -143,7 +143,8 @@ const REL=[
 ["2027-01-02T07:25","A proper grip on the bat",[["X","A proper grip on the bat","The handle sits in the closed hand, not at the fingertips, and the gloves cover the fingers"]]],
 ["2027-01-02T07:30","A clearer field view",[["X","No fielder names on the field","Asked for by a tester. The fielders and the corner map stay. The map has names on a laptop, dots on a phone"]]],
 ["2027-01-02T08:35","Arms and wrists",[["X","Arms reach out on the sweeps","At contact the arms were cramped. Now they reach for the ball on the sweep, slog sweep and, a little less, the reverse sweep."],["X","Face clear after straight and on drives","The front arm no longer crosses into the helmet after the ball."],["X","Wrists that look human","On the back-foot drive, lofted off and cover drives and flicks, the wrists no longer twist further than a real one can, apart from a few awkward balls."]]],
-["2027-01-02T08:43","Report the wrists",[["F","Wrists looked wrong, on the report form","One tap on the report form flags a ball where the hands or wrists looked wrong."]]]
+["2027-01-02T08:43","Report the wrists",[["F","Wrists looked wrong, on the report form","One tap on the report form flags a ball where the hands or wrists looked wrong."]]],
+["2027-01-02T09:29","Clear field map and a straighter tracker",[["X","Field names off the small map","Position names no longer print on the corner field map. The dots show where the fielders are."],["X","Ball appeared to turn off the pad","On the ball tracker, a yorker now runs straight from the pad to the stumps."]]]
 ];
 // The backlog: [kind, title, text, 1 if only the owner can move it on, so it gets no Build button].
 const TODO=[
@@ -161,6 +162,8 @@ const TODO=[
 // Tickets: everything asked for that is not a release yet, or never will be one. A feature or fix moves from here into REL when it ships.
 // n number, for good. k type. st: todo, doing, you (waiting for the owner) or done. by: who asked. who: who is on it. area: see AREAS. at: when asked, UTC. out: what came of it.
 const WORK=[
+{n:33,k:"Bug",st:"todo",t:"Review says \"Pitched\" for a yorker that hit the pad first",p:"When a yorker hits the pad before bouncing, the tracker still draws a pitching ring behind the pad and says it pitched in line. The decision is not affected.",by:"Claude",area:"Reviews",at:"2027-01-02"},
+{n:34,k:"Bug",st:"todo",t:"Bat clips the back leg just before some yorkers",p:"On straight drives and flicks to yorkers the bat passes about 5 to 9 cm into the back leg just before meeting the ball. It was like this before today.",by:"Claude",area:"Batting",at:"2027-01-02"},
 {n:30,k:"Bug",st:"todo",t:"Top hand turns too far as the bat goes up",p:"Between the stance and the backlift the top hand still spins round the handle. A first fix more than halved it but made the wrists worse in the straight and on drives, so it was left out.",by:"You",area:"Batting",at:"2027-01-02"},
 {n:2,k:"Review",st:"done",out:"Ramp, late cut, upper cut, hook and lofted pull are fine. Seven faults found: see 13 to 15.",t:"Test every odd shot",p:"Reverse sweep, ramp, sweeps, punches, late cut, hook, flick and the lofted shots.",by:"You",who:"Second coach agent",area:"Batting",at:"2027-01-02T03:53"},
 {n:3,k:"Research",st:"done",out:"Barely, as it is. It saves about one wicket every three matches, costs the fours, and a plain block does the same job. See ticket 16.",t:"Is the punch worth having?",p:"Measure what it adds over a full or lofted shot, and why that is hard to see. Ends with options.",by:"You",who:"Numbers agent",area:"Rules and odds",at:"2027-01-02T03:53"},

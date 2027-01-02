@@ -28,7 +28,7 @@ kbd { font:600 13px/1 var(--cond); display:inline-grid; place-items:center; min-
 .free { background:var(--gold)!important; color:var(--ink); padding:8px 14px; font:700 22px/1 var(--cond); }
 
 /* radar */
-#radar { position:absolute; right:14px; top:14px; width:clamp(230px,25vw,330px); padding:8px 8px 9px; } #radar svg { width:100%; display:block; } #radar text { font:600 6.6px var(--cond); fill:var(--cream); paint-order:stroke; stroke:#143018; stroke-width:1.5px; stroke-linejoin:round; }
+#radar { position:absolute; right:14px; top:14px; width:clamp(230px,25vw,330px); padding:8px 8px 9px; } #radar svg { width:100%; display:block; }
 #radar .cap { display:flex; justify-content:space-between; font:500 14px/1.2 var(--cond); color:var(--dim); padding:5px 5px 0; } #radar .f { fill:#fff; } #radar .f.deep { fill:var(--gold); } #radar .f.act { fill:var(--red); } #radar .zone { fill:rgba(234,181,74,.38); }
 #tools { position:absolute; right:14px; top:calc(100% + 8px); display:flex; gap:6px; right:0; } #tools button { padding:6px 11px; font:600 15px/1.2 var(--cond); border-radius:6px; background:var(--panel); } #tools button:hover { background:#24395a; }
 
