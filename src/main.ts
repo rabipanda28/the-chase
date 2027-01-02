@@ -32,7 +32,7 @@ async function boot() {
   // The lettering is worth a short wait, for the shirts and boards drawn with it, but never the game itself.
   await Promise.race([Promise.allSettled(['500', '600', '700'].map((w) => document.fonts.load(`${w} 20px "Barlow Condensed"`))), new Promise((r) => setTimeout(r, 4000))]);
   screens.loading(0.85); await new Promise((r) => setTimeout(r, 30));
-  let game!: Game; const dir = new Director(stage, assets, () => game.match);
+  let game!: Game; const dir = new Director(stage, assets, () => game.onShow ?? game.match);
   const audio = new GameAudio(); // Sound starts on the first click or key press.
   try { audio.prepare(); } catch { /* no sound in this browser */ }
   game = new Game(stage, dir, hud, screens, store, reports, Resume.open(), audio, new Voice(), { seed: q.has('seed') ? Number(q.get('seed')) : undefined, balls: q.has('balls') ? Number(q.get('balls')) : undefined, auto: q.get('auto') ?? undefined, speed: Math.max(1, Number(q.get('speed') ?? 1) || 1), script: q.get('shots')?.split(',') as ShotId[] | undefined, skipRender: q.has('norender'), recall: Number(q.get('recall')) || undefined });

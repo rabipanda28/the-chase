@@ -22,6 +22,8 @@ import { offLength } from './ui/length';
 import { headline, Screens, type Extra } from './ui/screens';
 import { randomInt } from './util';
 
+/** What the front page shows: a match, and the shot that its first ball deserves. */
+const REEL: [number, ShotId, boolean][] = [[94, 'straightDrive', true], [66, 'coverDrive', false], [79, 'pull', true], [178, 'onDrive', true]];
 export interface DebugOptions { /** Chance per step that the automated player changes the call mid-run. */ recall?: number; /** Always review, or never. */ review?: boolean; seed?: number; /** The seed for the balls, when they have their own. */ balls?: number; auto?: string; speed: number; skipRender?: boolean; script?: ShotId[] }
 
 const wayOf = (c: Pick): Way => (c.punch ? 'punch' : c.lofted ? 'lofted' : 'full');
@@ -41,8 +43,9 @@ export class Game {
     // A tap anywhere moves on from a replay or the celebration. The buttons underneath are out of reach meanwhile.
     document.addEventListener('click', (e) => { if (e.isTrusted && !(e.target as Element).closest('button') && (this.inReplay || this.ending)) this.skip(); });
     document.addEventListener('visibilitychange', () => { this.audio.leave(document.hidden); if (document.hidden && !dbg.auto) this.pause(); else if (!document.hidden && this.screens.current === 'title') this.toTitle(); });
-    dir.onThrow = () => this.match?.wild() ?? null; dir.onWild = (w) => this.pickMore(this.match!, w);
+    dir.onThrow = () => (this.onShow ?? this.match)?.wild() ?? null; dir.onWild = (w) => { if (!this.onShow) this.pickMore(this.match!, w); };
     dir.onSfx = (s, k = 1) => {
+      if (this.onShow) return; // The front page plays without a sound.
       // With an appeal on the ball the trace is the third umpire's to show.
       if (!this.inReplay && this.swing && !this.match?.appeal && (s === 'bat' || s === 'edge')) this.hud.snick(spike(this.swing.shot, this.swing.lofted, k * (this.swing.punch ? 0.6 : 1), s === 'edge'));
       const a = this.audio, q = this.inReplay ? 0.4 : 1;
@@ -55,11 +58,10 @@ export class Game {
   }
 
   /* ---------- Clock ---------- */
-  private unseen = 0;
+  private seen = 0; private slow = 0; /** The front page holds still: asked for, or too much for this phone. */ private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   frame(dt: number) {
+    if (this.onShow && !this.dbg.skipRender) { this.seen++; if (this.calm && this.seen > 40) return; if (this.seen > 60 && !this.calm) { this.slow += (dt - this.slow) * 0.03; if (this.slow > 0.07) { this.calm = true; document.body.classList.remove('dip'); } } if (this.calm) dt = 0; }
     const steps = this.dbg.speed; for (let i = 0; i < steps; i++) this.step(steps > 1 ? 1 / 30 : dt); if (this.dbg.skipRender) return;
-    // The front page covers the ground. A few frames are still drawn, to have everything ready for the first ball.
-    if (this.screens.current !== 'title') this.unseen = 0; else if (++this.unseen > 40) return;
     document.body.classList.toggle('action', ['stumps', 'boundary', 'celebrate', 'leaving', 'finale'].includes(this.dir.view) && !!this.match && !this.shotDone);
     this.hud.tags(this.showTags && !this.paused ? this.match!.field : null, (v) => this.dir.project(v)); this.hud.marks(!this.paused && this.dir.still && this.inReplay ? this.dir.marked : null); this.stage.render(dt);
     const run = this.dir.showRun && !!this.match; this.hud.running(run); if (run) this.stage.inset(this.dir.runCam, this.hud.runBox(), this.dir.stadium.people);
@@ -67,6 +69,7 @@ export class Game {
   private step(dt: number) {
     if (this.paused) return;
     for (const w of [...this.waits]) { w.left -= dt; w.tick?.(Math.max(0, w.left)); if (w.left <= 0) { this.waits = this.waits.filter((x) => x !== w); w.done(); } }
+    for (const w of [...this.reelWaits]) if ((w.left -= dt) <= 0) { this.reelWaits = this.reelWaits.filter((x) => x !== w); w.done(); }
     this.dir.update(dt); if (this.calling) this.offer();
   }
   private wait(secs: number, tick?: (left: number) => void) { let done!: () => void; const p = new Promise<void>((r) => (done = r)); const w = { left: secs, total: secs, tick, done }; this.waits.push(w); return { p, finish: () => { if (this.waits.includes(w)) { this.waits = this.waits.filter((x) => x !== w); done(); } } }; }
@@ -101,7 +104,7 @@ export class Game {
   private learnt(t: Tip) { if (this.wants(t)) this.store.set({ tips: [...this.store.data.settings.tips, t] }); }
   private toggle(k: 'muted' | 'speech' | 'replays' | 'quality') { const s = this.store.data.settings; if (k === 'quality') { this.store.set({ quality: s.quality === 'high' ? 'low' : 'high' }); this.stage.setQuality(s.quality); this.dir.setQuality(s.quality === 'high'); } else this.store.set({ [k]: !s[k] }); this.applySettings(); if (k === 'muted' && !this.screens.current) this.hud.flash(s.muted ? 'Muted' : 'Sound on'); }
   private applySettings() { const s = this.store.data.settings; this.hud.advise(s.advice === 'before'); if (this.shotDone && this.match) this.suggest(this.match); this.audio.apply(s); if (s.muted || !s.speech) this.voice.stop(); }
-  toTitle() { this.stopMatch(); this.dir.setCam('orbit'); this.audio.setTension(0.2); this.unfinished(); this.screens.title(this.kept, this.todayText(), this.store.data.days.length ? this.week(dateKey()) : null); }
+  toTitle() { this.stopMatch(); void this.playReel(); this.audio.setTension(0.2); this.unfinished(); this.screens.title(this.kept, this.todayText(), this.store.data.days.length ? this.week(dateKey()) : null); }
   /* ---------- Today's chase ---------- */
   /** The date whose one attempt this match is, if it is one. */
   private daily: string | null = null;
@@ -110,7 +113,7 @@ export class Game {
     const k = dateKey(), d = this.store.day(k), kept = this.unfinished() ? this.kept as Resumed : null;
     if (kept?.daily === k) this.carryOn(); else if (d && d.result !== 'playing') this.screens.today(d, this.week(k)); else if (kept) this.screens.askNew(kept, 'today'); else this.pickDay();
   }
-  private pickDay() { const seed = dailyOf(dateKey()), need = (d: Difficulty) => { const m = new Match(d, seed); return `${m.target - m.setup.runs} from ${m.totalBalls} balls`; }; this.stopMatch(); this.dir.setCam('orbit'); this.screens.pickDay({ easy: need('easy'), medium: need('medium'), hard: need('hard') }); }
+  private pickDay() { const seed = dailyOf(dateKey()), need = (d: Difficulty) => { const m = new Match(d, seed); return `${m.target - m.setup.runs} from ${m.totalBalls} balls`; }; this.stopMatch(); void this.playReel(); this.screens.pickDay({ easy: need('easy'), medium: need('medium'), hard: need('hard') }); }
   private startToday(difficulty: Difficulty, practise = false) { const k = dateKey(), seed = dailyOf(k); this.start(difficulty, { seed, balls: practise || this.store.day(k) ? randomInt() : undefined, daily: practise || this.store.day(k) ? null : k }); }
   private week(k: string) { return weekTo(k).map((d) => ({ ...d, result: this.store.day(d.key)?.result ?? null })); }
   private extra(): Extra { const m = this.match!, k = this.daily ?? dateKey(); return { week: this.daily ? this.week(k) : null, practice: !this.daily && !m.forks.length && m.seed === dailyOf(k), replay: this.dir.canReplay, look: this.looked, real: this.real }; }
@@ -123,10 +126,26 @@ export class Game {
   private carryOn() {
     if (!this.unfinished()) { this.toTitle(); return; } const k = this.kept as Resumed, m = k.match, unseen = m.history.length > k.shown;
     this.stopMatch(); this.match = m; this.log = k.choices; this.matchId = k.id; this.shown = m.history.length; this.daily = k.daily; this.real = k.real; this.looked = null; if (!k.daily) this.lastDifficulty = m.difficulty; this.bot = null; this.checked = { n: 0, checks: [] };
-    this.reports.complete(k.id, m.history.length, (x) => { x.record = m.history[m.history.length - 1]; x.choices = this.log.slice(); }); this.dir.newMatch(); this.board(); this.screens.hide();
+    this.reports.complete(k.id, m.history.length, (x) => { x.record = m.history[m.history.length - 1]; x.choices = this.log.slice(); }); this.endReel(); this.dir.newMatch(); this.board(); this.screens.hide();
     if (m.result) { void this.finish(m); return; } this.keep(); void this.playMatch(unseen);
   }
-  private stopMatch() { this.token++; this.calling = this.waiting = false; this.moreDone = null; this.hud.skip(false); this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); this.dir.clearGuide(); this.dir.setCam('orbit'); this.voice.stop(); }
+  /* ---------- The front page ---------- */
+  /** The match whose balls are played behind the menus. Nobody's score depends on it. */
+  onShow: Match | null = null; private reel = 0;
+  /** Balls that come off well, one after another, for as long as the menus are up. */
+  private async playReel() {
+    if (this.onShow || this.dbg.skipRender || this.dbg.auto) return; const me = ++this.reel, gone = () => me !== this.reel; this.seen = this.slow = 0;
+    for (let i = 0; ; i++) {
+      const [seed, shot, lofted] = REEL[i % REEL.length], m = (this.onShow = new Match('medium', seed)), { field, delivery } = m.prepare(); this.dir.newMatch(); this.dir.showField(field, m.bowlerId, false);
+      const ball = this.dir.bowl(delivery, field, m.bowlerId); this.dir.setCam('front'); if (!i) this.dir.wind(1.1); document.body.classList.remove('dip');
+      await ball; if (gone()) return; const rec = m.play(shot, lofted, false); void this.dir.play(m, rec, shot, { lofted }, null);
+      await new Promise<void>((r) => this.reelWaits.push({ left: 2.1, done: r })); if (gone()) return; document.body.classList.add('dip'); await new Promise<void>((r) => this.reelWaits.push({ left: 0.35, done: r })); if (gone()) return;
+    }
+  }
+  private reelWaits: { left: number; done: () => void }[] = [];
+  private endReel() { this.reel++; this.onShow = null; this.reelWaits = []; document.body.classList.remove('dip'); }
+
+  private stopMatch() { this.token++; this.calling = this.waiting = false; this.moreDone = null; this.hud.skip(false); this.hud.recall(null); this.hud.unsnick(); this.hud.tip(); this.dir.frozen = false; this.waits = []; this.shotDone = this.runDone = this.reviewDone = this.skippable = null; this.hud.openReview(null); this.hud.third(null); this.paused = false; this.inReplay = false; this.showCelebration(false); this.showTags = false; this.hud.show(false); this.hud.replay(false); this.hud.closeRun(); this.hud.closeShots(); if (!this.onShow) { this.dir.clearGuide(); this.dir.setCam('orbit'); } this.voice.stop(); }
   pause() { if (!this.match || this.match.result || this.screens.current || this.paused) return; this.paused = true; this.voice.stop(); this.screens.pause(!!this.daily); }
   private resume() { this.paused = false; this.screens.hide(); }
 
@@ -161,7 +180,7 @@ export class Game {
   start(d: Difficulty, from: { seed: number; balls?: number; daily?: string | null } | null = null) {
     this.stopMatch(); this.daily = from?.daily ?? null; this.real = ''; this.looked = null; if (!from) { this.lastDifficulty = d; this.store.set({ lastDifficulty: d }); }
     const own = this.dbg.seed !== undefined && !this.seedUsed && !from, seed = from ? from.seed : own ? this.dbg.seed! : randomInt(); this.seedUsed = true;
-    this.match = new Match(d, seed, from ? from.balls : own ? this.dbg.balls : undefined); this.log = []; this.shown = 0; this.matchId = Date.now().toString(36); this.bot = this.dbg.auto ? new SensibleBot() : null; this.dir.newMatch(); this.board(); this.audio.setTension(0.3); this.dir.setCam('orbit'); this.screens.situation(this.match, this.daily ? 'today' : this.extra().practice ? 'practice' : from ? 'same' : '');
+    this.match = new Match(d, seed, from ? from.balls : own ? this.dbg.balls : undefined); this.log = []; this.shown = 0; this.matchId = Date.now().toString(36); this.bot = this.dbg.auto ? new SensibleBot() : null; this.endReel(); this.dir.newMatch(); this.board(); this.audio.setTension(0.3); this.dir.setCam('orbit'); this.screens.situation(this.match, this.daily ? 'today' : this.extra().practice ? 'practice' : from ? 'same' : '');
     if (this.dbg.auto) this.go('begin');
   }
   private board() {
@@ -246,7 +265,7 @@ export class Game {
   private goBack() {
     const m = this.match!, b = this.looked?.back; if (!b) return; const { choices, forks }: { choices: Choice[]; forks: Fork[] } = goBackTo(m, this.log, b.n, randomInt()), real = this.real || headline(m);
     this.stopMatch(); this.match = rerun(m.difficulty, m.seed, choices, m.ballSeed, m.rules, forks).match; this.log = choices; this.shown = this.match.history.length; this.matchId = Date.now().toString(36); this.daily = null; this.real = real; this.looked = null; this.checked = { n: 0, checks: [] };
-    this.dir.newMatch(); this.board(); this.screens.hide(); void this.playMatch();
+    this.endReel(); this.dir.newMatch(); this.board(); this.screens.hide(); void this.playMatch();
   }
 
   /** From the result card: the ball that ended it, then back to the card. */

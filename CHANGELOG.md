@@ -2,6 +2,18 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.31.0] - 2027-01-02
+
+New front page, behind the stumps
+
+### Added
+
+- New front page. You stand behind the batter as the bowler runs in, and four real shots play one after another behind the menu. The loading page shows the same view, so one runs into the other. On a slow phone, or with reduced motion on, the picture holds still.
+
+### Fixed
+
+- Loading page shows a baseball. The ball is now a cricket ball: red, with one straight seam. The tab icon had the same fault.
+
 ## [0.30.0] - 2027-01-02
 
 Pick your level in today's chase

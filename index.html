@@ -6,28 +6,29 @@
 <meta name="theme-color" content="#2a1463" />
 <title>The Chase</title>
 <meta name="claude:search" content="A 3D cricket run-chase game played in the browser. You bat through the last five overs of a one-day match: read each delivery, pick one of fifteen shots, choose runs and farm the strike. Floodlit stadium, broadcast cameras, three difficulties, commentary and replays." />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23a51d22'/%3E%3Cpath d='M12 3c5 8 5 18 0 26M20 3c-5 8-5 18 0 26' fill='none' stroke='%23f2ede0' stroke-width='1.6' stroke-dasharray='2 1.6'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23a51d22'/%3E%3Cg transform='rotate(24 16 16)' stroke='%23f2ede0' fill='none'%3E%3Cpath d='M16 2v28' stroke-width='1.6'/%3E%3Cpath d='M12.800 3v26M19.200 3v26' stroke-width='1.8' stroke-dasharray='1.400 1.800'/%3E%3C/g%3E%3C/svg%3E" />
 <style>
 /* The loading page. It is written here so that it shows before the game's own files arrive. */
-body { margin:0; background:#170934; }
-#cover { position:fixed; inset:0; z-index:50; overflow:hidden; background:linear-gradient(#2a1463,#8a2a8f 22%,#f0477f 38%,#ff8459 48%,#2b1150 62%,#170934); color:#f2ede0; font-family:'Barlow Condensed','Arial Narrow',sans-serif; transition:opacity .6s; --p:0; }
+body { margin:0; background:#060b1a; }
+#cover { position:fixed; inset:0; z-index:50; overflow:hidden; background:linear-gradient(#060b1a,#0b1430 45%,#4f7a58 62%,#0a1020); color:#fff6e4; font-family:'Barlow Condensed','Arial Narrow',sans-serif; transition:opacity .6s; --p:0; }
 #cover.gone { opacity:0; pointer-events:none; }
-#cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 0; transform-origin:55% 30%; animation:near 14s ease-out both; }
-#cover > div { position:absolute; z-index:1; left:0; bottom:0; width:min(560px,100%); padding:0 24px calc(38px + env(safe-area-inset-bottom)); box-sizing:border-box; }
-.logo { margin:0; color:#ffd9b0; font:italic 900 min(41vw,230px)/.74 'Barlow Condensed','Arial Narrow',sans-serif; letter-spacing:-.03em; filter:drop-shadow(0 3px 0 #5a1173) drop-shadow(0 10px 26px rgba(20,4,50,.7)); }
-.logo span { display:block; width:max-content; padding:.04em .12em .07em 0; background:linear-gradient(174deg,#fff6cf 12%,#ffbd6b 42%,#ff5d85 72%,#c23bb4); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; } .logo span:first-child { font-size:.42em; margin:0 0 -.1em .06em; }
-#cover p { margin:18px 0 20px; font-size:23px; font-weight:500; line-height:1.2; }
+#cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 50%; }
+#cover::after { content:''; position:absolute; inset:0; background:linear-gradient(rgba(5,11,22,.9),rgba(5,11,22,0) 30%,rgba(5,11,22,0) 58%,rgba(5,11,22,.95) 88%); }
+#cover > div { position:absolute; z-index:1; left:0; bottom:0; width:min(560px,100%); padding:0 20px calc(38px + env(safe-area-inset-bottom)); box-sizing:border-box; }
+.logo { margin:0; color:#fff6e4; font:italic 900 min(19vw,104px)/.85 'Barlow Condensed','Arial Narrow',sans-serif; letter-spacing:-.02em; text-shadow:0 2px 14px rgba(0,0,0,.5); }
+#cover .logo { position:absolute; z-index:1; left:20px; top:calc(22px + env(safe-area-inset-top)); }
+#cover p { margin:0 0 16px; font-size:23px; font-weight:500; line-height:1.2; }
 #stuck { font-size:15px; opacity:.9; margin:16px 0 0; overflow-wrap:anywhere; }
 /* The ball runs along the grass to the rope as the game loads. */
 .run { position:relative; height:24px; }
 .run::before { content:''; position:absolute; left:0; right:26px; bottom:0; height:3px; border-radius:2px; background:rgba(242,237,224,.28); }
-.run i { position:absolute; left:0; right:26px; bottom:0; height:3px; border-radius:2px; background:linear-gradient(90deg,#ff5d85,#ffbd6b); transform-origin:0 50%; transform:scaleX(var(--p)); transition:transform .45s ease-out; }
+.run i { position:absolute; left:0; right:26px; bottom:0; height:3px; border-radius:2px; background:#d8392b; transform-origin:0 50%; transform:scaleX(var(--p)); transition:transform .45s ease-out; }
 .run b { position:absolute; left:0; right:46px; bottom:3px; height:20px; transform:translateX(calc(var(--p)*100%)); transition:transform .45s ease-out; }
 .run svg { display:block; width:20px; height:20px; } .run b svg { animation:roll 1s linear infinite; } .run > svg { position:absolute; right:0; bottom:0; width:28px; height:18px; }
-@keyframes roll { to { transform:rotate(360deg); } } @keyframes near { from { transform:scale(1.09); } to { transform:none; } }
-@media (orientation:landscape) { .logo { font-size:min(36vh,20vw,270px); } #cover > div { padding-left:max(28px,5vw); } }
+@keyframes roll { to { transform:rotate(360deg); } }
+@media (orientation:landscape) { .logo { font-size:min(20vh,11vw,120px); } #cover > div, #cover .logo { left:max(28px,5vw,env(safe-area-inset-left)); padding-left:0; } }
 @media (orientation:landscape) and (max-height:480px) { #cover > div { width:min(400px,52%); padding-bottom:26px; } #cover p { margin:12px 0 12px; font-size:19px; } }
-@media (prefers-reduced-motion:reduce) { #cover img, .run b svg { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .run b svg { animation:none; } }
 </style>
 <script>
 /* If the game never starts, the loading page says why, so that a picture of it is enough to go on. Plain script: it must run where the game's own may not. */
@@ -53,8 +54,9 @@ body { margin:0; background:#170934; }
 <div id="screen"></div>
 <div id="cover" role="progressbar" aria-label="Loading The Chase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
 <picture><source media="(orientation:landscape)" srcset="/loading-wide.jpg" /><img src="/loading-tall.jpg" alt="" fetchpriority="high" /></picture>
-<div><h1 class="logo"><span>The</span><span>Chase</span></h1><p>Opening the gates</p>
-<div class="run"><i></i><b><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#f7f4ea"/><path d="M7 .6c4 6 4 13 0 18.800M12.500 .4c-4 6-4 13 0 19.200" fill="none" stroke="#2f7d4a" stroke-width="1.300" stroke-dasharray="1.600 1.100"/></svg></b><svg viewBox="0 0 28 18"><path d="M1 18 11 1.500Q14-1 17 1.500L27 18Z" fill="#f2ede0"/><path d="M14 0Q16 0 17 1.500L27 18H14Z" fill="#c9bfa6"/></svg></div></div>
+<h1 class="logo">The Chase</h1>
+<div><p>Opening the gates</p>
+<div class="run"><i></i><b><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#b3202a"/><g transform="rotate(24 10 10)" fill="none" stroke="#fff6e4"><path d="M10 .2v19.600" stroke-width="1.100"/><path d="M7.700 .8v18.400M12.300 .8v18.400" stroke-width="1.300" stroke-dasharray="1 1.200"/></g></svg></b><svg viewBox="0 0 28 18"><path d="M1 18 11 1.500Q14-1 17 1.500L27 18Z" fill="#f2ede0"/><path d="M14 0Q16 0 17 1.500L27 18H14Z" fill="#c9bfa6"/></svg></div></div>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>

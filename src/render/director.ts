@@ -30,7 +30,7 @@ interface Script {
 }
 /** Something the stopped picture shows, and whether it is as it should be. */
 export interface Mark { ok: boolean; text: string; p: THREE.Vector3 }
-type Cam = 'field' | 'bowl' | 'follow' | 'boundary' | 'side' | 'replay' | 'celebrate' | 'orbit' | 'stumps' | 'catch' | 'batter' | 'runs' | 'leaving' | 'finale' | 'tense' | 'track' | 'nick' | 'still';
+type Cam = 'field' | 'bowl' | 'follow' | 'boundary' | 'side' | 'replay' | 'celebrate' | 'orbit' | 'stumps' | 'catch' | 'batter' | 'runs' | 'leaving' | 'finale' | 'tense' | 'track' | 'nick' | 'still' | 'front';
 export type Sfx = 'rope' | 'boards' | 'stand' | 'bat' | 'edge' | 'pad' | 'stumps' | 'bounce' | 'catch' | 'four' | 'six' | 'wicket' | 'drop' | 'throw';
 
 const V = () => new THREE.Vector3(), tmp = V(), tmp2 = V();
@@ -190,6 +190,9 @@ export class Director {
     this.creep = []; for (const f of field.spots) if (f.slot !== 'bowler' && f.slot !== 'keeper' && !f.deep) { const a = this.fielders[f.playerId]; this.creep.push({ a, t: -secs - P.RELEASE_T + 0.3 + a.phase * 0.06 }); }
     return new Promise((res) => { this.held = false; this.runup = { t: -secs - P.RELEASE_T, from: start - L, to, secs, bowler, onRelease: res }; });
   }
+
+  /** Starts the run-up further in, with this many seconds left before the action. */
+  wind(left: number) { for (let i = 0; i < 600 && this.runup && this.runup.t < -P.RELEASE_T - left; i++) { this.updateRunup(1 / 60); this.actors(1 / 60); } if (this.runup) this.inFingers(this.runup.bowler); }
 
   /** Where the action is measured from: the front foot lands on the line, or over it for a no-ball. */
   private mark(b: Actor, d: Delivery) { return -CREASE_Z - 0.78 * b.scale - (d.noBall ? -0.22 : 0.08); }
@@ -956,6 +959,8 @@ export class Director {
     if (this.cam === 'follow' && hit && (hit.kind === 'four' || hit.kind === 'six') && this.t > this.tc + hit.t * 0.62) this.setCam('boundary');
     switch (this.cam) {
       case 'orbit': { const a = this.fired * 0.045 + 0.4; p.set(Math.sin(a) * 47, 9 + Math.sin(this.fired * 0.07) * 3, Math.cos(a) * 47); l.set(0, 3.5, 0); fov = 46; break; }
+      // The front page: low behind the stumps, with the bowler running in past the batter. The menu covers the turf at the foot.
+      case 'front': { const tall = this.stage.camera.aspect < 1; p.set(tall ? 0.75 : 0.85, 0.42, 12.9); l.set(tall ? -0.25 : -4.6, tall ? 1.05 : 1.2, 0); fov = tall ? 48 : 40; break; }
       case 'field': { const q = Math.min(1, this.camT / 4); p.set(-3 + 6 * q, 40 - q * 2, -86); l.set(0, 0, 4); fov = this.stage.camera.aspect < 1 ? 74 : 46; break; }
       case 'side': { p.set(-7.5, 1.7, 1.5 + this.camT * 0.1); l.set(0, 1.0, CREASE_Z); fov = 25; break; }
       case 'bowl': { const q = ease(this.camT / 3.2), wide = this.stage.camera.aspect < 1.2 ? 1.5 : 1; p.set(1.5, 10.2 - q * 1.0, -56 + q * 3); l.set(0.05, 0.75 + (1 - q) * 0.3, 3.5); fov = (12.4 - q * 1.1) * wide; k = 9; break; }
@@ -999,7 +1004,7 @@ export class Director {
     const c = this.stage.camera; c.position.copy(this.camPos); c.lookAt(this.camLook); this.liftNow += ((this.cam === 'bowl' ? this.lift : 0) - this.liftNow) * (1 - Math.exp(-dt * 6)); c.fov = this.camFov; if (this.liftNow > 0.002) c.setViewOffset(1000 * c.aspect, 1000, 0, 1000 * this.liftNow, 1000 * c.aspect, 1000); else c.clearViewOffset(); c.updateProjectionMatrix();
     // Keep the ball readable at a distance, as a long broadcast lens would.
     const far = c.position.distanceTo(this.ball.position) * Math.tan((this.camFov * Math.PI) / 360); this.ball.scale.setScalar(this.held ? 1 : Math.max(1, (far * 0.0075) / 0.036)); this.trail.scale.x = this.trail.scale.y = this.ball.scale.x;
-    const tight = this.cam === 'bowl' || this.cam === 'side' || this.cam === 'replay' || this.cam === 'stumps' || this.cam === 'celebrate' || this.cam === 'catch' || this.cam === 'batter' || this.cam === 'leaving' || this.cam === 'finale' || this.cam === 'tense' || this.cam === 'track' || this.cam === 'nick' || this.cam === 'still';
+    const tight = this.cam === 'bowl' || this.cam === 'side' || this.cam === 'replay' || this.cam === 'stumps' || this.cam === 'celebrate' || this.cam === 'catch' || this.cam === 'batter' || this.cam === 'leaving' || this.cam === 'finale' || this.cam === 'tense' || this.cam === 'track' || this.cam === 'nick' || this.cam === 'still' || this.cam === 'front';
     focusShadows(this.stage.scene, this.cam === 'field' || this.cam === 'orbit' ? tmp.set(0, 0, 0) : this.cam === 'bowl' ? tmp.set(0, 0, 0) : this.camLook, this.cam === 'field' || this.cam === 'orbit' ? 68 : tight ? 17 : 30);
   }
 
