@@ -13,7 +13,15 @@ All eight bugs from Round 1 were worked on. Checked on the same eight matches (1
 - **Bug 1, bent front arm:** better, not gone. The ball is met further in front. The usual elbow is 125 degrees on the old seeds and 118 to 120 on seeds 41-48 (107 in this round, 140 in Update 47); the worst is 82. On good length and shorter the head is still over 15 cm on 2 pulls: seed 25, ball 3 (18 cm) and seed 41, ball 28 (21 cm). The bat now climbs 11 to 20 cm on a few full balls (1 of 21, 2 of 24), because the hands no longer drop so low that the batter squats after the shot.
 - **Bug 2, overthrow pick-ups:** fixed. 14 and 18 degrees on the two balls below, which were 64 to 69.
 - **Bug 5, lofted reverse sweep:** fixed. The knee stays down to the finish in the pictures.
-- **Bugs 3 and 4** are still open.
+- **Bugs 3 and 4** were left for Update 49.
+
+**Update 49** worked on what was left. Again counted by the person who fixed them, with pictures:
+
+- **Bug 1, bent front arm:** fixed. The chest opens further, so both arms share the reach. The worst elbow is 123 degrees on seeds 21-28 and 92 on seeds 41-48, and the usual one is 166 and about 145. On good length and shorter the head is over 15 cm on 2 pulls: seed 25, ball 3 (16.5 cm) and seed 41, ball 28 (20 cm).
+- **Bug 3, front-foot block laid back:** fixed. The two balls lean 22 to 29 degrees (42 and 51 before). To a ball that bounces up the batter stands taller off a shorter stride.
+- **Bug 4, hands jerking on the high block:** fixed. The hands go up sooner and stay above the shoulders for more than 0.3 s after the ball. A ball over the head is only fended at, and there the bat can still touch the shirt, as before.
+
+None of Round 2's bugs is open. The coach has not looked at these again yet.
 
 | Bug from Round 1 | Before | Now, same seeds | New seeds | Verdict |
 |---|---|---|---|---|

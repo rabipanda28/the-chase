@@ -106,7 +106,7 @@ export class Actor {
   /** World position the bat should meet, with the action time of contact. */
   contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number }; /** How near the ball has pitched: 1 for one a stride gets right to, 0 for one it never will. */ full?: number; /** What went wrong with it, acted out. */ fault?: Fault | null } | null = null;
   /** Worked out once for each ball. */
-  private across = { of: null as Actor['contact'], stay: 0, drop: 0, swing: false, ease: 0, eye: 0, by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, reach: 0, line: 0, gone: 0, foot: null as { x: number; z: number } | null, hands: undefined as Action['hands'] };
+  private across = { of: null as Actor['contact'], stay: 0, drop: 0, swing: false, ease: 0, eye: 0, by: new THREE.Vector3(), grip: new THREE.Vector3(), turn: new THREE.Quaternion(), tread: 0, slide: 0, fold: 0, tall: 0, reach: 0, line: 0, gone: 0, foot: null as { x: number; z: number } | null, hands: undefined as Action['hands'] };
   /** Keep the head turned to a world point. */
   look: THREE.Vector3 | null = null;
   /** A batter's eyes, on the ball all the way from the hand on to the bat and for a moment where it was hit. */
@@ -250,12 +250,12 @@ export class Actor {
     let w = 0, move = 0; this.tilt = 0;
     if (this.contact && s.act.usesBat) {
       // The bat meets the ball in an instant, but the body gets across to it in good time and comes back slowly.
-      const u = this.srcT - this.contact.t; w = Math.exp(-((u / this.contact.width) ** 2)); move = THREE.MathUtils.smoothstep(u, -0.4, -0.1) * (1 - THREE.MathUtils.smoothstep(u, 0.08, 0.5)); T4.copy(this.contact.at); this.group.worldToLocal(T4);
+      const u = this.srcT - this.contact.t; w = Math.exp(-((u / this.contact.width) ** 2)); if (s.act.held) w = Math.max(w, THREE.MathUtils.smoothstep(u, -0.24, -0.02) * (1 - THREE.MathUtils.smoothstep(u, 0.22, 0.8)) * (1 - THREE.MathUtils.smoothstep(this.contact.at.y, 1.5, 1.65))); /* One over the head is only fended at. */ move = THREE.MathUtils.smoothstep(u, -0.4, -0.1) * (1 - THREE.MathUtils.smoothstep(u, 0.08, 0.5)); T4.copy(this.contact.at); this.group.worldToLocal(T4);
       this.across.tread = THREE.MathUtils.smoothstep(u, -0.4, -0.08) * (1 - THREE.MathUtils.smoothstep(u, 0.35, 0.7)); this.across.gone = THREE.MathUtils.smoothstep(u, -0.42, -0.1); this.across.slide = this.across.tread * (s.act.kneel ? 1 : s.act.drag ?? 0); this.across.stay = s.act.flat && u > 0 ? 1 - THREE.MathUtils.smoothstep(u, 0.14, 0.5) : 0; this.across.ease = THREE.MathUtils.smoothstep(u, 0, 0.07);
     }
     if (move && this.across.of !== this.contact) {
       const at = clonePose(), c = this.contact!; sampleAction(s.act, c.t, at); this.across.of = this.contact; this.across.hands = s.act.hands; this.across.swing = !!s.act.still;
-      const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.line = T5.y < 0.6 ? T5.x : 9; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.foot = null;
+      const g = this.group.position, { x, z } = g; if (c.stand) { g.x = c.stand.x; g.z = c.stand.z; } T5.copy(c.at); this.group.worldToLocal(T5); g.x = x; g.z = z; this.across.line = T5.y < 0.6 ? T5.x : 9; this.across.fold = (s.act.fold ?? 0) * (1 - THREE.MathUtils.smoothstep(T5.y, 0.1, 0.75)); this.bend(at, this.across.fold); this.across.tall = s.act.held && s.act.stride ? THREE.MathUtils.smoothstep(T5.y, 0.5, 0.85) : 0; this.stand(at, this.across.tall); this.rig.solve(at, true, o, null, T5, 1, undefined, 0, this.across); this.across.foot = null;
       this.across.eye = 0;
       if (s.act.stride && c.fault !== 'head') {
         // The head goes to the line of the ball, and the body under it, when the hands could have reached without.
@@ -274,6 +274,7 @@ export class Actor {
     }
     if (this.contact?.fault && s.act.usesBat) this.slip(p, this.contact.fault, this.srcT - this.contact.t);
     if (move && this.across.of === this.contact) this.bend(p, this.across.fold * move);
+    if (this.contact && this.across.of === this.contact && s.act.usesBat) this.stand(p, this.across.tall * this.across.gone);
     if (s.act.usesBat) { sampleArms(s.act, at, 'L', this.arms.L); sampleArms(s.act, at, 'R', this.arms.R); }
     this.rig.solve(p, !!s.act.usesBat, o, this.arms, w > 0.01 ? T4 : undefined, w, this.across.of === this.contact ? this.across : undefined, move);
     if (s.act.carry && this.bat) { T3.set(p.bat[3], p.bat[4], p.bat[5]).normalize(); this.rig.joint(o, 'R Hand', T1); this.rig.joint(o, 'R Finger2', o.bat).lerp(T1, 0.2).addScaledVector(T3, -0.13); batQuat(T3, T2.set(p.bat[6], p.bat[7], p.bat[8]), o.batQ); }
@@ -290,6 +291,8 @@ export class Actor {
       const d = T1.set(p.bat[3], p.bat[4], p.bat[5]).normalize(), n = T2.set(p.bat[6], p.bat[7], p.bat[8]); n.addScaledVector(d, -n.dot(d)).normalize(); const way = T3.crossVectors(d, n).x >= 0 ? 1 : -1; n.applyAxisAngle(d, way * 1.25 * k); const was = T3.copy(d); d.z += 0.35 * k; d.normalize(); const g = was.sub(d).multiplyScalar(BAT_SWEET); n.addScaledVector(d, -n.dot(d)).normalize(); p.bat = [p.bat[0] + g.x, p.bat[1] + g.y, p.bat[2] + g.z, d.x, d.y, d.z, n.x, n.y, n.z] as Pose['bat'];
     }
   }
+  /** A ball that bounces up is blocked standing taller, off a shorter stride, with the hands still in front of the chest and not up beside the face. */
+  private stand(p: Pose, by: number) { if (by) { p.hip[1] += 0.12 * by; p.hip[2] -= 0.14 * by; p.hr[1] -= 8 * by; p.ch[1] -= 16 * by; p.lf[2] -= 0.3 * by; } }
   private bend(p: Pose, by: number) { if (by) { p.ch[1] += by; p.hr[1] += by * 0.35; } }
 
   /** The head comes round to the ball smoothly and then stays with it, as far as a neck will go, whatever the body under it is doing. */
