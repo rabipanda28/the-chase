@@ -102,7 +102,7 @@ export class Actor {
   time = 0;
   private from: PoseBuf; private cur: PoseBuf; private next: PoseBuf;
   private fade = 0; private fadeT = 1;
-  private pose: Pose = clonePose(); private arms = { L: [0, 0, 0], R: [0, 0, 0] };
+  private pose: Pose = clonePose(); private arms = { L: [0, 0, 0], R: [0, 0, 0], B: [0] };
   /** World position the bat should meet, with the action time of contact. */
   contact: { at: THREE.Vector3; t: number; width: number; /** Where they will be standing by then, if they step across first. */ stand?: { x: number; z: number }; /** How near the ball has pitched: 1 for one a stride gets right to, 0 for one it never will. */ full?: number; /** What went wrong with it, acted out. */ fault?: Fault | null } | null = null;
   /** Worked out once for each ball. */
@@ -278,7 +278,7 @@ export class Actor {
     if (this.contact?.fault && s.act.usesBat) this.slip(p, this.contact.fault, this.srcT - this.contact.t);
     if (move && this.across.of === this.contact) this.bend(p, this.across.fold * move);
     if (this.contact && this.across.of === this.contact && s.act.usesBat) { this.stand(p, this.across.tall * this.across.gone); this.kneel(p, this.across.up * this.across.gone); this.sway(p, this.across.sway * this.across.gone); if (s.act.away) this.away(p, this.across.high * this.across.gone); const u = this.srcT - this.contact.t, { high } = this.across; this.across.hold = u > 0 ? high * (1 - THREE.MathUtils.smoothstep(u, 0, 0.32)) : 0; this.across.ease *= 1 - high; }
-    if (s.act.usesBat) { sampleArms(s.act, at, 'L', this.arms.L); sampleArms(s.act, at, 'R', this.arms.R); }
+    if (s.act.usesBat) { sampleArms(s.act, at, 'L', this.arms.L); sampleArms(s.act, at, 'R', this.arms.R); sampleArms(s.act, at, 'B', this.arms.B); }
     this.rig.solve(p, !!s.act.usesBat, o, this.arms, w > 0.01 ? T4 : undefined, w, this.across.of === this.contact ? this.across : undefined, move, undefined, s.act.far);
     if (s.act.carry && this.bat) { T3.set(p.bat[3], p.bat[4], p.bat[5]).normalize(); this.rig.joint(o, 'R Hand', T1); this.rig.joint(o, 'R Finger2', o.bat).lerp(T1, 0.2).addScaledVector(T3, -0.13); batQuat(T3, T2.set(p.bat[6], p.bat[7], p.bat[8]), o.batQ); }
     else if (!s.act.usesBat && this.bat) { this.rig.joint(o, 'R Hand', o.bat); batQuat(T3.set(-0.2, -0.8, 0.4), T2.set(-1, 0, 0), o.batQ); }

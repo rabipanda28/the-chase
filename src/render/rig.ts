@@ -36,17 +36,20 @@ export interface Pose {
   sl: number[];       // the same for the left arm, out to the left
 }
 export interface Key { t: number; p: Partial<Pose>; ease?: 'linear' }
-export interface Action { /** How far from the shoulder the grip may be before the body has to follow it: more for the strokes hit with long arms. */ far?: number; /** Hit down on the ball: the bat does not come back up after meeting a low one. */ flat?: boolean; /** A block: the hands go to the height of the ball in good time and the bat is held there after it, not snatched back. */ held?: boolean; /** Hit from a still head: the arms go to the ball, not the body. */ still?: boolean; /** Leans back from a ball up at the chest, to free the arms. */ away?: boolean; /** Off the back foot, both feet go across with the body to a ball wide of off stump, and stay there. */ wide?: boolean; /** A punch: the swing stops a little after the ball, at this many seconds into it. */ checked?: number; /** Moves through the keys without easing to a stop at each, and never past one: a foot that is down stays put. */ flow?: boolean; /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number; /** How far from the shoulder the grip may be before the body has to follow it: more for the strokes hit with long arms. */ far?: number; /** How much lower the hands go for a ball at the feet, so the bat reaches out to it and the body need not. */ stoop?: number; /** On one knee, where the hands going up never lift the body off it. */ down?: boolean }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; /** How much of the way the back foot goes across with the body to a wide ball, 0 to 1. */ drag?: number; /** Degrees the chest bends over a ball at the feet, so the batter does not have to squat for it. */ fold?: number; /** The front foot strides out to the pitch of the ball with the body. */ stride?: boolean; /** Room for the bat beside the front leg: how many degrees the front knee opens away from the ball, and how much wider of its line the foot lands. */ room?: [number, number]; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[] } }
-export const GRIP_STEP = 0.05;
+export interface Action { /** How far from the shoulder the grip may be before the body has to follow it: more for the strokes hit with long arms. */ far?: number; /** Hit down on the ball: the bat does not come back up after meeting a low one. */ flat?: boolean; /** A block: the hands go to the height of the ball in good time and the bat is held there after it, not snatched back. */ held?: boolean; /** Hit from a still head: the arms go to the ball, not the body. */ still?: boolean; /** Leans back from a ball up at the chest, to free the arms. */ away?: boolean; /** Off the back foot, both feet go across with the body to a ball wide of off stump, and stay there. */ wide?: boolean; /** A punch: the swing stops a little after the ball, at this many seconds into it. */ checked?: number; /** Moves through the keys without easing to a stop at each, and never past one: a foot that is down stays put. */ flow?: boolean; /** How high and how low the hands may go to reach the ball, where a stroke differs from the rest. */ hands?: { top?: number; low?: number; /** How far from the shoulder the grip may be before the body has to follow it: more for the strokes hit with long arms. */ far?: number; /** How much lower the hands go for a ball at the feet, so the bat reaches out to it and the body need not. */ stoop?: number; /** On one knee, where the hands going up never lift the body off it. */ down?: boolean }; /** Down on the back knee, which slides across with the body. */ kneel?: boolean; /** How much of the way the back foot goes across with the body to a wide ball, 0 to 1. */ drag?: number; /** Degrees the chest bends over a ball at the feet, so the batter does not have to squat for it. */ fold?: number; /** The front foot strides out to the pitch of the ball with the body. */ stride?: boolean; /** Room for the bat beside the front leg: how many degrees the front knee opens away from the ball, and how much wider of its line the foot lands. */ room?: [number, number]; dur: number; keys: Key[]; usesBat?: boolean; loop?: boolean; /** Bat held out in the right hand, pointing along the direction given in `bat`. */ carry?: boolean; /** Along the ground on the body, so the feet are free to drag. */ prone?: boolean; /** For the bat: how each elbow turns and how each hand sits on the handle, and how far its face is turned from the way the keys have it, every GRIP_STEP seconds. */ arms?: { L: number[]; R: number[]; B: number[] } }
+export const GRIP_STEP = 0.025;
 /** Seconds of the full swing that a punch still makes after the ball. Any more and nobody can tell them apart. */
 const RUN_ON = 0.07;
 /** Where a checked stroke has got to: it runs as usual up to the ball and then comes gently to a stop, never going on into the big finish. */
 export const checkedAt = (a: Action, t: number) => (a.checked === undefined || t <= a.checked ? t : a.checked + RUN_ON * (1 - Math.exp(-(t - a.checked) / RUN_ON)));
-/** Elbow turn, hand round the handle and hand along it at time t, in radians. */
-export function sampleArms(a: Action, t: number, s: 'L' | 'R', out: number[]) {
-  const v = a.arms?.[s]; if (!v?.length) { out[0] = 0; out[1] = s === 'L' ? 1.6 : -0.5; out[2] = 0.8; return out; }
-  const n = v.length / 3, u = Math.min(n - 1, Math.max(0, (a.loop ? t % a.dur : t) / GRIP_STEP)), i = Math.min(n - 1, Math.floor(u)), j = Math.min(n - 1, i + 1), q = u - i, e = q * q * (3 - 2 * q);
-  for (let k = 0; k < 3; k++) out[k] = (v[i * 3 + k] + (v[j * 3 + k] - v[i * 3 + k]) * e) * (Math.PI / 180); return out;
+/** One row out of every `of` at time t, run through smoothly: eased to a stop at every step, the hands went in little jerks. */
+function along(v: number[], of: number, a: Action, t: number, out: number[]) {
+  const n = v.length / of, u = Math.min(n - 1, Math.max(0, (a.loop ? t % a.dur : t) / GRIP_STEP)), i = Math.min(n - 1, Math.floor(u)), j = Math.min(n - 1, i + 1), q = u - i, V = (r: number, k: number) => v[Math.max(0, Math.min(n - 1, r)) * of + k];
+  for (let k = 0; k < of; k++) { const p0 = V(i, k), p1 = V(j, k), lean = (x: number, y: number, z: number) => ((y - x) * (z - y) > 0 ? (z - x) / 2 : 0), m0 = lean(V(i - 1, k), p0, p1), m1 = lean(p0, p1, V(j + 1, k)), c = 3 * (p1 - p0) - 2 * m0 - m1, d = 2 * (p0 - p1) + m0 + m1; out[k] = (p0 + q * (m0 + q * (c + q * d))) * (Math.PI / 180); } return out;
+}
+/** Elbow turn, hand round the handle and hand along it at time t, in radians. And with `B`, how far the face of the bat is turned. */
+export function sampleArms(a: Action, t: number, s: 'L' | 'R' | 'B', out: number[]) {
+  const v = a.arms?.[s]; if (!v?.length) { if (s === 'B') out[0] = 0; else { out[0] = 0; out[1] = 330 * (Math.PI / 180); out[2] = 0.7; } return out; } return along(v, s === 'B' ? 1 : 3, a, t, out);
 }
 
 export const NEUTRAL: Pose = {
@@ -184,7 +187,7 @@ export class Rig {
   private place(i: number) { const p = this.parent[i]; this.pos[i].copy(this.restP[i]).sub(this.restP[p]).applyQuaternion(this.Q[p]).add(this.pos[p]); }
 
   /** Full-body IK from a keyframed pose. batTarget, if given, pulls the bat's sweet spot onto the ball by the given weight. across is the ground the body has to make to reach it, and move how much of that it has made. */
-  solve(p: Pose, usesBat: boolean, out: PoseBuf, arms: { L: number[]; R: number[] } | null, batTarget?: THREE.Vector3, weight = 0, across?: Across, move = 0, went?: Across, long = 0.52) {
+  solve(p: Pose, usesBat: boolean, out: PoseBuf, arms: { L: number[]; R: number[]; B: number[] } | null, batTarget?: THREE.Vector3, weight = 0, across?: Across, move = 0, went?: Across, long = 0.52) {
     const I = this.idx, hipQ = q1.setFromEuler(e.set(p.hr[1] * D, p.hr[0] * D, p.hr[2] * D, 'YXZ')).clone();
     const chQ = q2.setFromEuler(e.set(p.ch[1] * D, p.ch[0] * D, p.ch[2] * D, 'YXZ')).clone();
     const hdQ = q3.setFromEuler(e.set(p.hd[1] * D, p.hd[0] * D, 0, 'YXZ')).clone();
@@ -286,6 +289,8 @@ export class Rig {
       this.place(I[`${s} Toe0`]); this.set(I[`${s} Toe0`], q1.setFromEuler(e.set(f[4] > 0 ? 0 : f[4] * D, yaw, 0, 'YXZ')), out);
     }
     if (grip) {
+      // The face turns with the hands.
+      dir.normalize(); nrm.addScaledVector(dir, -nrm.dot(dir)).normalize(); if (arms) nrm.applyAxisAngle(dir, arms.B[0]);
       out.bat.copy(grip); batQuat(dir, nrm, out.batQ);
       // Top hand is the left, bottom hand the right (right-handed batter).
       for (const [s, along] of [['L', 0.08], ['R', 0.19]] as const) {

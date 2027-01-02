@@ -2,6 +2,18 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.38.2] - 2027-01-02
+
+Real wrists, in every shot
+
+### Fixed
+
+- The grip. Both hands now hold the bat the way a real batter does. The top hand had been on back to front, which is why the wrists kept looking wrong.
+- Wrists in every shot. Every stroke, leave, duck and sway was planned again within what a real wrist can do. The front elbow is high in the drives.
+- Lofted on drive and lofted straight drive. The two reported balls were played again and checked from the side, the front and the normal camera.
+- Ramp. The bat is laid under the ball in front of the pad, with the hands together.
+- Stance. The bat leans back a little, just off the ground, so the wrists are straight while waiting.
+
 ## [0.38.1] - 2027-01-02
 
 Natural drives again, and better leaving

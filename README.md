@@ -84,7 +84,7 @@ Matches carry a rules number (`RULES` in `match.ts`). One saved before confidenc
 
 ## The batters' arms
 
-The bat follows a hand-keyed path. How both arms reach the handle is worked out beforehand, a twentieth of a second at a time, so that elbows and wrists stay within what a person can do and never jump. The plans are in `src/render/grips.ts`, and at run time `src/render/arm.ts` only fits them to where the ball really is. After changing a batting pose in `poses.ts`, run `npx vite --port 5173`, then `node tools/grips.cjs` (about a minute), or `node tools/grips.cjs pull,hook` for just those.
+The bat follows a hand-keyed path. How both arms reach the handle is worked out beforehand, a fortieth of a second at a time, so that elbows and wrists stay within what a person can do and never jump. Each hand keeps a real batting grip, its V between the splice and the outside edge, and where a backlift or finish asks for more than wrists allow, the face of the bat turns with the hands. At the ball the face is where the stroke needs it. The plans are in `src/render/grips.ts`, and at run time `src/render/arm.ts` only fits them to where the ball really is. After changing a batting pose in `poses.ts`, run `npx vite --port 5173`, then `node tools/grips.cjs` (about a minute), or `node tools/grips.cjs pull,hook` for just those.
 
 ## Today's chase
 

@@ -10,7 +10,7 @@ export interface ArmGoal {
   side: 1 | -1; shoulder: THREE.Vector3; /** The middle of the grip on the handle. */ at: THREE.Vector3; /** Along the handle to the blade, and the way the face looks. */ dir: THREE.Vector3; face: THREE.Vector3;
   /** The chest: which way is up, across to the player's left, and out in front. */ chest: THREE.Quaternion; /** Where the stroke would like the elbow. */ hint: THREE.Vector3;
 }
-export interface ArmPose { elbow: THREE.Vector3; wrist: THREE.Vector3; upperQ: THREE.Quaternion; foreQ: THREE.Quaternion; handQ: THREE.Quaternion; /** Degrees asked of the forearm roll, the wrist forwards and back, and the wrist sideways. */ roll: number; flex: number; tilt: number; /** Degrees the upper arm is turned in the shoulder. */ twist: number; cost: number }
+export interface ArmPose { elbow: THREE.Vector3; wrist: THREE.Vector3; upperQ: THREE.Quaternion; foreQ: THREE.Quaternion; handQ: THREE.Quaternion; /** Degrees the hand is rolled about the forearm from where it rests. */ roll: number; /** What is asked of the joints, in degrees: forearm turned palm up or down from the thumb on top, wrist bent forwards or back, and wrist bent to the thumb's side or, below nothing, the little finger's. */ turn: number; flex: number; tilt: number; /** Degrees the upper arm is turned in the shoulder. */ twist: number; cost: number }
 
 const D = Math.PI / 180, V = () => new THREE.Vector3();
 const X = V(), Y = V(), Z = V(), MA = new THREE.Matrix4(), MB = new THREE.Matrix4();
@@ -22,8 +22,9 @@ const past = (x: number, lim: number) => { const o = Math.abs(x) - lim; return o
 /** From the wrist to the middle of the handle: forward along the hand, and out from the palm to where a handle lies across the roots of the fingers. Run through the knuckles themselves, the handle was held by the fingertips. */
 const DEEP = 0.03; export const PALM = Math.sqrt(0.085 ** 2 - DEEP ** 2);
 /** How far along the hand the handle may slant before it stops looking like a fist: past the first it gives way gently, and it never gets to the second. */
-const SLANT = 30 * D, MOST = 55 * D, fist = (x: number) => (x < SLANT ? x : MOST - (MOST - SLANT) * Math.exp((SLANT - x) / (MOST - SLANT)));
-export const LIMIT = { roll: 80, flex: 50, tilt: 25 };
+const SLANT = 46 * D, MOST = 55 * D, fist = (x: number) => (x < SLANT ? x : MOST - (MOST - SLANT) * Math.exp((SLANT - x) / (MOST - SLANT)));
+/** What a batter's joints do without strain. The wrist bends much further to the little finger's side than to the thumb's. */
+export const LIMIT = { turn: 78, flex: 52, thumb: 18, little: 36 };
 
 /** What it asks of the arm to hold the bat with the elbow turned to `turn`, the hand `round` the handle and slanted along it by `slant`. */
 export function hold(r: ArmRest, g: ArmGoal, turn: number, round: number, slant: number, out: ArmPose): number {
@@ -40,6 +41,7 @@ export function hold(r: ArmRest, g: ArmGoal, turn: number, round: number, slant:
   w.normalize(); const rel = new THREE.Quaternion().copy(out.foreQ).invert().premultiply(out.handQ); let a = 2 * Math.atan2(rel.x * w.x + rel.y * w.y + rel.z * w.z, rel.w); a = Math.atan2(Math.sin(a), Math.cos(a));
   const q = new THREE.Quaternion().setFromAxisAngle(w, a).multiply(out.foreQ), P = V().copy(r.palm).applyQuaternion(q), A = V().copy(r.across).applyQuaternion(q), F = V().copy(r.finger).applyQuaternion(q);
   out.roll = a / D; out.flex = (Math.atan2(f.dot(P), f.dot(F))) / D; out.tilt = (Math.atan2(f.dot(A), f.dot(F))) / D;
+  const fold = V().copy(u).negate().addScaledVector(w, u.dot(w)).normalize(); out.turn = (g.side * Math.atan2(A.dot(V().crossVectors(w, fold)), A.dot(fold))) / D;
   const inv = new THREE.Quaternion().copy(g.chest).invert(), e = V().copy(out.elbow).sub(g.shoulder).applyQuaternion(inv), up = out.elbow.y - g.shoulder.y;
   // How far the upper arm is wrung in the shoulder.
   const t = inv.multiply(out.upperQ), ua = V().copy(r.upper).normalize(); let tw = 2 * Math.atan2(t.x * ua.x + t.y * ua.y + t.z * ua.z, t.w); tw = Math.atan2(Math.sin(tw), Math.cos(tw)) / D; out.twist = tw;
@@ -48,11 +50,11 @@ export function hold(r: ArmRest, g: ArmGoal, turn: number, round: number, slant:
   for (const q of [0, 0.35, 0.7]) { const x = e.x + (wr.x - e.x) * q + 0.21 * g.side, y = e.y + (wr.y - e.y) * q, z = e.z + (wr.z - e.z) * q; if (y > 0.12 || y < -0.62) continue; ribs += Math.max(0, 1 - Math.hypot(x / 0.21, z / 0.185)) ** 2; }
   // The elbow in the chest's own frame: not pulled across the body, less so the higher it is, nor far behind it.
   const inside = Math.max(0, -e.x * g.side - 0.07 - Math.max(0, -e.y) * 0.35), behind = Math.max(0, -e.z - 0.16);
-  let cost = past(out.roll, LIMIT.roll) * 0.004 + past(out.flex, LIMIT.flex) * 0.006 + past(out.tilt, LIMIT.tilt) * 0.008 + (out.roll / 90) ** 2 * 0.25 + (out.flex / 60) ** 2 * 0.3 + (out.tilt / 30) ** 2 * 0.2;
+  let cost = past(out.turn, LIMIT.turn) * 0.02 + past(out.flex, LIMIT.flex) * 0.02 + past(out.tilt, out.tilt > 0 ? LIMIT.thumb : LIMIT.little) * 0.025 + (out.turn / 90) ** 2 * 0.3 + (out.flex / 60) ** 2 * 0.3 + ((out.tilt + 8) / 30) ** 2 * 0.25;
   // The top hand's elbow may come up high in a straight bat; the bottom hand's stays below its shoulder.
   cost += Math.max(0, up - (g.side > 0 ? 0.02 : -0.13)) ** 2 * (g.side > 0 ? 260 : 60) + ribs * 160 + past(tw, 65) * 0.003 + (tw / 90) ** 2 * 0.15 + inside * inside * (g.side > 0 ? 400 : 1500) + behind * behind * 300 + Math.max(0, want - la - lb) ** 2 * 900; return (out.cost = cost);
 }
-export const blank = (): ArmPose => ({ elbow: V(), wrist: V(), upperQ: new THREE.Quaternion(), foreQ: new THREE.Quaternion(), handQ: new THREE.Quaternion(), roll: 0, flex: 0, tilt: 0, twist: 0, cost: 0 });
+export const blank = (): ArmPose => ({ elbow: V(), wrist: V(), upperQ: new THREE.Quaternion(), foreQ: new THREE.Quaternion(), handQ: new THREE.Quaternion(), roll: 0, turn: 0, flex: 0, tilt: 0, twist: 0, cost: 0 });
 
 const TRY = blank(), CLIP = [25, 20, 15].map((x) => x * D);
 /** Starts from the planned grip and eases it to suit where the ball really was, without straying far from the plan. */
