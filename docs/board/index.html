@@ -150,7 +150,7 @@ const TODO=[
 // n number, for good. k type. st: todo, doing, you (waiting for the owner) or done. by: who asked. who: who is on it. area: see AREAS. at: when asked, UTC. out: what came of it.
 const WORK=[
 {n:1,k:"Review",st:"doing",t:"Coach review, round 3",p:"Ordinary batting, bowling and fielding on new matches, and a second look at the latest fixes.",by:"You",who:"Coach agent",area:"Batting",at:"2027-01-02T03:53"},
-{n:2,k:"Review",st:"doing",t:"Test every odd shot",p:"Reverse sweep, ramp, sweeps, punches, late cut, hook, flick and the lofted shots.",by:"You",who:"Second coach agent",area:"Batting",at:"2027-01-02T03:53"},
+{n:2,k:"Review",st:"done",out:"Ramp, late cut, upper cut, hook and lofted pull are fine. Seven faults found: see 13 to 15.",t:"Test every odd shot",p:"Reverse sweep, ramp, sweeps, punches, late cut, hook, flick and the lofted shots.",by:"You",who:"Second coach agent",area:"Batting",at:"2027-01-02T03:53"},
 {n:3,k:"Research",st:"doing",t:"Is the punch worth having?",p:"Measure what it adds over a full or lofted shot, and why that is hard to see. Ends with options.",by:"You",who:"Numbers agent",area:"Rules and odds",at:"2027-01-02T03:53"},
 {n:4,k:"Research",st:"done",out:"Over 20 sources found, but this session could not open any of them, so only search summaries were read.",t:"Find more batting manuals",p:"Free coaching manuals and studies, above all on the shots the first two leave out.",by:"You",who:"Research agent",area:"Batting",at:"2027-01-02T03:53"},
 {n:5,k:"Process",st:"done",out:"The guide now covers the sweeps, ramp, hook, flick, late cut, punches, lofted drives, the leave and running. All marked as from summaries.",t:"Teach the coach the new manuals",p:"Add what the first two manuals missed to the coach agent's guide.",by:"You",who:"Research agent",area:"How we work",at:"2027-01-02T03:53"},
@@ -158,7 +158,10 @@ const WORK=[
 {n:7,k:"Process",st:"done",t:"Share work among agents",p:"Independent jobs now run side by side, each on its own copy of the code. Only one place changes the live game.",by:"You",who:"Claude",area:"How we work",at:"2027-01-02T03:53"},
 {n:9,k:"Process",st:"todo",t:"Version tags on GitHub",p:"GitHub refused the first tag. Versions and the change log are there without it.",by:"Claude",who:"",area:"How we work",at:"2027-01-02T03:50"},
 {n:10,k:"Research",st:"doing",t:"Read the new manuals in full",p:"All three are open now. Every point in the coach's guide is being checked against the real text and given a page number.",by:"Claude",who:"Research agent",area:"Batting",at:"2027-01-02T03:57"},
-{n:11,k:"Process",st:"todo",t:"Let the coach measure the odd shots",p:"The tool cannot ask for a punch or a lofted shot, and checks little of the sweeps, ramp, flick and late cut. 15 checks suggested.",by:"Coach agent",who:"",area:"Batting",at:"2027-01-02T03:57"}];
+{n:11,k:"Process",st:"todo",t:"Let the coach measure the odd shots",p:"The tool cannot ask for a punch or a lofted shot, and checks little of the sweeps, ramp, flick and late cut. 15 checks suggested.",by:"Coach agent",who:"",area:"Batting",at:"2027-01-02T03:57"},
+{n:13,k:"Fix",st:"doing",t:"Bat goes through the front pad",p:"On cover drives and flicks, and on reverse sweeps to a full ball.",by:"Coach agent",who:"Second coach agent",area:"Batting",at:"2027-01-02T04:25"},
+{n:14,k:"Fix",st:"doing",t:"Smaller faults in the odd shots",p:"Hands snapping up when sweeping a waist-high ball, cramped arms in the sweeps, leaving a bouncer, and an arm into the helmet after a straight drive.",by:"Coach agent",who:"Second coach agent",area:"Batting",at:"2027-01-02T04:25"},
+{n:15,k:"Fault",st:"todo",t:"Some punches look like the full shot",p:"The pull, hook, flick and sweep. It waits for ticket 3, so that the look and the value of the punch are settled together.",by:"Coach agent",who:"",area:"Batting",at:"2027-01-02T04:25"}];
 const NOW=[];
 const TYPES={Feature:"Feature",Fix:"Fix",Report:"Reported ball",Fault:"Known fault",Review:"Review",Research:"Research",Design:"Design",Process:"How we work"};
 // Older cards carry no area, so it is worked out from their words. First match wins.
