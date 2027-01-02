@@ -34,7 +34,7 @@ export class Hud {
       <div id="left"><div id="free" class="p free" hidden>Free hit</div><div id="card" class="p" hidden></div><div id="bowlcard" class="p"></div><div id="talk" class="p" hidden><div class="why"></div><div class="far"></div><div class="line" aria-live="polite"></div></div></div>
       <div id="radar" class="p"><svg viewBox="-80 -80 160 160" role="img" aria-label="Field map, seen from the bowler's end"></svg><div id="pip"><span>Running</span></div><div class="cap"><span class="mode"></span><span class="key">Gold: on the rope</span></div><div id="tools"><button class="p" data-act="report">Report <kbd>B</kbd></button><button class="p" data-act="mute">Sound <kbd>M</kbd></button><button class="p" data-act="pause">Pause <kbd>P</kbd></button></div></div>
       <div id="shots" class="p"><div class="s-top"><button class="loft"><kbd>Space</kbd><span>Full</span></button><button class="best" data-act="best"><kbd>Enter</kbd><span></span></button><button class="best bold" data-act="bold" hidden><kbd>X</kbd><span></span></button><div class="next"></div></div>
-        <div class="groups">${DIRS.map((d) => `<section class="group" data-dir="${d.dir}"><h3><kbd>${d.arrow}</kbd>${d.title}</h3><div class="set" style="--n:${SHOTS_BY_DIR(d.dir).length}">${SHOTS_BY_DIR(d.dir).map((s, i) => `<button class="shot" data-shot="${s}"><span class="k"><kbd>${SHOTS[s].key}</kbd><em>${d.arrow} ${i + 1}</em></span><strong>${SHOTS[s].name}</strong>${s === 'pull' || s === 'hook' ? '<i class="rise"></i>' : ''}<small>${SHOTS[s].hint}</small></button>`).join('')}</div></section>`).join('')}</div></div>
+        <div class="groups">${DIRS.map((d) => `<section class="group" data-dir="${d.dir}"><h3><kbd>${d.arrow}</kbd><span>${d.title.replace(', or leave', '<span class="more">, or leave</span>')}</span></h3><div class="set" style="--n:${SHOTS_BY_DIR(d.dir).length}">${SHOTS_BY_DIR(d.dir).map((s, i) => `<button class="shot" data-shot="${s}" style="--w:${s === 'pull' || s === 'hook' ? 20 : Math.max(15, SHOTS[s].name.length + 6)}"><span class="k"><kbd>${SHOTS[s].key}</kbd><em>${d.arrow} ${i + 1}</em></span><strong>${SHOTS[s].name}</strong>${s === 'pull' || s === 'hook' ? '<i class="rise"></i>' : ''}<small>${SHOTS[s].hint}</small></button>`).join('')}</div></section>`).join('')}</div></div>
       <div id="run" class="p"><p></p><div class="timer"><i></i></div><div class="opts"></div></div>
       <div id="review" class="p"><p></p><div class="opts"><button class="opt yes" data-act="review"><strong>Review<kbd>Y</kbd></strong><span></span></button><button class="opt" data-act="walk"><strong>Walk off<kbd>N</kbd></strong><span>Accept it</span></button></div></div>
       <div id="drs" class="p" aria-live="polite"></div><div id="snick" class="p" aria-hidden="true"></div>
@@ -137,7 +137,11 @@ export class Hud {
     ($('shots').querySelector('.best') as HTMLButtonElement).disabled = !b;
     this.showWay(); if (b) this.rest();
   }
-  get panelShare() { return $('shots').offsetHeight / innerHeight; }
+  get panelShare() {
+    // At a desk the slim rows leave room: the view is raised only as far as shows the bowler's end above them.
+    if (matchMedia('(min-width:761px) and (min-height:521px) and (pointer:fine)').matches) return Math.max(0, 1 - $('shots').offsetTop / innerHeight - 0.14) / 0.55;
+    return $('shots').offsetHeight / innerHeight;
+  }
   closeShots() { $('shots').classList.remove('on'); this.root.classList.remove('picking'); this.setDir(null); }
   timer(frac: number) { const t = $('run').querySelector<HTMLElement>('.timer')!; (t.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.max(0, frac)})`; t.className = `timer ${frac < 0.3 ? 'low' : frac < 0.6 ? 'mid' : ''}`; }
   private ball: Delivery | null = null;

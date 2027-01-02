@@ -12,9 +12,13 @@ const RULES = [
   ['Batting', 'stance', 'Knees slightly bent', 'V13-14', 'kneeMin', 125, 172, 'deg'],
   ['Batting', 'stance', 'Bat resting on the ground', 'V14', 'toeUp', -0.05, 0.05, 'm'],
   ['Batting', 'stance', 'Head over middle and leg, in the bowler\'s channel', 'V14', 'headX', -0.15, 0.15, 'm'],
-  ['Batting', 'front', 'Front foot beside the ball', 'V18, V43', 'footLine', 0, 0.3, 'm'],
+  ['Batting', 'footIn', 'Front foot beside the ball, on the leg side of its line', 'V18, V43', 'footLine', 0.08, 0.3, 'm'],
+  ['Batting', 'footWide', 'Front foot beside the ball in the off and cover drives', 'V18, NZA', 'footLine', 0.08, 0.4, 'm'],
+  ['Batting', 'footBlock', 'Front foot beside the ball in a block', 'V18, V43', 'footLine', 0, 0.3, 'm'],
   ['Batting', 'front', 'Head over the line of the ball', 'V15, V43', 'headLine', 0, 0.15, 'm'],
   ['Batting', 'front', 'Ball played under the eyes', 'V15', 'eyeAhead', -0.25, 0.2, 'm'],
+  ['Batting', 'eyesOn', 'Ball played under the eyes in the on drive', 'V15, NZA', 'eyeAhead', -0.35, 0.2, 'm'],
+  ['Batting', 'swing', 'Bat clear of the front leg and pad', 'ours', 'pad', 0, 9, 'm'],
   ['Batting', 'front', 'Weight forward over the front foot', 'V16, V18', 'weight', 0.55, 1.1, 'share'],
   ['Batting', 'front', 'Back leg straight', 'V16', 'backKnee', 145, 181, 'deg'],
   ['Batting', 'front', 'Top hand in control: front elbow up near the shoulder', 'V16, V18', 'elbowDrop', -0.5, 0.14, 'm'],
@@ -74,7 +78,7 @@ const RULES = [
 async function watcher({ stopAt }) {
   const P = await import('/src/render/poses.ts'), { Actor } = await import('/src/render/actor.ts'), d = director, V = d.ball.position.constructor, Q = d.ball.quaternion.constructor, D = 180 / Math.PI, C = 8.84;
   const names = new Map(Object.entries(P.SHOT_ANIMS).map(([k, v]) => [v.act, k])); for (const k of ['LEAVE', 'GUARD', 'TRIGGER', 'READY', 'KEEPER_READY', 'PICKUP', 'BARRIER', 'THROW', 'THROW_UNDER', 'SLIDE_STOP', 'BOWL_PACE', 'BOWL_SPIN', 'BOWL_OFF', 'BOWL_LEG', 'BOWL_SLING', 'BOWL_SKID']) names.set(P[k], k);
-  const nameOf = (a) => names.get(a) ?? (a.prone && a.dur === 0.9 ? 'DIVE_STOP' : a.keys[0] === P.CATCH.keys[0] || a.keys[0] === P.CATCH_LOW.keys[0] ? 'CATCH' : a.keys[0].p === P.KEEPER_READY.keys[0].p ? (a.dur === 0.9 ? 'KEEPER_TAKE' : 'KEEPER_STUMP') : '');
+  /* A punch is a fresh copy of its stroke, with the same keys. */ const byKeys = new Map(Object.entries(P.SHOT_ANIMS).map(([k, v]) => [v.act.keys, k])), nameOf = (a) => names.get(a) ?? byKeys.get(a.keys) ?? (a.prone && a.dur === 0.9 ? 'DIVE_STOP' : a.keys[0] === P.CATCH.keys[0] || a.keys[0] === P.CATCH_LOW.keys[0] ? 'CATCH' : a.keys[0].p === P.KEEPER_READY.keys[0].p ? (a.dur === 0.9 ? 'KEEPER_TAKE' : 'KEEPER_STUMP') : '');
   const J = (a, n) => a.jointWorld(n, new V()), ang = (p, q, r) => p.clone().sub(q).angleTo(r.clone().sub(q)) * D, dir = (a, bone, x, y, z) => new V(x, y, z).applyQuaternion(a.rig.rotation(a.cur, bone, new Q())).applyQuaternion(a.group.quaternion);
   const gaze = (a, at) => { const h = J(a, 'Head'), f = dir(a, 'Head', 0, 0, 1); h.y += 0.08; return f.angleTo(at.clone().sub(h)) * D; };
   const knee = (a, s) => ang(J(a, s + ' Thigh'), J(a, s + ' Calf'), J(a, s + ' Foot')), elbow = (a, s) => ang(J(a, s + ' UpperArm'), J(a, s + ' Forearm'), J(a, s + ' Hand')), hands = (a) => ['L', 'R'].map((s) => J(a, s + ' Finger2')), local = (a, v) => a.group.worldToLocal(v.clone()), yaw = (v) => Math.atan2(v.x, v.z) * D, wrap = (x) => Math.abs(((x + 540) % 360) - 180);
@@ -84,18 +88,24 @@ async function watcher({ stopAt }) {
   const weight = (a, f, b) => { const x = local(a, J(a, f + ' Foot')), y = local(a, J(a, b + ' Foot')), p = local(a, J(a, 'Pelvis')), dx = x.x - y.x, dz = x.z - y.z; return ((p.x - y.x) * dx + (p.z - y.z) * dz) / Math.max(0.01, dx * dx + dz * dz); };
 
   /* Batting. World x is the off side for a right-hander, and every batter here is one. */
-  const FRONT = ['straightDrive', 'coverDrive', 'onDrive', 'forwardDefence'], BACK = ['backFootDefence', 'pull', 'hook', 'squareCut', 'squareCutUp'], CROSS = ['pull', 'squareCut', 'squareCutUp'];
+  const FRONT = ['straightDrive', 'coverDrive', 'onDrive', 'forwardDefence'], BACK = ['backFootDefence', 'backFootDrive', 'pull', 'hook', 'squareCut', 'squareCutUp'], CROSS = ['pull', 'squareCut', 'squareCutUp'];
   const stance = (a) => { const l = J(a, 'L Toe0'), r = J(a, 'R Toe0'); put('stance', a, 'GUARD', a.actTime, { feetOpen: r.x - l.x, kneeMin: Math.min(knee(a, 'L'), knee(a, 'R')), toeUp: B.toe, headX: J(a, 'Head').x }); };
+  /** Metres between the middle of the blade and a bone. */
+  const apart = (p, q, x, y) => { const e = y.clone().sub(x); let m = 9; for (let i = 0; i <= 16; i++) { const v = p.clone().lerp(q, i / 16), t = Math.max(0, Math.min(1, v.clone().sub(x).dot(e) / Math.max(1e-6, e.lengthSq()))); m = Math.min(m, v.distanceTo(x.clone().addScaledVector(e, t))); } return m; };
   const stroke = (e, a) => {
     const t = a.actTime, u = t - P.CONTACT_T, s = d.s; e.start ??= { back: J(a, 'R Toe0'), head: J(a, 'Head') };
+    // The pad is taken as 9 cm round the shin and 10 cm round the thigh, blade and all. Good to a centimetre or two.
+    if (u > -0.2 && u < 0.35) { const p = a.batPoint(0.28, new V()), q = a.batPoint(0.86, new V()), kn = J(a, 'L Calf'), gap = Math.min(apart(p, q, kn, J(a, 'L Foot')) - 0.09, apart(p, q, J(a, 'L Thigh'), kn) - 0.1); if (!e.pad || gap < e.pad.gap) e.pad = { gap, t }; }
+    else if (u >= 0.35 && e.pad && !e.told) { e.told = true; if (s.hit && !s.hit.off) put('swing', a, e.name, e.pad.t, { pad: e.pad.gap }, { shot: e.name, lofted: !!s.lofted, punch: !!s.punch, length: s.delivery.length, line: s.delivery.line, kind: s.delivery.kind, contact: s.contact }); }
     if (!e.hit && u >= -0.009) {
       const b = d.contactPos.clone(), h = J(a, 'Head'), f = J(a, 'L Toe0'), r = J(a, 'R Toe0'), face = new V(0, 0, 1).applyQuaternion(a.cur.batQ).applyQuaternion(a.group.quaternion), blade = a.batPoint(0.86, new V()).sub(a.batPoint(0, new V())).normalize(), eye = h.clone().addScaledVector(dir(a, 'Head', 0, 0, 1), 0.1);
-      e.hit = { y: a.batPoint(0.66, new V()).y, m: { gaze: gaze(a, b), footLine: Math.abs(f.x - b.x), headLine: Math.abs(eye.x - b.x), eyeAhead: eye.z - b.z, weight: weight(a, 'L', 'R'), backKnee: knee(a, 'R'), elbowDrop: J(a, 'L UpperArm').y - J(a, 'L Forearm').y, batLean: Math.atan2(blade.z, -blade.y) * D, backStep: r.z - e.start.back.z, backAcross: r.x - e.start.back.x, frontElbow: elbow(a, 'L'), backElbow: elbow(a, 'R'), facePitch: Math.asin(face.y) * D, headMove: h.distanceTo(B.head ?? e.start.head) }, t };
+      e.hit = { y: a.batPoint(0.66, new V()).y, m: { gaze: gaze(a, b), /* Off side is plus, so this is plus with the foot on the leg side of the ball, where it leaves the bat room. */ footLine: b.x - f.x, headLine: Math.abs(eye.x - b.x), eyeAhead: eye.z - b.z, weight: weight(a, 'L', 'R'), backKnee: knee(a, 'R'), elbowDrop: J(a, 'L UpperArm').y - J(a, 'L Forearm').y, batLean: Math.atan2(blade.z, -blade.y) * D, backStep: r.z - e.start.back.z, backAcross: r.x - e.start.back.x, frontElbow: elbow(a, 'L'), backElbow: elbow(a, 'R'), facePitch: Math.asin(face.y) * D, headMove: h.distanceTo(B.head ?? e.start.head) }, t };
     }
     if (e.hit && !e.done && u >= 0.06) {
-      e.done = true; const up = !!s.lofted, x = { shot: e.name, lofted: up, length: s.delivery.length, line: s.delivery.line, kind: s.delivery.kind, contact: s.contact }, { m } = e.hit, k = (...n) => Object.fromEntries(n.map((i) => [i, m[i]])), out = (mo, o) => put(mo, a, e.name, e.hit.t, o, x); if (s.contact === 'miss' || s.contact === 'none') return;
+      e.done = true; const up = !!s.lofted, x = { shot: e.name, lofted: up, punch: !!s.punch, length: s.delivery.length, line: s.delivery.line, kind: s.delivery.kind, contact: s.contact }, { m } = e.hit, k = (...n) => Object.fromEntries(n.map((i) => [i, m[i]])), out = (mo, o) => put(mo, a, e.name, e.hit.t, o, x); if (s.contact === 'miss' || s.contact === 'none') return;
       out('contact', k('gaze')); const full = !['yorker', 'fullToss'].includes(x.length);
-      if (FRONT.includes(e.name) && full) out('front', k('footLine', 'headLine', 'eyeAhead', 'weight', 'backKnee', 'elbowDrop'));
+      if (FRONT.includes(e.name) && full) { out('front', k('headLine', ...(e.name === 'onDrive' ? [] : ['eyeAhead']), 'weight', 'backKnee', 'elbowDrop')); if (e.name === 'onDrive') out('eyesOn', k('eyeAhead')); }
+      if ((/^(straight|off|cover|on)Drive/.test(e.name) || e.name === 'forwardDefence') && x.length !== 'fullToss' && d.contactPos.y < 0.7) out(e.name === 'forwardDefence' ? 'footBlock' : /^(off|cover)/.test(e.name) ? 'footWide' : 'footIn', k('footLine'));
       if (/Defence/.test(e.name) && full) out('block', k('batLean')); if (BACK.includes(e.name)) out('back', k('backStep', 'backAcross')); if (CROSS.includes(e.name)) { out('cross', k('frontElbow', 'backElbow')); if (!up) out('crossLow', { climb: a.batPoint(0.66, new V()).y - e.hit.y, facePitch: m.facePitch }); } if (e.name === 'pull') out('pull', k('headMove'));
     }
   };
@@ -173,7 +183,7 @@ const median = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
   await Promise.all([0, 1, 2, 3].map(one)); await b.close();
   const list = RULES.map(([area, moment, should, page, key, lo, hi, unit]) => {
     const on = rows.filter((r) => r.moment === (area === 'Keeping' && moment === 'ready' ? 'keeperReady' : moment) && Number.isFinite(r.m[key])), off = (r) => Math.max(lo - r.m[key], r.m[key] - hi), bad = on.filter((r) => off(r) > 0).sort((x, y) => off(y) - off(x)), by = {};
-    for (const r of on) { const k = area === 'Batting' && moment !== 'stance' ? r.name + (r.lofted ? ' lofted' : '') : area === 'Bowling' ? r.who : 'all', q = (by[k] ??= { n: 0, bad: 0, v: [] }); q.n++; q.v.push(r.m[key]); if (off(r) > 0) q.bad++; } for (const k in by) { by[k].median = median(by[k].v); delete by[k].v; }
+    for (const r of on) { const k = area === 'Batting' && moment !== 'stance' ? r.name + (r.lofted ? ' lofted' : r.punch ? ' punched' : '') : area === 'Bowling' ? r.who : 'all', q = (by[k] ??= { n: 0, bad: 0, v: [] }); q.n++; q.v.push(r.m[key]); if (off(r) > 0) q.bad++; } for (const k in by) { by[k].median = median(by[k].v); delete by[k].v; }
     return { area, moment, should, page, limits: `${lo} to ${hi} ${unit}`, seen: on.length, wrong: bad.length, median: on.length ? median(on.map((r) => r.m[key])) : null, by, examples: bad.filter((r, i) => bad.findIndex((q) => q.who === r.who) === i).slice(0, 3).map((r) => ({ value: r.m[key], seed: r.seed, ball: r.ball, over: r.over, who: r.who, name: r.name, at: r.at, length: r.length, speed: r.speed, far: r.far, contact: r.contact })) };
   });
   for (const area of ['Batting', 'Bowling', 'Fielding', 'Keeping']) { console.log(`\n${area}`); for (const x of list.filter((r) => r.area === area).sort((p, q) => q.wrong / (q.seen || 1) - p.wrong / (p.seen || 1))) { const e = x.examples[0]; console.log(`${x.seen ? String(Math.round((100 * x.wrong) / x.seen)).padStart(4) + '%' : '   - '} ${`${x.wrong}/${x.seen}`.padStart(9)}  ${(x.moment + ': ' + x.should).padEnd(66)} usual ${String(x.median).padStart(7)}  want ${x.limits.padEnd(26)} ${x.page}${e ? `  | look ${e.seed} ${e.ball} ${e.who.split(' ').pop()} ${e.name} ${e.at}` : ''}`); } }

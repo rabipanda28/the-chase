@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 320, height: 200 } }); p.on('pageerror', (e) => console.log('ERR', e.stack.slice(0, 300)));
   await p.goto('http://localhost:5173/?norender&quality=low&auto=1&speed=1&seed=5'); await p.waitForFunction(() => window.chase && chase.bot && chase.dir.s, null, { timeout: 40000 });
   const r = await p.evaluate(async () => {
-    const P = await import('/src/render/poses.ts'), d = chase.dir, a = d.batter(d.s.striker), acts = { leave: P.LEAVE }, res = {}; d.update = () => {}; a.look = null; for (const k in P.SHOT_ANIMS) acts[k] = P.SHOT_ANIMS[k].act;
+    const P = await import('/src/render/poses.ts'), d = chase.dir, a = d.batter(d.s.striker), acts = { ...P.LEAVES }, res = {}; d.update = () => {}; a.look = null; for (const k in P.SHOT_ANIMS) acts[k] = P.SHOT_ANIMS[k].act;
     for (const k in acts) {
       a.contact = null; a.place(0, 8.84, Math.PI); a.act(acts[k], 0, 0); for (let t = 0; t < 0.7; t += 1 / 60) a.update(1 / 60); a.group.updateMatrixWorld(true);
       const j = (n) => a.jointWorld(n).clone(), parts = [['Pelvis', 'Spine2', 0.13], ['Spine2', 'Neck', 0.12], ['Head', 'Head', 0.12], ['L Thigh', 'L Calf', 0.08], ['R Thigh', 'R Calf', 0.08], ['L Calf', 'L Foot', 0.07], ['R Calf', 'R Foot', 0.07], ['L UpperArm', 'L Forearm', 0.05], ['R UpperArm', 'R Forearm', 0.05]].map(([x, y, R]) => [j(x), j(y), R + 0.07]);

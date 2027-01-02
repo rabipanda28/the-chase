@@ -17,6 +17,7 @@ export const CONTACT_T = 0.62;
 const shot = (dur: number, keys: Action['keys'], more: Partial<Action> = {}): Action => ({ ...more, dur, usesBat: true, keys: [{ t: 0, p: STANCE }, { t: 0.3, p: HALF }, ...keys] });
 
 /** Down on one knee the hands go right down with the ball. */ const DOWN: Partial<Action> = { kneel: true, hands: { low: 0.42, down: true } };
+/** And the sweeps reach out for it with long arms. */ const REACHED: Partial<Action> = { kneel: true, hands: { low: 0.42, down: true, far: 0.68 } };
 export interface ShotAnim { act: Action; /** Contact depth in front of the crease. */ z: number }
 const FRONT: Partial<Pose> = { hip: [0.16, 0.76, 0.32], lf: [0.08, 0, 0.72, -30, 0], rf: [0.2, 0, -0.24, -85, 30] };
 /** Rising over the front leg after the ball has gone, with the back foot dragging up on its toe. */
@@ -27,18 +28,18 @@ const turnOn = (f: number[], yaw: number, heel: number): number[] => {
 };
 const PULL_FOOT = [-0.1, 0, -0.56, -74, 10], HOOK_FOOT = [-0.07, 0, -0.74, -76, 8];
 const up = (o: { hip?: number[] }, y: number, z: number) => [(o.hip ?? FRONT.hip!)[0], y, (o.hip ?? FRONT.hip!)[2] + z];
-const drive = (o: { yaw: number; b: number[]; f1: number[]; f2: number[]; foot?: number[]; hip?: number[]; lofted?: boolean }): Action => shot(1.7, [
+const drive = (o: { yaw: number; room?: [number, number]; b: number[]; f1: number[]; f2: number[]; foot?: number[]; hip?: number[]; lofted?: boolean }): Action => { /** In the off drive the chin comes up as the hands go through, clear of the front arm. */ const clear = o.yaw === -26 ? 1 : 0; return shot(1.7, [
   { t: 0.41, p: { bat: LIFT.bat, le: LIFT.le, re: LIFT.re } },
   { t: 0.5, p: { ...FRONT, hip: o.hip ?? FRONT.hip!, lf: o.foot ?? FRONT.lf!, hr: [-62 + o.yaw * 0.2, 16, -4], ch: [-52 + o.yaw * 0.12, 32, -8], hd: [-6, 34], bat: [-0.05, 1.06, 0.22, -0.06, -0.55, -0.84, 0, 0.3, 1], le: [-0.2, 0.5, 0.9], re: [0.1, -0.8, -0.3] } },
   { t: CONTACT_T, p: { hr: [-56 + o.yaw * 0.3, 16, -5], ch: [-40 + o.yaw * 0.2, 30, -8], hd: [-4, 36], bat: o.b, le: [-0.3, 0.6, 0.8], re: [0.1, -0.9, 0] } },
   // Through the line of the ball with both arms out in front, before they fold up into the finish.
-  { t: 0.7, p: { hip: up(o, 0.79, 0.06), rf: [0.2, 0, -0.14, -78, 42], hr: [-50 + o.yaw * 0.4, 16, -4], ch: [-32 + o.yaw * 0.3, 24, -6], hd: [-2, 28], bat: [o.b[0] * 1.3 + o.f1[3] * 0.35, 1.0, o.b[2] + 0.24, o.f1[3] * 0.5, -0.42, 0.9, o.b[6] * 0.4, 0.9, 0.42], le: [0.3, 0.2, 0.8], re: [-0.2, -0.8, 0.1] } },
-  { t: 0.82, p: { hip: up(o, 0.83, 0.12), rf: [0.2, 0, -0.04, -70, 50], hr: [-44 + o.yaw * 0.5, 12, -3], ch: [-28 + o.yaw * 0.5, 12, -4], hd: [o.yaw * 0.6, 10], bat: o.f1, le: [0.5, -0.2, 0.7], re: [-0.6, -0.4, 0.2] } },
-  { t: 1.05, p: { hr: [-34 + o.yaw * 0.6, 6, 0], ch: [-18 + o.yaw * 0.8, 6, 0], hd: [o.yaw * 0.8, o.lofted ? -12 : 4], hip: up(o, 0.86, 0.16), bat: o.f2, le: [0.9, 0.2, 0.3], re: [-0.8, 0.0, 0.3] } },
+  { t: 0.7, p: { hip: up(o, 0.79, 0.06), rf: [0.2, 0, -0.14, -78, 42], hr: [-50 + o.yaw * 0.4, 16, -4], ch: [-32 + o.yaw * 0.3, 24 - 8 * clear, -6], hd: [-2, 28], bat: [o.b[0] * 1.3 + o.f1[3] * 0.35, 1.0, o.b[2] + 0.24, o.f1[3] * 0.5, -0.42, 0.9, o.b[6] * 0.4, 0.9, 0.42], le: [0.3, 0.2, 0.8], re: [-0.2, -0.8, 0.1] } },
+  { t: 0.82, p: { hip: up(o, 0.83, 0.12), rf: [0.2, 0, -0.04, -70, 50], hr: [-44 + o.yaw * 0.5, 12, -3], ch: [-28 + o.yaw * 0.5, 12 - 12 * clear, -4], hd: [o.yaw * 0.6, 10], bat: [o.f1[0], o.f1[1], o.f1[2] + 0.06 * clear, ...o.f1.slice(3)], le: [0.5, -0.2, 0.7], re: [-0.6, -0.4, 0.2] } },
+  { t: 1.05, p: { hr: [-34 + o.yaw * 0.6, 6, 0], ch: [-18 + o.yaw * 0.8, 6 - 6 * clear, 0], hd: [o.yaw * 0.8, o.lofted ? -12 : 4], hip: up(o, 0.86, 0.16), bat: o.f2, le: [0.9, 0.2, 0.3], re: [-0.8, 0.0, 0.3] } },
   { t: 1.3, p: {} }, { t: 1.7, p: { hip: up(o, 0.86, 0.14), bat: [0.1, 1.2, 0.86, 0.15, 0.8, 0.2, 0, 0.3, 0.9], hr: [-28 + o.yaw * 0.6, 4, 0] } },
-], { drag: 0.5, fold: 14, stride: true });
+], { drag: 0.5, fold: 14, stride: true, room: o.room }); };
 /** The same drives hit in the air, or to a ball at the waist: standing tall on a shorter stride, hands high, then right through the ball and up over the shoulder. */
-const lift = (o: { yaw: number; x: number; hip: number; foot: number[]; face: number[] }): Action => { const y = o.yaw, X = o.x, tall = (h: number, z: number) => [o.hip, h, z]; return shot(1.7, [
+const lift = (o: { yaw: number; room?: [number, number]; x: number; hip: number; foot: number[]; face: number[] }): Action => { const y = o.yaw, X = o.x, tall = (h: number, z: number) => [o.hip, h, z]; return shot(1.7, [
   { t: 0.41, p: { bat: LIFT.bat, le: LIFT.le, re: LIFT.re } },
   { t: 0.5, p: { hip: tall(0.86, 0.12), lf: o.foot, rf: [0.2, 0, -0.26, -85, 8], hr: [-66 + y * 0.2, 6, -2], ch: [-62 + y * 0.12, 14, -4], hd: [-6 + y * 0.15, 20], bat: [0.02, 1.12, 0.24, -0.05, -0.6, -0.8, 0, 0.3, 1], le: [-0.2, 0.5, 0.9], re: [0.1, -0.8, -0.3] } },
   { t: CONTACT_T, p: { hip: tall(0.88, 0.2), rf: [0.2, 0, -0.24, -82, 16], hr: [-54 + y * 0.3, 6, -4], ch: [-40 + y * 0.25, 12, -6], hd: [-4 + y * 0.2, 24], bat: [X * 0.3, 1.1, 0.58, X * 0.15, -0.97, -0.05, ...o.face], le: [-0.3, 0.6, 0.8], re: [0.1, -0.9, 0] } },
@@ -46,30 +47,32 @@ const lift = (o: { yaw: number; x: number; hip: number; foot: number[]; face: nu
   { t: 0.84, p: { hip: tall(0.91, 0.26), rf: [0.2, 0, -0.14, -66, 44], hr: [-34 + y * 0.5, 0, -2], ch: [-14 + y * 0.6, -4, -3], hd: [y * 0.6, -8], bat: [X * 0.8 + 0.04, 1.62, 0.7, X * 0.4 + 0.08, 0.92, 0.3, -0.1, 0.35, -0.9], le: [0.8, 0, 0.5], re: [-0.7, -0.2, 0.3] } },
   { t: 1.06, p: { hr: [-24 + y * 0.6, 0, 0], ch: [0 + y * 0.8, -6, 0], hd: [y * 0.8, -16], bat: [X * 0.5 + 0.18, 1.66, 0.46, 0.4, 0.3, -0.86, 0.2, 0.85, 0.35], le: [0.9, 0.3, 0.2], re: [-0.7, 0.2, 0.4] } },
   { t: 1.35, p: {} }, { t: 1.7, p: { hip: tall(0.9, 0.24), hr: [-24 + y * 0.6, 2, 0] } },
-], { hands: { top: 1.46 }, drag: 0.6, fold: 26, stride: true }); };
+], { hands: { top: 1.46 }, drag: 0.6, fold: 26, stride: true, room: o.room }); };
 const HIGH = [0.06, 1.22, 0.92, 0.1, 0.4, 0.9, -0.1, 0.86, -0.5], OVER = [0.12, 1.5, 0.82, 0.3, 0.78, -0.55, 0.1, 0.55, 0.83];
 
 type Stroke = Exclude<ShotId, 'leave'> | 'squareCutUp' | 'straightDriveUp' | 'offDriveUp' | 'coverDriveUp' | 'onDriveUp' | 'pullUp' | 'hookUp' | 'flickUp' | 'sweepUp' | 'reverseSweepUp';
+/** A ball higher than this is blocked off the back foot, whichever block was asked for. Off the front foot the bat could only get up to it lying flat across the throat. */
+const BACK_BLOCK = 0.88;
 /** How a shot is played: some have an action of their own in the air, and a drive at a waist-high ball is played the same tall way. y is the height of the ball in the batter's own scale. */
-export const strokeOf = (shot: Exclude<ShotId, 'leave'>, lofted: boolean, y: number): Stroke => { const up = (shot + 'Up') as Stroke; return up in SHOT_ANIMS && (lofted || (y > 0.6 && shot.endsWith('Drive'))) ? up : shot; };
+export const strokeOf = (shot: Exclude<ShotId, 'leave'>, lofted: boolean, y: number): Stroke => { const up = (shot + 'Up') as Stroke; return shot === 'forwardDefence' && y > BACK_BLOCK ? 'backFootDefence' : up in SHOT_ANIMS && (lofted || (y > 0.6 && shot.endsWith('Drive'))) ? up : shot; };
 export const SHOT_ANIMS: Record<Stroke, ShotAnim> = {
-  straightDriveUp: { z: 0.72, act: lift({ yaw: 0, x: 0, hip: 0.16, foot: [0.08, 0, 0.52, -30, 0], face: [0, 0.1, 1] }) },
-  offDriveUp: { z: 0.72, act: lift({ yaw: -26, x: -0.28, hip: 0.06, foot: [0, 0, 0.51, -41, 0], face: [-0.35, 0.1, 0.9] }) },
-  coverDriveUp: { z: 0.72, act: lift({ yaw: -56, x: -0.6, hip: -0.02, foot: [-0.08, 0, 0.5, -52, 0], face: [-0.7, 0.1, 0.75] }) },
-  onDriveUp: { z: 0.66, act: lift({ yaw: 30, x: 0.4, hip: 0.24, foot: [0.2, 0, 0.48, -8, 0], face: [0.5, 0.1, 0.9] }) },
-  straightDrive: { z: 0.72, act: drive({ yaw: 0, b: [0, 0.94, 0.62, 0, -0.98, -0.12, 0, 0.1, 1], f1: HIGH, f2: OVER }) },
-  offDrive: { z: 0.72, act: drive({ yaw: -26, foot: [-0.06, 0, 0.71, -41, 0], hip: [0.08, 0.76, 0.32], b: [-0.1, 0.94, 0.61, -0.05, -0.97, -0.13, -0.36, 0.1, 0.9], f1: [-0.28, 1.19, 0.83, -0.32, 0.4, 0.78, -0.24, 0.76, -0.55], f2: [-0.16, 1.47, 0.72, 0.12, 0.84, -0.49, -0.18, 0.46, 0.78] }) },
-  coverDrive: { z: 0.72, act: drive({ yaw: -56, foot: [-0.16, 0, 0.7, -52, 0], hip: [-0.05, 0.76, 0.34], b: [-0.2, 0.94, 0.6, -0.1, -0.97, -0.14, -0.75, 0.1, 0.75], f1: [-0.62, 1.16, 0.72, -0.76, 0.36, 0.52, -0.4, 0.6, -0.6], f2: [-0.46, 1.44, 0.6, -0.1, 0.9, -0.42, -0.5, 0.35, 0.7] }) },
-  onDrive: { z: 0.66, act: drive({ yaw: 30, foot: [0.2, 0, 0.66, -8, 0], hip: [0.26, 0.77, 0.3], b: [0.05, 0.95, 0.56, 0.02, -0.98, -0.12, 0.5, 0.1, 0.9], f1: [0.36, 1.22, 0.88, 0.45, 0.5, 0.6, 0, 0.7, -0.6], f2: [0.44, 1.46, 0.74, 0.5, 0.65, -0.55, 0.3, 0.55, 0.75] }) },
+  straightDriveUp: { z: 0.72, act: lift({ yaw: 0, room: [14, 0.01], x: 0, hip: 0.16, foot: [0.08, 0, 0.52, -30, 0], face: [0, 0.1, 1] }) },
+  offDriveUp: { z: 0.72, act: lift({ yaw: -26, room: [20, 0.03], x: -0.28, hip: 0.06, foot: [0, 0, 0.51, -41, 0], face: [-0.35, 0.1, 0.9] }) },
+  coverDriveUp: { z: 0.72, act: lift({ yaw: -56, room: [35, 0.06], x: -0.6, hip: -0.02, foot: [-0.08, 0, 0.5, -52, 0], face: [-0.7, 0.1, 0.75] }) },
+  onDriveUp: { z: 0.66, act: lift({ yaw: 30, room: [6, 0.01], x: 0.4, hip: 0.24, foot: [0.2, 0, 0.48, -8, 0], face: [0.5, 0.1, 0.9] }) },
+  straightDrive: { z: 0.72, act: drive({ yaw: 0, room: [10, 0.01], b: [0, 0.94, 0.62, 0, -0.98, -0.12, 0, 0.1, 1], f1: HIGH, f2: OVER }) },
+  offDrive: { z: 0.72, act: drive({ yaw: -26, room: [20, 0.03], foot: [-0.06, 0, 0.71, -41, 0], hip: [0.08, 0.76, 0.32], b: [-0.1, 0.94, 0.61, -0.05, -0.97, -0.13, -0.36, 0.1, 0.9], f1: [-0.28, 1.19, 0.83, -0.32, 0.4, 0.78, -0.24, 0.76, -0.55], f2: [-0.16, 1.47, 0.72, 0.12, 0.84, -0.49, -0.18, 0.46, 0.78] }) },
+  coverDrive: { z: 0.72, act: drive({ yaw: -56, room: [35, 0.06], foot: [-0.16, 0, 0.7, -52, 0], hip: [-0.05, 0.76, 0.34], b: [-0.2, 0.94, 0.6, -0.1, -0.97, -0.14, -0.75, 0.1, 0.75], f1: [-0.62, 1.16, 0.72, -0.76, 0.36, 0.52, -0.4, 0.6, -0.6], f2: [-0.46, 1.44, 0.6, -0.1, 0.9, -0.42, -0.5, 0.35, 0.7] }) },
+  onDrive: { z: 0.66, act: drive({ yaw: 30, room: [6, 0.01], foot: [0.2, 0, 0.66, -8, 0], hip: [0.26, 0.77, 0.3], b: [0.05, 0.95, 0.56, 0.02, -0.98, -0.12, 0.5, 0.1, 0.9], f1: [0.36, 1.22, 0.88, 0.45, 0.5, 0.6, 0, 0.7, -0.6], f2: [0.44, 1.46, 0.74, 0.5, 0.65, -0.55, 0.3, 0.55, 0.75] }) },
   forwardDefence: { z: 0.66, act: shot(1.5, [
-  { t: 0.41, p: { bat: LIFT.bat, le: LIFT.le, re: LIFT.re } },
-    { t: 0.5, p: { ...FRONT, hr: [-66, 18, -4], ch: [-64, 40, -8], hd: [-6, 44], bat: [-0.09, 1.0, 0.42, 0, -0.95, -0.3, 0, 0, 1], le: [-0.4, 0.7, 0.6], re: [0.2, -0.8, -0.2] } },
+  { t: 0.41, p: { bat: [0, 1.04, -0.32, -0.06, 0.5, -0.86, -0.9, 0.2, 0.2], le: LIFT.le, re: LIFT.re } },
+    { t: 0.5, p: { ...FRONT, hr: [-66, 18, -4], ch: [-64, 40, -8], hd: [-6, 44], bat: [-0.07, 1.02, 0.23, -0.05, -0.69, -0.72, 0, 0.2, 1], le: [-0.4, 0.7, 0.6], re: [0.2, -0.8, -0.2] } },
     { t: CONTACT_T, p: { ch: [-62, 44, -8], hd: [-6, 48], bat: [0, 0.9, 0.62, 0, -0.93, -0.36, 0, -0.2, 1], le: [-0.4, 0.8, 0.5], re: [0.2, -0.8, -0.1] } },
-    { t: 1.05, p: { bat: [0, 0.88, 0.64, 0, -0.92, -0.38, 0, -0.2, 1] } }, { t: 1.5, p: {} }], { drag: 0.5, stride: true, held: true, hands: { top: 1.39 } }) },
+    { t: 1.05, p: { bat: [0, 0.88, 0.64, 0, -0.92, -0.38, 0, -0.2, 1] } }, { t: 1.5, p: {} }], { drag: 0.5, stride: true, held: true, hands: { top: 1.44 } }) },
   backFootDefence: { z: 0.06, act: shot(1.5, [
     { t: 0.4, p: { hip: [0.16, 0.86, -0.26], lf: [0.27, 0, 0.02, -66, 10], rf: [0.03, 0, -0.46, -92, 8], ch: [-64, 22, 1], bat: [-0.13, 1.1, -0.14, -0.14, -0.3, -0.95, -0.3, 0.3, 1] } },
     { t: 0.5, p: { hip: [0.06, 0.93, -0.4], lf: [0.11, 0, -0.3, -72, 22], rf: [-0.06, 0, -0.54, -92, 26], hr: [-76, 2, 0], ch: [-60, 24, -4], hd: [-6, 22], bat: [-0.13, 1.2, 0.0, -0.05, -0.95, -0.28, 0, 0, 1], le: [-0.5, 0.8, 0.4], re: [0.1, -0.8, -0.3] } },
-    { t: CONTACT_T, p: { hip: [0.05, 0.96, -0.42], ch: [-58, 22, -5], bat: [-0.04, 1.28, -0.02, 0, -0.95, -0.3, 0, -0.1, 1], le: [-0.5, 0.9, 0.3] } }, { t: 1.0, p: { hip: [0.05, 0.95, -0.42], bat: [-0.04, 1.22, -0.06, 0, -0.95, -0.3, 0, -0.1, 1] } }, { t: 1.5, p: {} }], { held: true, hands: { top: 1.98, far: 0.64 } }) },
+    { t: CONTACT_T, p: { hip: [0.05, 0.96, -0.42], ch: [-58, 22, -5], bat: [-0.04, 1.28, -0.02, 0, -0.95, -0.3, 0, -0.1, 1], le: [-0.5, 0.9, 0.3] } }, { t: 1.0, p: { hip: [0.05, 0.95, -0.42], bat: [-0.04, 1.22, -0.06, 0, -0.95, -0.3, 0, -0.1, 1] } }, { t: 1.5, p: {} }], { held: true, wide: true, hands: { top: 1.98, far: 0.64 } }) },
   // Back foot across to off stump with its toes to point, the front foot drawn back to it, then tall on the toes with the top hand and its elbow leading.
   backFootDrive: { z: 0.1, act: shot(1.6, [
     { t: 0.4, p: { hip: [0.14, 0.86, -0.24], lf: [0.25, 0, 0.02, -62, 12], rf: [0.02, 0, -0.46, -92, 6], hr: [-82, 6, 0], ch: [-76, 18, 2], hd: [-8, 14], bat: [0, 1.16, -0.52, -0.06, 0.78, -0.62, -0.9, 0.2, 0.2], le: [-0.4, 0.2, 0.9], re: [-0.2, -0.5, -0.8] } },
@@ -82,7 +85,7 @@ export const SHOT_ANIMS: Record<Stroke, ShotAnim> = {
     { t: 0.48, p: { hip: [0.16, 0.82, -0.38], lf: [0.2, 0, -0.02, -70, 14], rf: [-0.02, 0, -0.54, -110, 0], hr: [-96, 10, 0], ch: [-104, 20, 4], hd: [-28, 16], bat: [0.12, 1.36, -0.42, 0.35, 0.65, -0.6, -0.5, 0.6, 0.4], le: [-0.6, 0.2, 0.7], re: [0.1, 0.3, -0.9] } },
     { t: CONTACT_T, p: { hip: [0.24, 0.83, -0.42], hr: [-90, 12, 0], ch: [-84, 18, 2], hd: [-62, 22], bat: [-0.36, 1.14, -0.48, -0.86, -0.36, 0.3, 0.3, -0.15, 0.95], le: [-0.2, -0.6, 0.8], re: [0.3, -0.9, -0.3] } },
     { t: 0.8, p: { ch: [-68, 20, 0], hd: [-84, 8], bat: [-0.28, 1.04, 0.0, 0.05, -0.3, 0.95, 0.85, -0.25, 0], le: [0.2, -0.7, 0.7], re: [-0.4, -0.8, 0] } },
-    { t: 1.05, p: { ch: [-58, 12, 0], bat: [0.1, 1.14, 0.1, 0.9, -0.08, 0.3, 0.3, -0.6, -0.6], le: [0.8, -0.2, 0.4], re: [-0.5, -0.4, 0.3] } }, { t: 1.6, p: {} }], { flat: true, hands: { far: 0.68 } }) },
+    { t: 1.05, p: { ch: [-58, 12, 0], bat: [0.1, 1.14, 0.1, 0.9, -0.08, 0.3, 0.3, -0.6, -0.6], le: [0.8, -0.2, 0.4], re: [-0.5, -0.4, 0.3] } }, { t: 1.6, p: {} }], { flat: true, away: true, hands: { far: 0.68 } }) },
   // Weight back, arms free, the bat thrown up and through the ball to finish high.
   squareCutUp: { z: -0.2, act: shot(1.7, [
     { t: 0.48, p: { hip: [0.12, 0.84, -0.4], lf: [0.2, 0, -0.02, -66, 14], rf: [-0.04, 0, -0.54, -108, 0], hr: [-98, 4, 2], ch: [-114, 10, 4], hd: [-34, 10], bat: [0.12, 1.46, -0.5, 0.35, 0.75, -0.5, -0.5, 0.6, 0.4], le: [-0.6, 0.2, 0.7], re: [0.1, 0.3, -0.9] } },
@@ -127,47 +130,47 @@ export const SHOT_ANIMS: Record<Stroke, ShotAnim> = {
     { t: CONTACT_T, p: { hip: [0.26, 0.82, 0.12], hr: [-40, 12, -2], ch: [-24, 24, -3], hd: [6, 32], bat: [-0.04, 1.0, 0.56, 0.02, -0.97, -0.05, 0.3, 0.1, 0.95], le: [0.2, 0.4, 0.8], re: [-0.2, -0.9, 0] } },
     { t: 0.69, p: { bat: [0.1, 1.06, 0.62, 0.42, -0.5, 0.76, 0.75, -0.1, 0.3] } },
     { t: 0.78, p: { hr: [-14, 8, 0], ch: [8, 16, 0], hd: [40, 10], bat: [0.28, 1.06, 0.48, 0.8, -0.22, 0.55, 0.45, -0.5, -0.74], le: [0.8, -0.2, 0.3], re: [-0.5, -0.6, 0.3] } },
-    { t: 1.0, p: { hr: [4, 6, 0], ch: [32, 10, 0], hd: [56, 2], bat: [0.38, 1.0, 0.2, 0.96, -0.12, -0.24, -0.1, -0.95, -0.2], le: [0.9, -0.2, -0.1], re: [-0.3, -0.5, 0.7] } }, { t: 1.5, p: {} }], { stride: true }) },
+    { t: 1.0, p: { hr: [4, 6, 0], ch: [32, 10, 0], hd: [56, 2], bat: [0.38, 1.0, 0.2, 0.96, -0.12, -0.24, -0.1, -0.95, -0.2], le: [0.9, -0.2, -0.1], re: [-0.3, -0.5, 0.7] } }, { t: 1.5, p: {} }], { stride: true, room: [30, 0.02] }) },
   flickUp: { z: 0.56, act: shot(1.5, [
   { t: 0.41, p: { bat: LIFT.bat, le: LIFT.le, re: LIFT.re } },
     { t: 0.5, p: { hip: [0.25, 0.82, 0.08], lf: [0.14, 0, 0.46, -30, 0], rf: [0.2, 0, -0.24, -85, 18], hr: [-62, 12, -3], ch: [-48, 26, -4], hd: [-4, 32], bat: [-0.14, 1.08, 0.24, -0.06, -0.6, -0.8, 0.1, 0.3, 1], le: [-0.2, 0.5, 0.9], re: [0.1, -0.8, -0.3] } },
     { t: CONTACT_T, p: { hip: [0.26, 0.82, 0.12], hr: [-40, 12, -2], ch: [-24, 24, -3], hd: [6, 32], bat: [-0.04, 1.0, 0.56, 0.02, -0.97, -0.05, 0.3, 0.1, 0.95], le: [0.2, 0.4, 0.8], re: [-0.2, -0.9, 0] } },
     { t: 0.78, p: { hr: [-14, 8, 0], ch: [8, 16, 0], hd: [40, 10], bat: [0.22, 1.24, 0.44, 0.7, 0.15, 0.7, 0, 1, 0.05], le: [0.8, -0.2, 0.3], re: [-0.5, -0.6, 0.3] } },
-    { t: 1.0, p: { hr: [4, 6, 0], ch: [32, 10, 0], hd: [56, 2], bat: [0.3, 1.52, 0.26, 0.62, 0.76, -0.2, -0.35, 0.9, -0.1], le: [0.9, -0.2, -0.1], re: [-0.3, -0.5, 0.7] } }, { t: 1.5, p: {} }], { stride: true }) },
-  sweep: { z: 0.88, act: shot(1.8, [
-    { t: 0.48, p: { hip: [0.18, 0.56, 0.22], lf: [0.1, 0, 0.78, -10, 0], rf: [0.24, 0.02, -0.38, -14, 68], hr: [-52, 18, -4], ch: [-66, 30, -2], hd: [-6, 26], bat: [-0.06, 1.02, 0.14, -0.55, 0.45, -0.6, -0.6, 0.7, 0.2], le: [-0.4, 0.4, 0.8], re: [-0.2, 0, -0.9] } },
-    { t: CONTACT_T, p: { hip: [0.18, 0.5, 0.26], hr: [-34, 20, -4], ch: [-18, 38, -4], hd: [0, 34], bat: [0.3, 0.72, 0.48, -0.55, -0.42, 0.72, 0.8, 0.2, 0.6], le: [0.7, 0.3, 0.3], re: [-0.5, -0.4, 0.4] } },
+    { t: 1.0, p: { hr: [4, 6, 0], ch: [32, 10, 0], hd: [56, 2], bat: [0.3, 1.52, 0.26, 0.62, 0.76, -0.2, -0.35, 0.9, -0.1], le: [0.9, -0.2, -0.1], re: [-0.3, -0.5, 0.7] } }, { t: 1.5, p: {} }], { stride: true, room: [30, 0.02] }) },
+  sweep: { z: 1.3, act: shot(1.8, [
+    { t: 0.46, p: { hip: [0.18, 0.56, 0.22], lf: [0.1, 0, 0.78, -10, 0], rf: [0.24, 0.02, -0.38, -14, 68], hr: [-52, 18, -4], ch: [-66, 30, -2], hd: [-6, 26], bat: [-0.06, 1.02, 0.14, -0.55, 0.45, -0.6, -0.6, 0.7, 0.2], le: [-0.4, 0.4, 0.8], re: [-0.2, 0, -0.9] } },
+    { t: CONTACT_T, p: { hip: [0.18, 0.5, 0.15], hr: [-34, 20, -4], ch: [-24, 36, -4], hd: [0, 34], bat: [0.24, 0.72, 0.6, -0.42, -0.42, 0.8, 0.85, 0.2, 0.55], le: [0.7, 0.3, 0.3], re: [-0.5, -0.4, 0.4] } },
     // Over the front knee on its way round, never through the pad.
     { t: 0.68, p: { hr: [-20, 20, -3], ch: [0, 34, -2], bat: [0.1, 0.84, 0.6, 0.0, -0.1, 0.99, 0.9, 0.35, 0.1], le: [0.8, 0.2, -0.1], re: [-0.3, -0.4, 0.7] } },
     { t: 0.82, p: { hip: [0.18, 0.46, 0.12], rf: [0.24, 0.02, -0.38, -8, 72], hr: [2, 14, -2], ch: [40, 26, 0], hd: [60, 14], bat: [0.46, 0.8, 0.46, 0.9, -0.08, 0.42, 0.3, -0.7, -0.6], le: [0.8, 0, -0.4], re: [-0.1, -0.3, 0.9] } },
-    { t: 1.1, p: { hip: [0.18, 0.47, 0.1], hr: [14, 10, 0], ch: [64, 16, 0], hd: [84, 4], bat: [0.46, 0.8, 0.12, 0.82, 0.06, -0.56, -0.3, -0.9, -0.2], le: [0.5, 0, -0.9], re: [0.3, -0.1, 0.9] } }, { t: 1.8, p: {} }], DOWN) },
-  sweepUp: { z: 0.88, act: shot(1.8, [
-    { t: 0.48, p: { hip: [0.18, 0.56, 0.22], lf: [0.1, 0, 0.78, -10, 0], rf: [0.24, 0.02, -0.38, -14, 68], hr: [-52, 18, -4], ch: [-66, 30, -2], hd: [-6, 26], bat: [-0.06, 1.02, 0.14, -0.55, 0.45, -0.6, -0.6, 0.7, 0.2], le: [-0.4, 0.4, 0.8], re: [-0.2, 0, -0.9] } },
-    { t: CONTACT_T, p: { hip: [0.18, 0.5, 0.26], hr: [-34, 20, -4], ch: [-18, 38, -4], hd: [0, 34], bat: [0.3, 0.72, 0.48, -0.55, -0.42, 0.72, 0.8, 0.2, 0.6], le: [0.7, 0.3, 0.3], re: [-0.5, -0.4, 0.4] } },
+    { t: 1.1, p: { hip: [0.18, 0.47, 0.1], hr: [14, 10, 0], ch: [64, 16, 0], hd: [84, 4], bat: [0.46, 0.8, 0.12, 0.82, 0.06, -0.56, -0.3, -0.9, -0.2], le: [0.5, 0, -0.9], re: [0.3, -0.1, 0.9] } }, { t: 1.8, p: {} }], REACHED) },
+  sweepUp: { z: 1.3, act: shot(1.8, [
+    { t: 0.46, p: { hip: [0.18, 0.56, 0.22], lf: [0.1, 0, 0.78, -10, 0], rf: [0.24, 0.02, -0.38, -14, 68], hr: [-52, 18, -4], ch: [-66, 30, -2], hd: [-6, 26], bat: [-0.06, 1.02, 0.14, -0.55, 0.45, -0.6, -0.6, 0.7, 0.2], le: [-0.4, 0.4, 0.8], re: [-0.2, 0, -0.9] } },
+    { t: CONTACT_T, p: { hip: [0.18, 0.5, 0.15], hr: [-34, 20, -4], ch: [-24, 36, -4], hd: [0, 34], bat: [0.24, 0.72, 0.6, -0.42, -0.42, 0.8, 0.85, 0.2, 0.55], le: [0.7, 0.3, 0.3], re: [-0.5, -0.4, 0.4] } },
     { t: 0.68, p: { hr: [-20, 20, -3], ch: [0, 34, -2], bat: [0.1, 0.84, 0.6, 0.0, -0.1, 0.99, 0.9, 0.35, 0.1], le: [0.8, 0.2, -0.1], re: [-0.3, -0.4, 0.7] } },
     { t: 0.82, p: { hip: [0.18, 0.46, 0.12], rf: [0.24, 0.02, -0.38, -8, 72], hr: [2, 14, -2], ch: [40, 26, 0], hd: [60, 14], bat: [0.46, 1.08, 0.46, 0.84, 0.34, 0.42, 0.1, 0.6, -0.8], le: [0.8, 0, -0.4], re: [-0.1, -0.3, 0.9] } },
-    { t: 1.1, p: { hip: [0.18, 0.47, 0.1], hr: [14, 10, 0], ch: [64, 16, 0], hd: [84, 4], bat: [0.32, 1.38, 0.1, 0.3, 0.74, -0.6, 0.3, 0.7, 0.3], le: [0.5, 0, -0.9], re: [0.3, -0.1, 0.9] } }, { t: 1.8, p: {} }], DOWN) },
+    { t: 1.1, p: { hip: [0.18, 0.47, 0.1], hr: [14, 10, 0], ch: [64, 16, 0], hd: [84, 4], bat: [0.32, 1.38, 0.1, 0.3, 0.74, -0.6, 0.3, 0.7, 0.3], le: [0.5, 0, -0.9], re: [0.3, -0.1, 0.9] } }, { t: 1.8, p: {} }], REACHED) },
   // The bat goes round the front of the chest to the leg side, never through it.
-  reverseSweep: { z: 0.88, act: shot(1.8, [
-    { t: 0.39, p: { hip: [0.19, 0.67, 0.08], lf: [0.08, 0.05, 0.5, -30, 0], rf: [0.3, 0.03, -0.32, -44, 40], hr: [-62, 12, -1], ch: [-46, 26, 1], hd: [-5, 20], bat: [-0.14, 1.12, 0.4, 0.15, 0.95, 0.1, -0.4, 0.2, 0.8], le: [0.3, 0.2, 0.7], re: [-0.3, -0.4, 0.3] } },
-    { t: 0.48, p: { hip: [0.19, 0.56, 0.2], lf: [0.03, 0, 0.78, -22, 0], rf: [0.36, 0.02, -0.34, -4, 72], hr: [-50, 18, -4], ch: [-20, 32, 0], hd: [-4, 28], bat: [0.26, 0.96, 0.56, 0.9, 0.36, 0.1, 0.2, 0.8, 0.4], le: [0.8, 0.3, -0.2], re: [-0.3, -0.2, 0.9] } },
+  reverseSweep: { z: 1.02, act: shot(1.8, [
+    { t: 0.41, p: { hip: [0.19, 0.67, 0.08], lf: [0.18, 0.05, 0.48, -24, 0], rf: [0.3, 0.03, -0.32, -44, 40], hr: [-62, 12, -1], ch: [-46, 26, 1], hd: [-5, 20], bat: [-0.14, 1.12, 0.4, 0.15, 0.95, 0.1, -0.4, 0.2, 0.8], le: [0.3, 0.2, 0.7], re: [-0.3, -0.4, 0.3] } },
+    { t: 0.48, p: { hip: [0.19, 0.56, 0.2], lf: [0.18, 0, 0.74, -14, 0], rf: [0.36, 0.02, -0.34, -4, 72], hr: [-50, 18, -4], ch: [-20, 32, 0], hd: [-4, 28], bat: [0.26, 0.96, 0.56, 0.9, 0.36, 0.1, 0.2, 0.8, 0.4], le: [0.8, 0.3, -0.2], re: [-0.3, -0.2, 0.9] } },
     // Over the front pad, and down on the ball from there.
     { t: 0.57, p: { bat: [0.14, 0.92, 0.52, 0.5, 0.0, 0.86, -0.7, 0.4, 0.45] } },
     { t: CONTACT_T, p: { hip: [0.19, 0.47, 0.2], hr: [-50, 20, -4], ch: [-52, 40, -4], hd: [-10, 36], bat: [0.1, 0.74, 0.42, 0.35, -0.42, 0.82, -0.85, 0.2, 0.5], le: [0.3, 0.5, 0.7], re: [0.2, -0.6, 0.2] } },
     { t: 0.82, p: { hip: [0.19, 0.46, 0.16], rf: [0.36, 0.02, -0.34, -12, 74], hr: [-52, 14, -2], ch: [-98, 26, 0], hd: [-84, 14], bat: [-0.2, 0.88, 0.36, -0.88, -0.06, 0.46, -0.3, -0.7, -0.6], le: [-0.4, 0.2, 0.9], re: [-0.2, -0.6, -0.7] } },
     { t: 1.1, p: { hip: [0.19, 0.46, 0.16], ch: [-114, 18, 0], hd: [-100, 6], bat: [-0.26, 0.9, 0.04, -0.84, 0.06, -0.54, 0.3, -0.9, -0.2], le: [-0.7, 0, 0.7], re: [-0.2, 0, -0.9] } }, { t: 1.8, p: {} }], DOWN) },
-  reverseSweepUp: { z: 0.88, act: shot(1.8, [
-    { t: 0.39, p: { hip: [0.19, 0.67, 0.08], lf: [0.08, 0.05, 0.5, -30, 0], rf: [0.3, 0.03, -0.32, -44, 40], hr: [-62, 12, -1], ch: [-46, 26, 1], hd: [-5, 20], bat: [-0.14, 1.12, 0.4, 0.15, 0.95, 0.1, -0.4, 0.2, 0.8], le: [0.3, 0.2, 0.7], re: [-0.3, -0.4, 0.3] } },
-    { t: 0.48, p: { hip: [0.19, 0.56, 0.2], lf: [0.03, 0, 0.78, -22, 0], rf: [0.36, 0.02, -0.34, -4, 72], hr: [-50, 18, -4], ch: [-20, 32, 0], hd: [-4, 28], bat: [0.26, 0.96, 0.56, 0.9, 0.36, 0.1, 0.2, 0.8, 0.4], le: [0.8, 0.3, -0.2], re: [-0.3, -0.2, 0.9] } },
+  reverseSweepUp: { z: 1.02, act: shot(1.8, [
+    { t: 0.41, p: { hip: [0.19, 0.67, 0.08], lf: [0.18, 0.05, 0.48, -24, 0], rf: [0.3, 0.03, -0.32, -44, 40], hr: [-62, 12, -1], ch: [-46, 26, 1], hd: [-5, 20], bat: [-0.14, 1.12, 0.4, 0.15, 0.95, 0.1, -0.4, 0.2, 0.8], le: [0.3, 0.2, 0.7], re: [-0.3, -0.4, 0.3] } },
+    { t: 0.48, p: { hip: [0.19, 0.56, 0.2], lf: [0.18, 0, 0.74, -14, 0], rf: [0.36, 0.02, -0.34, -4, 72], hr: [-50, 18, -4], ch: [-20, 32, 0], hd: [-4, 28], bat: [0.26, 0.96, 0.56, 0.9, 0.36, 0.1, 0.2, 0.8, 0.4], le: [0.8, 0.3, -0.2], re: [-0.3, -0.2, 0.9] } },
     { t: 0.57, p: { bat: [0.14, 0.92, 0.52, 0.5, 0.0, 0.86, -0.7, 0.4, 0.45] } },
     { t: CONTACT_T, p: { hip: [0.19, 0.47, 0.2], hr: [-50, 20, -4], ch: [-52, 40, -4], hd: [-10, 36], bat: [0.1, 0.74, 0.42, 0.35, -0.42, 0.82, -0.85, 0.2, 0.5], le: [0.3, 0.5, 0.7], re: [0.2, -0.6, 0.2] } },
     { t: 0.82, p: { hip: [0.19, 0.46, 0.16], rf: [0.36, 0.02, -0.34, -12, 74], hr: [-52, 14, -2], ch: [-98, 26, 0], hd: [-84, 14], bat: [-0.08, 1, 0.34, -0.82, 0.34, 0.45, 0.1, 0.6, -0.8], le: [-0.4, 0.2, 0.9], re: [-0.2, -0.6, -0.7] } },
     { t: 1.1, p: { hip: [0.19, 0.46, 0.16], ch: [-114, 18, 0], hd: [-100, 6], bat: [-0.03, 1.22, 0.08, -0.34, 0.74, -0.55, -0.3, 0.7, 0.3], le: [-0.7, 0, 0.7], re: [-0.2, 0, -0.9] } }, { t: 1.8, p: {} }], DOWN) },
-  slogSweep: { z: 0.84, act: shot(1.8, [
-    { t: 0.48, p: { hip: [0.2, 0.6, 0.16], lf: [0.26, 0, 0.7, 0, 0], rf: [0.24, 0.02, -0.4, -14, 66], hr: [-56, 14, 0], ch: [-84, 24, 4], hd: [-6, 20], bat: [-0.06, 1.22, -0.1, -0.35, 0.6, -0.7, -0.6, 0.6, 0.3], le: [-0.6, 0.4, 0.7], re: [-0.2, 0.2, -0.9] } },
-    { t: CONTACT_T, p: { hip: [0.2, 0.54, 0.24], hr: [-30, 14, 0], ch: [-20, 28, 0], hd: [0, 28], bat: [0.22, 0.86, 0.4, -0.45, -0.55, 0.7, 0.7, 0.35, 0.7], le: [0.6, 0.3, 0.4], re: [-0.5, -0.5, 0.3] } },
+  slogSweep: { z: 1.28, act: shot(1.8, [
+    { t: 0.46, p: { hip: [0.2, 0.6, 0.16], lf: [0.26, 0, 0.7, 0, 0], rf: [0.24, 0.02, -0.4, -14, 66], hr: [-56, 14, 0], ch: [-84, 24, 4], hd: [-6, 20], bat: [-0.06, 1.22, -0.1, -0.35, 0.6, -0.7, -0.6, 0.6, 0.3], le: [-0.6, 0.4, 0.7], re: [-0.2, 0.2, -0.9] } },
+    { t: CONTACT_T, p: { hip: [0.2, 0.54, 0.14], hr: [-30, 14, 0], ch: [-20, 28, 0], hd: [0, 28], bat: [0.18, 0.84, 0.56, -0.36, -0.55, 0.75, 0.75, 0.35, 0.65], le: [0.6, 0.3, 0.4], re: [-0.5, -0.5, 0.3] } },
     { t: 0.82, p: { hip: [0.2, 0.46, 0.12], rf: [0.24, 0.02, -0.4, -8, 72], hr: [6, 6, 2], ch: [40, 6, 4], hd: [48, -8], bat: [0.44, 1.18, 0.3, 0.7, 0.55, 0.4, -0.2, 0.5, -0.9], le: [0.8, 0, -0.3], re: [-0.2, -0.3, 0.9] } },
-    { t: 1.1, p: { hr: [20, 2, 2], ch: [70, -4, 4], hd: [58, -18], bat: [0.36, 1.4, 0.02, 0.35, 0.35, -0.85, 0.5, 0.7, 0.2], le: [0.4, 0, -0.9], re: [0.4, 0.1, 0.9] } }, { t: 1.8, p: {} }], DOWN) },
+    { t: 1.1, p: { hr: [20, 2, 2], ch: [70, -4, 4], hd: [58, -18], bat: [0.36, 1.4, 0.02, 0.35, 0.35, -0.85, 0.5, 0.7, 0.2], le: [0.4, 0, -0.9], re: [0.4, 0.1, 0.9] } }, { t: 1.8, p: {} }], REACHED) },
   // Down low, bat laid out flat in front like a shovel, then a lift of the hands. They stay a forearm's length in front of the chest throughout.
   ramp: { z: 0.98, act: shot(1.7, [
     { t: 0.39, p: { hip: [0.14, 0.7, -0.04], ch: [-46, 27, 0], bat: [0, 0.96, 0.08, -0.42, -0.84, 0.1, 0.1, 0.1, 1] } },
@@ -180,6 +183,21 @@ export const SHOT_ANIMS: Record<Stroke, ShotAnim> = {
 export const LEAVE: Action = shot(1.4, [
   { t: 0.5, p: { hip: [0.16, 0.8, 0.1], lf: [0.1, 0, 0.45, -50, 0], hr: [-74, 10, 0], ch: [-72, 20, 0], hd: [-10, 24], bat: [0.06, 1.3, 0.04, 0.45, 0.6, -0.6, -0.4, 0.4, 0.6], le: [-0.4, 0.4, 0.9], re: [-0.2, -0.3, -0.9] } },
   { t: 0.62, p: { bat: [0.08, 1.38, 0.06, 0.5, 0.65, -0.5, -0.4, 0.4, 0.6], hd: [-30, 24] } }, { t: 1.0, p: { hd: [-120, 18] } }, { t: 1.4, p: {} }]);
+/** A bouncer outside off stump, or one at the chest: the body sways back from the waist to let it by, hands and bat down out of the way. */
+export const SWAY: Action = shot(1.4, [
+  { t: 0.5, p: { hip: [0.12, 0.82, -0.06], rf: [0.19, 0, -0.34, -92, 0], hr: [-82, -14, 0], ch: [-76, -30, 0], hd: [-20, 4], bat: [-0.1, 0.8, 0.04, -0.15, -0.82, -0.5, -0.35, 0, 1], le: [0.2, -0.4, 0.9], re: [0.3, -0.7, -0.6] } },
+  { t: 0.62, p: { hip: [0.11, 0.81, -0.07], ch: [-76, -33, 0], hd: [-30, 2], bat: [-0.1, 0.78, 0.04, -0.15, -0.8, -0.54, -0.35, 0, 1] } }, { t: 0.8, p: {} }, { t: 1.15, p: { hip: [0.18, 0.84, -0.04], hr: [-82, 4, 0], ch: [-74, 14, 0], hd: [-110, 10] } }, { t: 1.4, p: {} }]);
+/** A bouncer at the head: down under it on bent knees, eyes up at it, hands and bat low. */
+export const DUCK: Action = shot(1.4, [
+  { t: 0.5, p: { hip: [0.24, 0.56, -0.1], lf: [0.2, 0, 0.24, -70, 0], rf: [0.19, 0, -0.3, -92, 14], hr: [-78, 26, 0], ch: [-66, 56, 0], hd: [-6, 30], bat: [-0.16, 0.6, 0.12, -0.2, -0.42, -0.88, -0.5, 0.6, 0.3], le: [0.2, -0.2, 0.9], re: [0, -0.5, -0.8] } },
+  { t: 0.62, p: { hip: [0.24, 0.53, -0.1], ch: [-66, 60, 0], hd: [-8, 30] } }, { t: 0.82, p: {} }, { t: 1.2, p: { hip: [0.2, 0.8, -0.04], rf: [0.19, 0, -0.3, -92, 2], hr: [-80, 12, 0], ch: [-72, 30, 0], hd: [-110, 14], bat: [-0.08, 0.82, 0.04, -0.15, -0.8, -0.54, -0.35, 0, 1] } }, { t: 1.4, p: {} }]);
+/** One that comes in at the ribs: back and across, leaning to the off side, so it goes by behind the back. */
+export const INSIDE: Action = shot(1.4, [
+  { t: 0.5, p: { hip: [0.08, 0.84, -0.14], lf: [0.14, 0, 0.1, -76, 0], rf: [0.06, 0, -0.38, -92, 0], hr: [-84, 14, 0], ch: [-78, 30, 0], hd: [-10, 16], bat: [-0.24, 0.84, 0.02, -0.08, -0.9, -0.42, -0.35, 0, 1], le: [0.2, -0.4, 0.9], re: [0.3, -0.7, -0.6] } },
+  { t: 0.62, p: { ch: [-80, 32, 0], hd: [-20, 16] } }, { t: 1.0, p: { hd: [-110, 14] } }, { t: 1.4, p: {} }]);
+/** How a ball is let go. Up at the body it is the batter who gets out of the way, not only the bat. y is its height in the batter's own scale, x how far it is outside the middle stump. */
+export const leaveOf = (y: number, x: number): keyof typeof LEAVES => (y < 1.05 ? 'leave' : x > 0.14 ? 'sway' : y > 1.3 ? 'duck' : 'inside');
+export const LEAVES = { leave: LEAVE, sway: SWAY, duck: DUCK, inside: INSIDE };
 export const GUARD: Action = { dur: 2.4, loop: true, usesBat: true, keys: [
   { t: 0, p: STANCE }, { t: 1.2, p: STANCE }, { t: 1.45, p: { hip: [0.2, 0.83, -0.03], bat: [-0.04, 0.92, -0.03, -0.06, -0.9, -0.42, -0.35, 0, 1] } }, { t: 1.7, p: STANCE }, { t: 2.4, p: STANCE }] };
 /** Backlift held during the bowler's gather. */
@@ -238,16 +256,18 @@ export const BOWL_SPIN: Action = { flow: true, dur: 1.35, keys: [
 ] };
 
 /** The same action by another bowler: the body turned further round or squarer, before and after, the arm wider of the head, its lean, and how far behind the body the arm trails before it whips through. */
-const varied = (base: Action, { turn = 1, after = 1, arm = 0, lean = 1, trail = 0, foot = 0 }): Action => ({ ...base, keys: base.keys.map(({ t, p }) => {
+const varied = (base: Action, { turn = 1, after = 1, arm = 0, lean = 1, trail = 0, foot = 0, stride = 0 }): Action => ({ ...base, keys: base.keys.map(({ t, p }) => {
   const k = t < RELEASE_T ? turn : t > RELEASE_T && t < 1.2 ? after : 1, o = { ...p };
   if (p.hr) o.hr = [p.hr[0] * k, p.hr[1], p.hr[2]]; if (p.ch) o.ch = [p.ch[0] * k, p.ch[1], p.ch[2] * lean];
   // A squarer body lands on a squarer back foot, which goes back to its usual way as it drags through.
   if (p.rf && foot) o.rf = [p.rf[0], p.rf[1], p.rf[2], p.rf[3] + foot * (t < 0.1 ? 0 : t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.23)), p.rf[4]];
+  // A longer stride, half of it from each foot, so the body and the ball are let go from the same place. The back foot is level with the rest again once it has dragged through.
+  if (stride) { if (p.lf && t > 0.2 && t < 1) o.lf = [p.lf[0], p.lf[1], p.lf[2] + (stride / 2) * Math.min(1, (t - 0.14) / 0.34), p.lf[3], p.lf[4]]; if (o.rf && t > 0.1 && t < 0.76) o.rf = [o.rf[0], o.rf[1], o.rf[2] - (stride / 2) * Math.min(1, (0.76 - t) / 0.26), o.rf[3], o.rf[4]]; }
   // Only the back half of the circle goes wider: the gather and the follow-through stay as they are.
   if (p.sw && p.sw[1] > 150 && p.sw[1] < 420) { const at = Math.sin((Math.min(1, (p.sw[1] - 130) / 130) * Math.PI) / 2) * (p.sw[1] > 400 ? 0.5 : 1); o.sw = [p.sw[0], p.sw[1] - (p.sw[1] < 340 ? trail * at : 0), p.sw[2] + arm * at, p.sw[3]]; }
   return { t, p: o };
 }) });
-export const BOWL_OFF = varied(BOWL_SPIN, { turn: 0.62, after: 0.85, arm: -0.05, lean: 0.6, foot: 26 }), BOWL_LEG = varied(BOWL_SPIN, { turn: 1.2, after: 1.3, arm: 0.17, lean: 1.3 });
+export const BOWL_OFF = varied(BOWL_SPIN, { turn: 0.62, after: 0.85, arm: -0.05, lean: 0.6, foot: 26 }), BOWL_LEG = varied(BOWL_SPIN, { turn: 1.2, after: 1.3, arm: 0.17, lean: 1.3, stride: 0.26 });
 /** Low and round, the arm flung through late from behind the body. And halfway to it. */
 export const BOWL_SLING = varied(BOWL_PACE, { turn: 1.18, after: 1.2, arm: 0.95, lean: 0.6, trail: 14 }), BOWL_SKID = varied(BOWL_PACE, { turn: 1.08, after: 1.1, arm: 0.36, lean: 0.85, trail: 7 });
 
@@ -341,5 +361,5 @@ export const UMP_WIDE: Action = { dur: 2.2, keys: [{ t: 0, p: UMP }, { t: 0.45, 
 export const UMP_NOBALL: Action = { dur: 2.2, keys: [{ t: 0, p: UMP }, { t: 0.4, p: { rh: [-0.8, 1.42, 0.08], re: [0, -1, 0], curl: [0.3, 0] } }, { t: 2.2, p: {} }] };
 
 /** The arms for every action that holds a bat were planned ahead by tools/grips.mjs. Run it again after changing one of these. */
-export const BAT_ACTIONS: Record<string, Action> = { ...Object.fromEntries(Object.entries(SHOT_ANIMS).map(([k, s]) => [k, s.act])), leave: LEAVE, guard: GUARD, trigger: TRIGGER };
+export const BAT_ACTIONS: Record<string, Action> = { ...Object.fromEntries(Object.entries(SHOT_ANIMS).map(([k, s]) => [k, s.act])), ...LEAVES, guard: GUARD, trigger: TRIGGER };
 for (const [k, a] of Object.entries(BAT_ACTIONS)) a.arms = GRIPS[k];

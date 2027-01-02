@@ -361,9 +361,9 @@ export class Director {
     this.events = []; this.movers = []; this.stretch = null; this.faults = []; this.promptAt = Infinity; this.star = null; this.offEarly = false; this.heading = null; this.keeperSide.clear(); this.keeperGo = 0; this.passing.clear(); this.receiver = null; this.deadAt = Infinity;
     // Which stroke to act out. A missed deadline shows an instinctive block or leave.
     const stroke = s.shot === 'leave' ? s.shot : P.strokeOf(s.shot, s.lofted, f.at(f.timeAt(P.SHOT_ANIMS[s.shot].z)).y / st.scale);
-    const anim = stroke === 'leave' ? { act: P.LEAVE, z: 0.3 } : s.punch ? { ...P.SHOT_ANIMS[stroke], act: { ...P.SHOT_ANIMS[stroke].act, checked: P.CONTACT_T } } : P.SHOT_ANIMS[stroke];
+    const by = f.at(f.timeAt(0.1)), how = P.leaveOf(by.y / st.scale, by.x), anim = stroke === 'leave' ? { act: P.LEAVES[how], z: 0.3 } : s.punch ? { ...P.SHOT_ANIMS[stroke], act: { ...P.SHOT_ANIMS[stroke].act, checked: P.CONTACT_T } } : P.SHOT_ANIMS[stroke];
     let depth = anim.z;
-    if (f.pitch && d.kind === 'pace' && d.length === 'yorker') depth = Math.min(depth, 0.35);
+    if (f.pitch && d.kind === 'pace' && d.length === 'yorker' && !anim.act.kneel) depth = Math.min(depth, 0.35);
     // Further down the pitch to a fuller ball: 1 for one pitched right up, 0 for a good length that no stride will get to.
     const full = f.pitch ? THREE.MathUtils.clamp((6.6 - d.pitchM) / 3.6, 0, 1) : 0.5; if (anim.act.stride && depth === anim.z) depth += -0.08 + 0.26 * full;
     // A pull at one pitched right up is met later and nearer the body, or the batter would have to dive after it.
@@ -385,7 +385,7 @@ export class Director {
     }
     // A ball that beats the bat goes past the batter, not through them: they step just clear of its line.
     else if (!s.hit && s.how !== 'lbw' && s.how !== 'stumped' && !(s.contact === 'miss' && d.hitsStumps && !s.how)) {
-      const b = f.at(f.timeAt(0.1)), x0 = st.group.position.x, x = (b.x - x0) / st.scale, room = ROOM[stroke]?.[Math.round((b.y / st.scale - 0.1) / 0.2)];
+      const b = f.at(f.timeAt(0.1)), x0 = st.group.position.x, x = (b.x - x0) / st.scale, room = ROOM[stroke === 'leave' ? how : stroke]?.[Math.round((b.y / st.scale - 0.1) / 0.2)];
       if (room && x > room[0] && x < room[1]) { const off = x - room[0], leg = x - room[1], by = (off < -leg ? off : leg) * st.scale; stand.x += by; this.movers.push((t) => { if (t >= begin && t <= tc + 0.05) st.place(x0 + by * ease((t - begin) / (tc - begin - 0.06)), st.group.position.z); }); }
     }
     st.look = null;

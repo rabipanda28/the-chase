@@ -2,6 +2,17 @@
 
 In the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with [Semantic Versioning](https://semver.org/). Versions below 1.0.0 are the beta. Made by `tools/changelog.cjs`: do not edit it by hand.
 
+## [0.35.1] - 2027-01-02
+
+Smaller laptop buttons, bat and pad kept apart, and a proper duck
+
+### Fixed
+
+- Buttons on a laptop. Two short rows in place of half the screen, so the whole pitch shows. Phones are unchanged
+- Bat through the front pad. On drives, flicks and reverse sweeps the front leg makes room for the bat
+- Leaving a bouncer. The batter ducks, sways or drops the hands, whichever the ball needs
+- Coach round 3. Blocks off the back foot go across to a wide ball, and sweeps swing more smoothly
+
 ## [0.35.0] - 2027-01-02
 
 Testers' reports arrive by themselves
