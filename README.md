@@ -22,7 +22,7 @@ Open the address it prints (normally http://localhost:5173). For a production co
 
 ## Versions
 
-[Semantic Versioning](https://semver.org/). The game is in beta, so the version is below 1.0.0: `0.MINOR.PATCH`. Something new raises the middle number, and only fixes raise the last. Leaving beta makes it 1.0.0. After that, something new is a minor version, fixes a patch, and a change that older saved matches or careers could not be read with is a major one. Each release is tagged `vX.Y.Z` in git. Updates 1 to 49 came before this and were numbered afterwards: Update 49 is 0.29.2.
+[Semantic Versioning](https://semver.org/). The game is in beta, so the version is below 1.0.0: `0.MINOR.PATCH`. Something new raises the middle number, and only fixes raise the last. Leaving beta makes it 1.0.0. After that, something new is a minor version, fixes a patch, and a change that older saved matches or careers could not be read with is a major one. Updates 1 to 49 came before this and were numbered afterwards: Update 49 is 0.29.2.
 
 ## Controls
 
